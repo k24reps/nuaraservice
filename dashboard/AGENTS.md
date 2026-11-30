@@ -127,6 +127,14 @@ npm run lint    # eslint
 npm run test:integration  # RLS/RPC ke staging (butuh .env.test.local)
 ```
 
+Migrasi yang menyentuh akses atau RLS dibuktikan di PostgreSQL 16 lokal selama proyek Supabase Nuara belum ada (L-44):
+
+```bash
+bash scripts/simulasi/jalankan.sh 0106_teknisi_role_hardening.sql scripts/simulasi/uji-0106.sql
+```
+
+Skrip memasang tiruan Supabase, menjalankan semua migrasi sebelum target, mengisi satu toko berisi staf dan tiket lama (`satu-toko.sql`), menjalankan berkas uji (satu transaksi + ROLLBACK, akhir yang diharapkan `UJI nnnn LULUS`), lalu menerapkan target dua kali (idempoten). Yang tidak teruji di sana: PostgREST (termasuk sematan tabel), GoTrue, realtime. Uji penting: rusak-kan migrasinya sebentar dan pastikan ujinya gagal.
+
 > [!warning] Tes integrasi membuat dan menghapus pengguna sungguhan
 > `.env.test.local` harus menunjuk proyek Supabase **staging milik Nuara**. Jangan pernah
 > memakai kredensial staging atau produksi FixMaster yang tercatat di vault.

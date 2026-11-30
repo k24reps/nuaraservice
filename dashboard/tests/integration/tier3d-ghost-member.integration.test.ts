@@ -53,16 +53,18 @@ d('Tier 3D — ghost member: soft-deleted keeps no access (0042)', () => {
   it('revokes data access once the membership is soft-deleted', async () => {
     // Baris nyata milik orgA, supaya "tak terlihat" benar-benar berarti
     // ditutup RLS — bukan sekadar tabel yang kebetulan kosong.
+    // Tiket, bukan pelanggan: sejak 0106 `customers` tertutup bagi karyawan, jadi
+    // bukan lagi baris yang bisa dilihat anggota aktif.
     const { data: cust, error: cErr } = await ctx.ownerA.client
-      .from('customers')
-      .insert({ org_id: ctx.orgA, name: `Ghost Probe ${ctx.runId}` })
+      .from('services')
+      .insert({ org_id: ctx.orgA, service_no: `GHOST-${ctx.runId}`, device: 'Ghost Probe', status: 'diterima' })
       .select('id')
       .single();
     expect(cErr).toBeNull();
     const custId = (cust as { id: string }).id;
 
     // Sebelum dihapus: anggota aktif MELIHAT baris itu.
-    const before = await ctx.karyawanA.client.from('customers').select('id').eq('id', custId);
+    const before = await ctx.karyawanA.client.from('services').select('id').eq('id', custId);
     expect(before.error).toBeNull();
     expect(before.data).toHaveLength(1);
 
@@ -70,7 +72,7 @@ d('Tier 3D — ghost member: soft-deleted keeps no access (0042)', () => {
 
     // Sesi lamanya masih hidup, tapi RLS harus menutup akses SEKARANG.
     // Kalau helper masih hanya cek `active`, baris ini tetap terlihat = bug.
-    const after = await ctx.karyawanA.client.from('customers').select('id').eq('id', custId);
+    const after = await ctx.karyawanA.client.from('services').select('id').eq('id', custId);
     expect(after.data ?? []).toHaveLength(0);
   });
 

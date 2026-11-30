@@ -147,7 +147,17 @@ d('Tier 3B — settle_service split + cancel_service (RPC 0029)', () => {
     const no = `SVC-DENY-${Date.now().toString(36)}`;
     const { data: svc } = await ctx.admin
       .from('services')
-      .insert({ org_id: ctx.orgId, service_no: no, device: 'Tab', status: 'selesai', outlet_id: ctx.outlet1, final_cost: 50000 })
+      .insert({
+        org_id: ctx.orgId,
+        service_no: no,
+        device: 'Tab',
+        status: 'selesai',
+        outlet_id: ctx.outlet1,
+        final_cost: 50000,
+        // Ditugaskan ke karyawan: sejak 0106 karyawan hanya mengubah tiket miliknya.
+        technician_id: ctx.karyawan.membershipId,
+        technician_name: 'Karyawan Uji',
+      })
       .select('id')
       .single();
 
@@ -357,6 +367,10 @@ d('Tier 3B — settle_service split + cancel_service (RPC 0029)', () => {
         outlet_id: ctx.outlet1,
         final_cost: 0,
         down_payment: 0,
+        // Sejak 0106 karyawan hanya mengubah tiket yang ditugaskan kepadanya; tiket
+        // uji milik karyawan kecuali sebuah tes menimpanya (technician_id: null).
+        technician_id: ctx.karyawan.membershipId,
+        technician_name: 'Karyawan Uji',
         ...over,
       })
       .select('id, service_no')
@@ -611,12 +625,12 @@ d('Tier 3B — settle_service split + cancel_service (RPC 0029)', () => {
     expect(row!.spareparts).toEqual([]);
   });
 
-  it('0064: klaim garansi karyawan atomik (tiket + kerugian); klaim kedua ditolak selama masih berjalan', async () => {
+  it('0064: klaim garansi atomik (tiket + kerugian), dibuat Pemilik; klaim kedua ditolak selama masih berjalan', async () => {
     await ctx.admin.from('wallets').update({ balance: 100000 }).eq('id', ctx.walletA);
     const until = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
     const origin = await seedService({ status: 'lunas', final_cost: 300000, warranty_service_until: until });
     const claim = (loss: number) =>
-      ctx.karyawan.client.rpc('create_warranty_claim', {
+      ctx.ownerClient.rpc('create_warranty_claim', {
         p_org_id: ctx.orgId,
         p_origin_id: origin.id,
         p_service_no: `KLM-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
@@ -667,7 +681,7 @@ d('Tier 3B — settle_service split + cancel_service (RPC 0029)', () => {
       ],
     });
     const claim = (items: unknown) =>
-      ctx.karyawan.client.rpc('create_warranty_claim', {
+      ctx.ownerClient.rpc('create_warranty_claim', {
         p_org_id: ctx.orgId,
         p_origin_id: origin.id,
         p_service_no: `KLM-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
@@ -704,7 +718,7 @@ d('Tier 3B — settle_service split + cancel_service (RPC 0029)', () => {
     expect(row!.spareparts).toEqual([]);
 
     // Tiket baru yang langsung "memegang" stok → ditolak.
-    const { error: insErr } = await ctx.karyawan.client.from('services').insert({
+    const { error: insErr } = await ctx.ownerClient.from('services').insert({
       org_id: ctx.orgId,
       service_no: `SVC-HLD-${Date.now().toString(36)}`,
       device: 'Hp',
@@ -726,14 +740,14 @@ d('Tier 3B — settle_service split + cancel_service (RPC 0029)', () => {
     const tag = `Arsip${Date.now().toString(36)}`;
     const svc = await seedService({ status: 'diterima', customer_name: `Budi (${tag}), "Tes"`, device: 'Laptop' });
     // Rantai yang sama dengan SupabaseAdapter.queryServices.
-    const search = (term: string, from?: string) => {
-      let q = ctx.karyawan.client
+    const search = (term: string, from?: string, phoneIds: string[] = []) => {
+      let q = ctx.ownerClient
         .from('services')
         .select(SERVICE_LIST_COLUMNS)
         .eq('org_id', ctx.orgId)
         .is('deleted_at', null)
         .or(`outlet_id.eq.${ctx.outlet1},outlet_id.is.null`);
-      const filter = serviceSearchFilter(term);
+      const filter = serviceSearchFilter(term, phoneIds);
       if (filter) q = q.or(filter);
       if (from) q = q.gte('created_at', from);
       return q.order('created_at', { ascending: false }).limit(50);
@@ -754,9 +768,17 @@ d('Tier 3B — settle_service split + cancel_service (RPC 0029)', () => {
     // Nomor HP dicari tanpa pemisah → tetap ketemu walau tersimpan dengan tanda hubung.
     const phone = `0877-${String(Date.now()).slice(-4)}-${Math.floor(Math.random() * 9000) + 1000}`;
     const byPhone = await seedService({ status: 'diterima', customer_phone: phone, device: 'Tablet' });
-    const phoneHit = await search(phone.replace(/\D/g, ''));
+    // 0106: nomor tinggal di service_contacts; id yang cocok dicari lebih dulu, seperti di adapter.
+    const digitsOnly = phone.replace(/\D/g, '');
+    const idsFor = async (client: SupabaseClient) =>
+      ((await client.from('service_contacts').select('service_id').ilike('phone', `%${digitsOnly.split('').join('%')}%`)).data ?? []).map(
+        (r) => (r as { service_id: string }).service_id,
+      );
+    const phoneHit = await search(digitsOnly, undefined, await idsFor(ctx.ownerClient));
     expect(phoneHit.error).toBeNull();
     expect((phoneHit.data ?? []).map((r) => (r as unknown as { id: string }).id)).toContain(byPhone.id);
+    // Karyawan tak membaca service_contacts: pencarian nomor tidak memberinya apa pun.
+    expect(await idsFor(ctx.karyawan.client)).toEqual([]);
   });
 
   it('0068: hapus transaksi keuangan atomik — koreksi, pelunasan & refund koreksi; karyawan ditolak', async () => {
@@ -935,25 +957,25 @@ d('Tier 3B — settle_service split + cancel_service (RPC 0029)', () => {
 
   it('0069: No. HP pelanggan unik, sinkron nama ke tiket, statistik dari server, HPP rata-rata saat terima barang', async () => {
     const digits = String(Date.now()).slice(-8);
-    const { data: cust, error: cErr } = await ctx.karyawan.client
+    const { data: cust, error: cErr } = await ctx.ownerClient
       .from('customers')
       .insert({ org_id: ctx.orgId, name: 'Rina', phone: `0857-${digits}` })
       .select('id')
       .single();
     expect(cErr).toBeNull();
-    const dup = await ctx.karyawan.client.from('customers').insert({ org_id: ctx.orgId, name: 'Rina', phone: `+62857${digits}` });
+    const dup = await ctx.ownerClient.from('customers').insert({ org_id: ctx.orgId, name: 'Rina', phone: `+62857${digits}` });
     expect(dup.error).not.toBeNull();
 
     const svc = await seedService({ status: 'lunas', final_cost: 150000, customer_id: cust!.id, customer_name: 'Rina', category: 'Laptop' });
     await seedService({ status: 'batal', final_cost: 90000, customer_id: cust!.id, customer_name: 'Rina', category: 'Laptop' });
     await ctx.admin.from('customers').update({ name: 'Rina Wati' }).eq('id', cust!.id);
     expect(
-      (await ctx.karyawan.client.rpc('sync_customer_to_services', { p_org_id: ctx.orgId, p_customer_id: cust!.id })).error,
+      (await ctx.ownerClient.rpc('sync_customer_to_services', { p_org_id: ctx.orgId, p_customer_id: cust!.id })).error,
     ).toBeNull();
     const { data: svcRow } = await ctx.admin.from('services').select('customer_name, status').eq('id', svc.id).single();
     expect(svcRow).toMatchObject({ customer_name: 'Rina Wati', status: 'lunas' });
 
-    const { data: stats, error: sErr } = await ctx.karyawan.client.rpc('customer_service_stats', { p_org_id: ctx.orgId });
+    const { data: stats, error: sErr } = await ctx.ownerClient.rpc('customer_service_stats', { p_org_id: ctx.orgId });
     expect(sErr).toBeNull();
     const mine = (stats as { customer_id: string; services: number; paid_total: number; categories: string[] }[]).find(
       (s) => s.customer_id === cust!.id,

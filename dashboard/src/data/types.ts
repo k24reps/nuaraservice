@@ -577,6 +577,17 @@ export const SERVICE_LIST_COLUMNS: string =
   'picked_up,picked_up_at,warranty_claim_of,claimed_items,archived,created_at,updated_at,deleted_at';
 
 /**
+ * Nomor WA pelanggan tidak lagi tinggal di `services.customer_phone` (selalu
+ * kosong sejak migrasi 0106) melainkan di `service_contacts`, yang hanya terbaca
+ * Admin dan Pemilik. Pembaca tiket menyematkannya: bagi Teknisi sematan itu
+ * kosong, dan adapter menjadikannya `customerPhone: ''`. Menulis tetap lewat
+ * kolom lama; trigger memindahkannya.
+ */
+export const SERVICE_READ_COLUMNS: string = SERVICE_LIST_COLUMNS + ',service_contacts(phone)';
+/** Semua kolom services (termasuk `history`) plus nomor WA. */
+export const SERVICE_ALL_COLUMNS = '*,service_contacts(phone)';
+
+/**
  * Hitungan untuk lampu rel navigasi, dijawab satu RPC (`nav_counts`, 0081).
  * Menggantikan penarikan tiga tabel utuh yang dibayar di SETIAP halaman karena
  * rel ini hidup di Sidebar dan MobileBottomNav. Tugas TIDAK ada di sini: aturan

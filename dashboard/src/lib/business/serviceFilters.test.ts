@@ -25,11 +25,23 @@ import { id as idDict } from '@/i18n/id';
 import { en as enDict } from '@/i18n/en';
 
 describe('serviceSearchFilter', () => {
-  it('kosong → null; karakter sintaks filter dibuang; nomor HP juga dicocokkan per digit', () => {
+  it('kosong → null; karakter sintaks filter dibuang', () => {
     expect(serviceSearchFilter('   ')).toBeNull();
     expect(serviceSearchFilter('a),outlet_id.is.null')).not.toMatch(/[()]/);
-    expect(serviceSearchFilter('0812-3456')).toContain('customer_phone.ilike."%0%8%1%2%3%4%5%6%"');
     expect(serviceSearchFilter('reno')).not.toContain('%r%e%');
+  });
+
+  it('nomor HP tidak lagi dicari di kolom tiket (0106): id tiket yang cocok diserahkan pemanggil', () => {
+    const id = '50000000-0000-4000-8000-000000000001';
+    expect(serviceSearchFilter('0812-3456')).not.toContain('customer_phone');
+    expect(serviceSearchFilter('0812-3456', [id])).toContain(`id.in.(${id})`);
+    expect(serviceSearchFilter('0812-3456', [])).not.toContain('id.in.');
+  });
+
+  it('hanya UUID yang diterima sebagai id, supaya id tak bisa menyisipkan sintaks filter', () => {
+    const f = serviceSearchFilter('0812', ['x),status.eq.lunas', '50000000-0000-4000-8000-000000000001']) ?? '';
+    expect(f).toContain('id.in.(50000000-0000-4000-8000-000000000001)');
+    expect(f).not.toContain('status.eq.lunas');
   });
 });
 

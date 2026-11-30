@@ -11,7 +11,7 @@ import type {
   ChangeListener,
 } from './repository';
 import type { ID, NavCounts, TaskCountGroup } from './types';
-import { SERVICE_LIST_COLUMNS } from './types';
+import { SERVICE_ALL_COLUMNS, SERVICE_READ_COLUMNS } from './types';
 import { serviceSearchFilter } from '@/lib/business/serviceFilters';
 import { customerSearchFilter, phoneLookupFilter } from '@/lib/business/customers';
 
@@ -119,10 +119,32 @@ function toRow(obj: Record<string, unknown>): Record<string, unknown> {
 function fromRow<T>(row: Record<string, unknown>): T {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(row)) {
+    if (k === 'service_contacts') continue;
     out[snakeToCamel(k)] = v;
+  }
+  // Nomor WA tiket disematkan dari `service_contacts` (0106). Sematan kosong
+  // (Teknisi, atau tiket tanpa nomor) = nomor kosong.
+  if ('service_contacts' in row) {
+    const contact = row.service_contacts;
+    const first = (Array.isArray(contact) ? contact[0] : contact) as { phone?: unknown } | null | undefined;
+    out.customerPhone = typeof first?.phone === 'string' ? first.phone : '';
   }
   return out as T;
 }
+
+/**
+ * Hasil tulis tiket membawa `customer_phone` kosong (trigger 0106 memindahkan
+ * nomornya) dan sematan tidak terbaca dalam pernyataan yang sama. Pemanggil
+ * yang baru saja menyimpan tiket (mis. panel "Tiket dibuat" dengan tombol WA)
+ * tetap menerima nomor yang ia kirim.
+ */
+function keepSentPhone<T>(saved: T, sent: unknown): T {
+  const phone = (sent as { customerPhone?: unknown } | null | undefined)?.customerPhone;
+  if (typeof phone === 'string' && phone !== '') return { ...saved, customerPhone: phone };
+  return saved;
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * Supabase-backed Repository implementing the same contract as the local
@@ -258,7 +280,8 @@ export class SupabaseAdapter implements Repository {
     // re-pulled on every ticket change, on every device. Lists skip it; the
     // screens that show it fetch one row (useServiceHistory); backups pass
     // `full`. Date-range queries below keep '*' — Laporan needs history.
-    const columns = collection === 'services' && !options?.full ? SERVICE_LIST_COLUMNS : '*';
+    const columns =
+      collection === 'services' ? (options?.full ? SERVICE_ALL_COLUMNS : SERVICE_READ_COLUMNS) : '*';
     const build = () => {
       let query = this.client
         .from(TABLE[collection])
@@ -308,7 +331,7 @@ export class SupabaseAdapter implements Repository {
     // membaca `history` sama sekali — satu-satunya yang dibutuhkannya dari sana
     // kini ada di kolom `completed_at` (0080). Menyeret history di sini berarti
     // ≈78% tiap baris untuk seluruh rentang tanggal.
-    const columns = collection === 'services' ? SERVICE_LIST_COLUMNS : '*';
+    const columns = collection === 'services' ? SERVICE_READ_COLUMNS : '*';
     let query = this.client
       .from(TABLE[collection])
       .select(columns)
@@ -432,13 +455,13 @@ export class SupabaseAdapter implements Repository {
   }): Promise<EntityMap['services'][]> {
     let query = this.client
       .from(TABLE.services)
-      .select(SERVICE_LIST_COLUMNS)
+      .select(SERVICE_READ_COLUMNS)
       .eq('org_id', this.orgId)
       .is('deleted_at', null);
     if (this.outletId) {
       query = query.or(`outlet_id.eq.${this.outletId},outlet_id.is.null`);
     }
-    const search = serviceSearchFilter(opts.term ?? '');
+    const search = serviceSearchFilter(opts.term ?? '', await this.phoneMatchIds(opts.term ?? ''));
     if (search) query = query.or(search);
     if (opts.createdFrom) query = query.gte('created_at', opts.createdFrom);
     if (opts.createdTo) query = query.lt('created_at', opts.createdTo);
@@ -464,14 +487,32 @@ export class SupabaseAdapter implements Repository {
     );
   }
 
+  /**
+   * Id tiket yang nomornya cocok dengan kata kunci (0106: nomor tinggal di
+   * `service_contacts`, bukan di `services`). Hanya bila kata kuncinya terlihat
+   * seperti nomor; bagi Teknisi tabel itu tak terbaca sehingga hasilnya kosong.
+   */
+  private async phoneMatchIds(term: string): Promise<string[]> {
+    const digits = term.replace(/\D/g, '');
+    if (!/^[\d\s+().-]+$/.test(term.trim()) || digits.length < 3) return [];
+    const { data, error } = await this.client
+      .from('service_contacts')
+      .select('service_id')
+      .eq('org_id', this.orgId)
+      .ilike('phone', `%${digits.split('').join('%')}%`)
+      .limit(200);
+    if (error || !data) return [];
+    return data.map((r) => String(r.service_id)).filter((id) => UUID_RE.test(id));
+  }
+
   async get<K extends CollectionName>(collection: K, id: ID): Promise<EntityMap[K] | null> {
     const { data, error } = await this.client
       .from(TABLE[collection])
-      .select('*')
+      .select(collection === 'services' ? SERVICE_ALL_COLUMNS : '*')
       .eq('id', id)
       .maybeSingle();
     if (error) throw error;
-    return data ? fromRow<EntityMap[K]>(data) : null;
+    return data ? fromRow<EntityMap[K]>(data as unknown as Record<string, unknown>) : null;
   }
 
   async put<K extends CollectionName>(collection: K, record: EntityMap[K]): Promise<EntityMap[K]> {
@@ -495,7 +536,7 @@ export class SupabaseAdapter implements Repository {
       .single();
     if (error) rethrowWrite(error);
     this.notify(collection);
-    return fromRow<EntityMap[K]>(data);
+    return keepSentPhone(fromRow<EntityMap[K]>(data), record);
   }
 
   async patch<K extends CollectionName>(
@@ -511,7 +552,7 @@ export class SupabaseAdapter implements Repository {
       .single();
     if (error) rethrowWrite(error);
     this.notify(collection);
-    return fromRow<EntityMap[K]>(data);
+    return keepSentPhone(fromRow<EntityMap[K]>(data), fields);
   }
 
   async putMany<K extends CollectionName>(
@@ -524,7 +565,7 @@ export class SupabaseAdapter implements Repository {
     const { data, error } = await this.client.from(TABLE[collection]).upsert(rows).select();
     if (error) rethrowWrite(error);
     this.notify(collection);
-    return (data ?? []).map((r) => fromRow<EntityMap[K]>(r));
+    return (data ?? []).map((r, i) => keepSentPhone(fromRow<EntityMap[K]>(r), records[i]));
   }
 
   async remove<K extends CollectionName>(collection: K, id: ID): Promise<void> {

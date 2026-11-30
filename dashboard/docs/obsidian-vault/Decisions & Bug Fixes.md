@@ -13,11 +13,36 @@ Catatan keputusan desain penting + bug nyata yang ditemukan saat verifikasi.
 
 ## Keputusan desain
 
+### Peran Teknisi ditegakkan di database (L-71b, 30 Nov 2026)
+Pasangan L-71. Mekanismenya di [[Data Layer]] (migrasi 0106); di sini keputusan dan pelajarannya.
+
+- **Nomor WA dipindah ke tabel terpisah, bukan disembunyikan lewat view atau kolom**: di Supabase semua pengguna
+  memakai satu peran DB (`authenticated`), jadi RLS (per baris) tak bisa menyembunyikan satu kolom bagi satu peran.
+  Yang tersedia hanya memisahkan kolom itu ke tabel yang baris-barisnya sendiri dijaga RLS (pola `service_secrets`).
+  Pilihan "klien tetap menulis kolom lama, trigger memindahkan" menjaga semua jalur tulis klien tak berubah dan
+  atomik dalam satu pernyataan; harganya: kolom lama selalu kosong dan hasil tulis perlu `keepSentPhone`.
+- **Penjaga kuncinya JWT, bukan `current_user`.** Penjaga FixMaster lama (`services_guard_integrity`) lolos untuk
+  `current_user <> 'authenticated'` karena RPC definer sah mengubah kolom yang klien tak boleh. Untuk aturan
+  "tiket orang lain" itu justru lubang: Teknisi bisa memanggil RPC (sparepart, DP) di tiket orang lain. Maka
+  `services_guard_staff` memakai `auth.uid() is null or is_org_manager(...)` dan terbukti menolak lewat
+  `update_service_parts`. Kebijakan `services_ins` sengaja tidak diperketat (lihat Data Layer: upsert).
+- **Pembuktian tanpa Supabase**: skrip simulasi disalin dari FixMaster ke `scripts/simulasi/` dan diubah untuk satu
+  toko (0105 melarang toko kedua, jadi basis uji = satu toko + staf + tiket lama sebagai "data sebelum migrasi").
+  Seluruh 105 migrasi lama berjalan di PG16 tanpa perubahan. **Uji harus pernah gagal**: trigger INSERT dibuang
+  dari migrasi dan ujinya runtuh tepat di "Teknisi membuat tiket: ditolak"; barulah lulusnya dipercaya.
+- **Tes integrasi lama ikut berubah** karena perilakunya memang berubah (bukan dilemahkan): karyawan tak lagi
+  membuat pelanggan atau tiket, tiket uji tier3b ditugaskan ke karyawan, klaim garansi dan pekerjaan `customers`
+  di sana memakai Pemilik, probe hantu tier3d memakai `services`. Semuanya belum dijalankan (L-44).
+- **Kesalahan yang tertangkap sebelum commit**: catatan awal saya menyebut `get_service_secret` terbuka bagi
+  Teknisi; dibaca ulang, fungsinya sudah menjaga teknisi yang ditugaskan (0094). Periksa fungsinya sebelum menulis
+  temuan.
+- **Tidak teruji di sini**: sematan `service_contacts(phone)` lewat PostgREST sungguhan. Unit test memakai klien
+  Supabase palsu (`supabase-adapter-contacts.test.ts`); buktinya menunggu `tier3m` di proyek Nuara.
+
 ### Peran Teknisi di layar: menu, rute, tombol, nomor WA, tiket orang lain (L-71, 27 Nov 2026)
 Keputusan Pemilik P18.3, P18.19 s.d. P18.22, P18.24 dan P19. Langkah ini **hanya layar dan rute**; penegakan
-di database dipecah ke L-71b (K-29). Sampai L-71b selesai, nomor WA pelanggan **masih ikut respons API** ke
-Teknisi dan `services_ins`/`customers_select` belum menutup mereka: jangan menyebut nomor "terlindung" sebelum
-migrasi 0106 diterapkan.
+di database dipecah ke L-71b (K-29). Penegakan database menyusul di L-71b (migrasi 0106, di atas); nomor "terlindung" hanya setelah 0106 diterapkan
+ke proyek sungguhan.
 
 - **Hak per peran = fungsi murni** di `lib/business/staffAccess.ts`: `canCreateService`, `canSeeCustomerPhone`,
   `canEditServiceIdentity` (Admin dan Pemilik), `canWorkOnService(actor, service)` (Admin dan Pemilik semua tiket;

@@ -116,10 +116,10 @@ d('Tier 1 — Matriks peran (karyawan vs manager)', () => {
     expect(data ?? []).toHaveLength(1); // masih ada → delete ditolak
   });
 
-  it('karyawan BISA INSERT customer (operasional, member-write)', async () => {
+  it('karyawan TIDAK bisa INSERT customer (manager-only sejak 0106: pelanggan memuat nomor WA)', async () => {
     const { error } = await ctx.karyawanA.client
       .from('customers')
       .insert({ org_id: ctx.orgA, name: 'Cust by Karyawan', phone: '0814' });
-    expect(error).toBeNull();
+    expect(error).not.toBeNull();
   });
 });

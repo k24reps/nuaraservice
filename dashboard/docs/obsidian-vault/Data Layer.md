@@ -403,6 +403,37 @@ Matriks final tiga lapis (diperketat lebih lanjut oleh `0017`, lihat di bawah):
 
 **Cerminan UI** ada di `config/plans.ts`: `roleAllows` (kini `finance.view` untuk owner/admin saja), helper `isManager`/`isOwner`. Sidebar menyembunyikan **Keuangan** & **Laporan** dari karyawan (`navigation.managerOnly`), `ManagerRoute` mengalihkan akses-URL langsung, Dashboard menyembunyikan hero laba + metrik Pemasukan/Pengeluaran/Saldo + target pendapatan, InventoryPage menyembunyikan tombol tambah/edit/hapus item, dan tombol hapus (pelanggan, tugas-cepat) disembunyikan dari karyawan. Tab **Tim** & **Langganan** di Settings memang sudah `ownerOnly`. **Penegak sebenarnya tetap RLS server**; UI hanya mencegah kontrol yang pasti gagal. Detail: [[Decisions & Bug Fixes]] (role hardening 0016 & 0017).
 
+### Peran Teknisi di database dan nomor WA di tabel khusus (migration `0106`, Nuara L-71b, 30 Nov 2026)
+Keputusan P18.3 dan P19. Tiga hal, semuanya dibuktikan di PostgreSQL 16 lokal (`scripts/simulasi/uji-0106.sql`):
+
+- **`service_contacts(service_id pk, org_id, phone)`**: satu-satunya tempat nomor WA pelanggan tiket. SELECT hanya
+  `is_org_manager`; tak seorang pun menulisnya langsung (hak INSERT/UPDATE/DELETE dicabut dari `authenticated`).
+  Klien tetap menulis `services.customer_phone`; trigger `services_move_phone` (definer, BEFORE INSERT/UPDATE OF)
+  menyalinnya ke tabel itu dan **mengosongkan kolomnya**, jadi kolom itu tak pernah berisi nomor: tak ikut respons
+  API, realtime, ekspor Teknisi, atau pencarian. Nomor dari non-manager ditolak ("Hanya Admin atau Pemilik yang bisa
+  mengisi nomor WA pelanggan"); `''` tidak menghapus nomor (baris penuh yang disimpan Teknisi aman). FK ke `services`
+  `DEFERRABLE INITIALLY DEFERRED` karena trigger BEFORE INSERT menulis tabel ini sebelum baris tiketnya ada. Tiket
+  klaim garansi mewarisi nomor tiket asal lewat trigger yang sama (RPC `create_warranty_claim` menyalin kolom yang
+  kini kosong; fungsinya tidak diubah). Data lama dipindah di migrasi (trigger pengguna dimatikan sebentar).
+- **Membaca**: `SERVICE_READ_COLUMNS` = kolom daftar + sematan `service_contacts(phone)`; `fromRow` menjadikannya
+  `customerPhone` (sematan kosong, mis. Teknisi, = `''`). `get()` dan `list({full})` memakai `SERVICE_ALL_COLUMNS`.
+  Hasil tulis (`put`/`patch`/`putMany`) tidak bisa menyematkan nomor (sematan tak melihat baris yang baru ditulis
+  trigger dalam pernyataan yang sama), jadi adapter mengembalikan nomor yang dikirim pemanggil (`keepSentPhone`).
+  Pencarian server (`queryServices`): kata kunci berbentuk nomor dicari dulu di `service_contacts` per digit, id
+  yang cocok masuk filter `id.in.(...)` (`serviceSearchFilter(term, ids)`); bagi Teknisi tabelnya kosong.
+- **Teknisi**: trigger `services_guard_staff` (BEFORE INSERT dan UPDATE). Kuncinya `auth.uid()` + `is_org_manager`,
+  **bukan `current_user`**: RPC definer yang mengubah tiket atas nama Teknisi (`update_service_parts`,
+  `record_down_payment`) tetap membawa JWT-nya, jadi ikut dijaga; service_role, migrasi, dan cron (tanpa JWT) lolos.
+  INSERT oleh non-manager ditolak, kecuali upsert ke baris yang sudah ada (jatuh ke jalur UPDATE; ini juga
+  alasan kebijakan `services_ins` tidak diperketat: `ON CONFLICT DO UPDATE` memeriksa kebijakan INSERT lebih dulu).
+  UPDATE ditolak bila tiket bukan miliknya, dengan pesan AFD: "Tiket ini ditugaskan ke <nama>." atau "Tiket ini
+  belum ditugaskan ke teknisi."; teknisi/pelanggan tiket tak bisa diubah Teknisi. Kepemilikan = `is_self_membership(
+  technician_id, org_id)`, hanya id (nama bebas-teks).
+- **Kebijakan lain**: `customers` select/insert/update hanya manager (menyimpan nama + nomor); `sync_customer_to_services`
+  hanya manager dan memeriksa nomor lewat `service_contacts` (tak lagi menyentuh tiap tiket setiap kali pelanggan
+  disimpan); `org_update` hanya `is_org_owner` (sebelumnya Admin bisa menulis setelan toko lewat API).
+- **Belum ditutup** (butuh keputusan): `suppliers`, `sales`, `inventory_items` masih terbaca semua anggota.
+
 ### Pengetatan integritas operasional (migration `0017`, P1)
 
 `0016` menutup celah **kerahasiaan** (baca keuangan) & **kepemilikan** (owner vs admin). `0017` menutup celah **integritas tulis operasional** yang sebelumnya masih `is_org_member`:

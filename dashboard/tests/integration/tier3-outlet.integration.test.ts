@@ -155,10 +155,10 @@ d('Tier 3 — Outlet scope (RLS 0028)', () => {
       status: 'diterima',
       outlet_id: ctx.outlet2,
     });
-    expect(error).not.toBeNull(); // ditolak with check (outlet bukan miliknya)
+    expect(error).not.toBeNull(); // ditolak with check (outlet bukan miliknya); sejak 0106 juga karena karyawan tak membuat tiket
   });
 
-  it('karyawan BISA INSERT service ke cabang yang ditugaskan (Outlet 1)', async () => {
+  it('karyawan TIDAK bisa INSERT service, juga ke cabang yang ditugaskan (0106: hanya Admin dan Pemilik membuat tiket)', async () => {
     const { error } = await ctx.karyawan.client.from('services').insert({
       org_id: ctx.orgId,
       service_no: `SVC-OK-${Date.now().toString(36)}`,
@@ -166,7 +166,8 @@ d('Tier 3 — Outlet scope (RLS 0028)', () => {
       status: 'diterima',
       outlet_id: ctx.outlet1,
     });
-    expect(error).toBeNull();
+    expect(error).not.toBeNull();
+    expect(error?.message).toContain('Hanya Admin atau Pemilik yang bisa membuat tiket');
   });
 });
 

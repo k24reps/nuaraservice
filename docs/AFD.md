@@ -110,6 +110,7 @@ flowchart TD
 
 **Alur alternatif / gagal:**
 - Teknisi membuka tiket orang lain -> detail terbaca, tombol ubah tidak tampil; permintaan paksa ditolak "Tiket ini ditugaskan ke <nama teknisi>." (tiket tanpa teknisi: "Tiket ini belum ditugaskan ke teknisi."). Teks yang sama tampil sebagai catatan di S-06 menggantikan deretan tombol, dan di S-04 label tahap serta tombol aksi per baris tidak tampil (P18.3, dikerjakan L-71).
+- Permintaan paksa Teknisi yang tak terjangkau dari layar ditolak server dengan pesan: "Hanya Admin atau Pemilik yang bisa membuat tiket", "Hanya Admin atau Pemilik yang bisa mengisi nomor WA pelanggan", "Hanya Admin atau Pemilik yang bisa menugaskan teknisi", "Hanya Admin atau Pemilik yang bisa mengubah data pelanggan" (L-71b).
 - Teknisi pada tiket yang ditugaskan kepadanya menekan "Ubah" -> formulir terbatas: tanpa nama dan nomor WA pelanggan, tanpa pilihan teknisi, tanpa pilihan cabang; yang bisa diubah jenis, perangkat, IMEI, kondisi fisik, kelengkapan, kunci layar, keluhan, dan estimasi. Menugaskan teknisi hanya Admin atau Pemilik. Tanpa teks baru (L-71).
 - Teknisi tidak melihat nomor WA pelanggan di S-04, S-06, nota, dan pesan: baris nomor dan tombol kirim WA tidak ada, dan pencarian dengan angka nomor tidak menemukan tiket (P18.3, dikerjakan L-71; penegakan di database L-71b).
 - Selesai tanpa garansi -> "Isi garansi jasa dan garansi sparepart (hari). Isi 0 jika tanpa garansi."

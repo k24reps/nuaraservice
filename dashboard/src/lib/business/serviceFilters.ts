@@ -129,19 +129,18 @@ export function matchesQuery(
  * saat daftarnya terpotong. Karakter sintaks filter dibuang supaya kata kunci
  * tidak bisa menyisipkan filter lain. null bila kata kuncinya kosong.
  */
-export function serviceSearchFilter(term: string): string | null {
+export function serviceSearchFilter(term: string, phoneMatchIds: readonly string[] = []): string | null {
   const clean = term.replace(/[,()*%"\\]/g, ' ').trim();
   if (!clean) return null;
-  const filters = ['service_no', 'customer_name', 'customer_phone', 'device', 'complaint'].map(
+  // Nomor HP tidak lagi ada di kolom tiket (0106, tabel `service_contacts` yang
+  // hanya terbaca Admin dan Pemilik): pemanggil mencari id tiketnya lebih dulu
+  // dan menyerahkannya di sini. Yang diterima hanya UUID, supaya id tak bisa
+  // menyisipkan sintaks filter.
+  const filters = ['service_no', 'customer_name', 'device', 'complaint'].map(
     (column) => `${column}.ilike."%${clean}%"`,
   );
-  // Nomor HP tersimpan dengan pemisah apa saja ("0812-3456", "0812 3456"):
-  // cocokkan digitnya berurutan. Bisa kelebihan cocok — hasilnya tetap disaring
-  // matchesQuery di klien, yang membandingkan digit secara utuh.
-  const digits = term.replace(/\D/g, '');
-  if (/^[\d\s+().-]+$/.test(term.trim()) && digits.length >= 3) {
-    filters.push(`customer_phone.ilike."%${digits.split('').join('%')}%"`);
-  }
+  const ids = phoneMatchIds.filter((id) => /^[0-9a-f-]{36}$/i.test(id));
+  if (ids.length) filters.push(`id.in.(${ids.join(',')})`);
   return filters.join(',');
 }
 
