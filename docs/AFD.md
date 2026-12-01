@@ -73,9 +73,9 @@ Teks pesan persis yang tampil di layar hanya ditulis di bagian 3 sampai 5 dokume
 4. S-06 terbuka dengan notifikasi "Tiket NS-0012 dibuat." dan tombol "Kirim link tracking" (F-05).
 
 **Alur alternatif / gagal:**
-- Input tidak valid -> pesan di bawah kolom: nomor WA "Nomor WA harus nomor seluler Indonesia, misalnya 0812 3456 7890."; keluhan kosong "Pilih minimal satu keluhan atau isi keluhan lain."
-- Koneksi putus -> "Belum tersimpan. Cek koneksi internet, lalu tekan Coba lagi."; isian tetap; Coba lagi memakai kunci permintaan yang sama sehingga tidak terbentuk tiket ganda.
-- Sesi habis -> ke S-01 dengan pesan "Sesi berakhir. Masuk lagi untuk melanjutkan.", lalu kembali ke S-05; isian (kecuali password/pola unit) dipulihkan dari draf di browser, dan draf dihapus setelah tiket tersimpan.
+- Input tidak valid -> pesan di bawah kolom: nomor WA "Nomor WA harus nomor seluler Indonesia, misalnya 0812 3456 7890."; keluhan kosong "Pilih minimal satu keluhan atau isi keluhan lain." (L-75; layar menggulir ke kolom yang salah). Nomor diterima 08xx, 628xx, atau +628xx dengan spasi, titik, tanda hubung, dan kurung diabaikan, lalu disimpan seragam 628 + 8-11 digit. Keluhan wajib hanya untuk tiket baru; pilihan cepatnya mengikuti jenis perangkat yang dipilih. Pelanggan terdaftar yang nomornya tersimpan 08xx ikut diseragamkan menjadi 628xx saat tiket disimpan (P25.2).
+- Koneksi putus -> "Belum tersimpan. Cek koneksi internet, lalu tekan Coba lagi."; isian tetap; tombol Simpan berubah menjadi "Coba lagi" dan memakai penanda form yang sama sehingga tidak terbentuk tiket ganda (server menolak penanda kembar, migrasi 0112). Bila percobaan sebelumnya ternyata sudah tersimpan (balasannya hilang), tiket yang ada dipakai dan pemberitahuannya "Tiket NS-0012 sudah tersimpan."
+- Sesi habis -> ke S-01 dengan pesan "Sesi berakhir. Masuk lagi untuk melanjutkan.", lalu kembali ke S-05; isian (kecuali password/pola unit) dipulihkan dari draf di browser, dan draf dihapus setelah tiket tersimpan. Draf ditulis selagi mengetik, bertahan setelah halaman dimuat ulang, dan hilang sendiri sesudah 24 jam (P25.1); tombol "Kosongkan" juga menghapusnya dan memberi form berikutnya penanda baru.
 - Mengubah data tiket di S-06 (Admin/Pemilik) dengan nomor WA milik pelanggan lain -> "Nomor WA sudah dipakai <nama>."
 
 ### F-02 Tahap + tugaskan teknisi

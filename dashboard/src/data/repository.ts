@@ -164,6 +164,9 @@ export interface Repository {
 
   queryCustomers?(opts: { term?: string; phone?: string; limit: number }): Promise<Customer[]>;
 
+  /** Tiket yang dibuat dengan penanda form ini (0112), untuk "Coba lagi" yang tak menggandakan. */
+  getServiceByClientKey?(key: string): Promise<EntityMap['services'] | null>;
+
   queryServices?(opts: {
     term?: string;
     createdFrom?: string;

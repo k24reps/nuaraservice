@@ -505,6 +505,17 @@ export class SupabaseAdapter implements Repository {
     return data.map((r) => String(r.service_id)).filter((id) => UUID_RE.test(id));
   }
 
+  async getServiceByClientKey(key: string): Promise<EntityMap['services'] | null> {
+    const { data, error } = await this.client
+      .from(TABLE.services)
+      .select(SERVICE_ALL_COLUMNS)
+      .eq('org_id', this.orgId)
+      .eq('client_key', key)
+      .maybeSingle();
+    if (error) throw error;
+    return data ? fromRow<EntityMap['services']>(data as unknown as Record<string, unknown>) : null;
+  }
+
   async get<K extends CollectionName>(collection: K, id: ID): Promise<EntityMap[K] | null> {
     const { data, error } = await this.client
       .from(TABLE[collection])

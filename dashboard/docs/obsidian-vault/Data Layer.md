@@ -432,6 +432,25 @@ Keputusan P18.5, P18.15, P18.41, P20. Dibuktikan di PostgreSQL 16 lokal (`script
   di `lib/business/dashboard.ts`. Adapter lokal tak punya trigger, jadi logika murni itulah penjaganya di mode lokal
   dan demo.
 
+### Penanda form tiket baru (migration `0112`, Nuara L-75, 1 Des 2026)
+Keputusan P18.40 dan P25. Dibuktikan di PostgreSQL 16 lokal (`scripts/simulasi/uji-0112.sql`, 15 pemeriksaan).
+
+- **Kolom `services.client_key text`** (boleh kosong), CHECK panjang 8-64, indeks unik parsial `uq_services_client_key (org_id,
+  client_key) where client_key is not null`. Masuk `SERVICE_LIST_COLUMNS` (tier3e): server yang belum menerapkan 0112 membuat
+  DAFTAR tiket gagal dimuat. Tiket lama, klaim garansi, dan impor tetap tanpa penanda dan tak saling bentrok.
+- **Trigger `services_keep_client_key`** (BEFORE UPDATE; tanpa JWT tak dibatasi): update dari klien tak mengubah atau mengosongkan
+  penanda, jadi "Coba lagi" tak bisa dilumpuhkan oleh update sela.
+- **Klien**: satu form tiket baru = satu `clientKey` (`newId()` saat form dibuka, atau dari draf yang dipulihkan), dipakai di
+  setiap percobaan simpan dan diganti hanya sesudah tiket tersimpan atau Kosongkan. `data/serviceCreate.ts` `saveNewService`:
+  `put('services')`; bila galat `23505` dengan nama indeks di pesannya, ambil tiket yang ada lewat `getServiceByClientKey`
+  (adapter cloud; opsional di `Repository`) dan kembalikan `replayed: true` alih-alih membuat tiket kedua. Galat lain, dan
+  penanda kembar yang tiketnya tak ditemukan, dilempar apa adanya.
+- **Draf** (`features/services/intakeDraft.ts`): localStorage `nuara.intake-draft.<org>.<pengguna>`, JSON versi 1 dengan
+  `savedAt`, `clientKey`, dan kolom form; kedaluwarsa 24 jam, kolom bertipe salah jatuh ke kosong, isi kunci layar tak pernah
+  ikut. Dibaca saat form dibuka, ditulis 300 ms sesudah ketikan terakhir dan saat ditutup, dihapus saat tiket tersimpan.
+- **Nomor WA** (`lib/business/phone.ts` `canonicalIdPhone`): 08xx (10-13 digit), 628xx (11-14 digit), +628xx; pemisah diabaikan;
+  hasil 628 + 8-11 digit. Pencocokan pelanggan tetap lewat `normalizePhone` (62 = 0), jadi nomor lama 08xx tetap dikenali.
+
 ### Serah dengan sisa tagihan (migration `0111`, Nuara L-74b, 1 Des 2026)
 Keputusan P23.4 dan P24.1. Dibuktikan di PostgreSQL 16 lokal (`scripts/simulasi/uji-0111.sql`, 14 pemeriksaan).
 

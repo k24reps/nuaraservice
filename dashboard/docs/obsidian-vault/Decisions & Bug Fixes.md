@@ -162,6 +162,34 @@ kabar ke Pemilik = kartu hitungan di Beranda yang hilang saat Lunas.
 - **Belum dikerjakan: kelebihan bayar saat serah.** AFD F-07 menulis "Diambil saat kelebihan bayar -> kembalikan dulu"; FixMaster
   mengembalikan kelebihan DP saat Lunas dan tak mengunci serah Selesai yang DP-nya melebihi biaya final. Tidak termasuk IPD L-74b.
 
+### Form tiket baru: nomor seragam, draf, dan Coba lagi (L-75, 1 Des 2026)
+Mekanisme di [[Data Layer]] (migrasi 0112). Keputusan Pemilik (P25): draf 24 jam, kartu pelanggan lama ikut diseragamkan.
+
+- **Penanda form, bukan id tiket.** Memakai id tiket yang sama di setiap percobaan akan membuat "Coba lagi" menimpa tiket yang
+  sudah tersimpan (upsert berdasarkan id), padahal sejak percobaan pertama ia bisa sudah diubah orang lain. Penanda terpisah
+  (`client_key`) yang ditolak server bila kembar membuat percobaan kedua berhenti dan mengambil tiket yang ada tanpa menulis apa
+  pun ke sana.
+- **Penanda ikut draf.** Bila halaman dimuat ulang sesudah koneksi putus, "Coba lagi" harus tetap memakai penanda yang sama;
+  karena itu draf menyimpan `clientKey`, dan penanda baru dibuat hanya sesudah tiket tersimpan atau Kosongkan.
+- **Draf ditulis selagi mengetik.** Versi lama menyimpan draf saat jendela ditutup (`close()`), yang tak pernah terpanggil pada
+  muat ulang atau sesi habis; ironisnya persis kasus yang diminta PRD. Kini ada efek bertunda 300 ms, ditambah penyimpanan
+  langsung saat ditutup supaya tutup cepat tak kehilangan ketikan.
+- **Penyimpanan boleh gagal.** localStorage bisa melempar (mode privat, penuh, diblokir); semua baca dan tulis dibungkus agar
+  form tetap jalan tanpa draf, dan kolom bertipe salah dari draf rusak jatuh ke kosong.
+- **Pelanggan lama diseragamkan saat tiket disimpan.** Pilihan Pemilik atas dua opsi: kartu lama dibiarkan (satu orang tampil dua
+  bentuk nomor) atau diseragamkan. Diseragamkan lewat `put('customers')` yang sudah ada; trigger sinkron nomor tiket (0106)
+  membawa tiket lamanya ikut.
+- **Pesan di bawah kolom, dengan gulir.** Pola form ini menaruh satu pesan di puncak dan menandai kolomnya; AFD meminta pesan nomor
+  dan keluhan di bawah kolom. Dua kolom itu kini memakai `Field.error`, galat lain tetap di puncak, dan efek menggulir ke kolom
+  `aria-invalid` pertama, karena tombol Simpan ada di kaki jendela dan pengguna sering menekannya dari bagian bawah form.
+- **Skrip browser menabrak seed.** Nomor uji 0812 3456 7890 sama dengan pelanggan seed Budi Santoso, sehingga tiket "Rina"
+  tertaut ke kartu Budi; perilaku lama (pelanggan dicocokkan lewat nomor). Uji dipindah ke nomor yang tak dipakai seed.
+- **`/demo` memberi id baru di tiap muat.** Kunci draf per toko dan pengguna ikut berubah, jadi pemulihan sesudah muat ulang
+  hanya bisa diuji dengan memindahkan kunci ke identitas baru; pemulihan sesudah sesi habis lalu masuk lagi (id tetap) diuji
+  tanpa rekayasa.
+- **Sesi habis tidak menghapus draf.** Draf sengaja dibiarkan saat keluar, karena PRD meminta pulih sesudah masuk lagi; batasnya
+  24 jam, Kosongkan, atau tiket tersimpan. Konsekuensinya nama dan nomor WA pelanggan ada di browser komputer konter.
+
 ### Peran Teknisi ditegakkan di database (L-71b, 30 Nov 2026)
 Pasangan L-71. Mekanismenya di [[Data Layer]] (migrasi 0106); di sini keputusan dan pelajarannya.
 

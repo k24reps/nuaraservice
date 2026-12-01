@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { LoaderCircle, Plus } from 'lucide-react';
 import { Button } from '@/components/dens/button';
 import { Field, FormMessage } from '@/components/dens/field';
@@ -10,8 +10,11 @@ import { repository } from '@/data';
 import { newId, nextDocNumber } from '@/lib/id';
 import { fmtRpInput, parseRpInput } from '@/lib/format';
 import { findByPhone, searchCustomers } from '@/lib/business/customers';
+import { canonicalIdPhone } from '@/lib/business/phone';
+import { isConnectionError, saveNewService } from '@/data/serviceCreate';
+import { clearStoredDraft, readStoredDraft, writeStoredDraft, type IntakeDraft } from './intakeDraft';
 import { logActivity } from '@/lib/activity';
-import { getCategories, getComplaintTemplates, getAccessoryTemplates } from '@/config/orgConfig';
+import { getCategories, getComplaintTemplatesFor, getAccessoryTemplates } from '@/config/orgConfig';
 import { toast } from '@/stores/toast';
 import { useSessionStore, resolveCreateOutlet, mustPickOutlet } from '@/stores/session';
 import { useCollection } from '@/hooks/useCollection';
@@ -30,24 +33,6 @@ import { canEditServiceIdentity } from '@/lib/business/staffAccess';
 import { isEstimateLocked } from '@/lib/business/services';
 import { useListNav } from '@/hooks/useListNav';
 
-interface IntakeDraft {
-  customerName: string;
-  customerPhone: string;
-  category: string;
-  device: string;
-  complaint: string;
-  accessories: string;
-  technicianId: string;
-  estimateCost: string;
-  outletId: string;
-  deviceSerial: string;
-  deviceCondition: string;
-  // Jenis saja — isi kunci layar sengaja TIDAK ikut draf.
-  lockKind: ScreenLockKind | '';
-  /** Jenis tiket Express (L-72). Hanya tiket baru; tak bisa diubah sesudahnya. */
-  express: boolean;
-}
-
 /** Pilihan cepat kondisi fisik; teksnya ikut tersimpan di tiket (data, bukan label UI). */
 const CONDITION_CHIPS: TranslationKey[] = [
   'serviceForm.condNormal',
@@ -56,11 +41,6 @@ const CONDITION_CHIPS: TranslationKey[] = [
   'serviceForm.condDent',
   'serviceForm.condWater',
 ];
-
-// Isian tiket BARU yang ditutup tanpa disimpan (Esc, ketuk latar, Batal). Dulu
-// hilang seketika — di meja konter itu berarti mengetik ulang semuanya sementara
-// pelanggan menunggu. Hanya di memori: hilang saat halaman dimuat ulang.
-let intakeDraft: IntakeDraft | null = null;
 
 interface ServiceModalProps {
   open: boolean;
@@ -96,7 +76,6 @@ export function ServiceModal({
   const serverSearch = !!repository.queryCustomers;
   const { data: localCustomers } = useCollection('customers', { enabled: !serverSearch && !identityLocked });
   const categories = getCategories();
-  const complaintTemplates = getComplaintTemplates();
   const accessoryTemplates = getAccessoryTemplates();
 
   const [customerName, setCustomerName] = useState('');
@@ -105,6 +84,8 @@ export function ServiceModal({
   const [category, setCategory] = useState('');
   const [device, setDevice] = useState('');
   const [complaint, setComplaint] = useState('');
+  // Pilihan cepat keluhan menurut jenis perangkat yang dipilih (L-70, L-75).
+  const complaintTemplates = getComplaintTemplatesFor(category);
   const [accessories, setAccessories] = useState('');
   const [deviceSerial, setDeviceSerial] = useState('');
   const [deviceCondition, setDeviceCondition] = useState('');
@@ -113,9 +94,16 @@ export function ServiceModal({
   const [technicianId, setTechnicianId] = useState('');
   const [estimateCost, setEstimateCost] = useState('');
   const [outletId, setOutletId] = useState('');
-  const { error, setError, fail, invalid } = useFormFault<'name' | 'phone' | 'device' | 'category' | 'outlet' | 'lock' | 'estimate'>();
+  const { error, setError, fail, invalid } = useFormFault<'name' | 'phone' | 'device' | 'category' | 'complaint' | 'outlet' | 'lock' | 'estimate'>();
   const [express, setExpress] = useState(false);
   const [busy, setBusy] = useState(false);
+  // Penanda satu form tiket baru: dipakai ulang di setiap percobaan simpan, ikut draf (0112, L-75).
+  const [clientKey, setClientKey] = useState(() => newId());
+  // Koneksi putus saat simpan: isian tetap dan tombol Simpan menjadi Coba lagi (F-01.11).
+  const [retry, setRetry] = useState(false);
+  const draftOrgId = org?.id;
+  const draftUserId = me?.id;
+  const draftOwner = draftOrgId && draftUserId ? { orgId: draftOrgId, userId: draftUserId } : null;
   const t = useT();
   const allowedOutletIds = useSessionStore((s) => s.allowedOutletIds);
   // Pengguna multi-cabang di "Semua Outlet" wajib memilih cabang. Dulu hanya
@@ -161,8 +149,14 @@ export function ServiceModal({
     setLockSecret('');
     setError('');
   };
+  // Draf tersimpan di browser (24 jam, tanpa password/pola): bertahan setelah dimuat ulang atau sesi habis.
+  const flushDraft = () => {
+    if (editing || !draftOwner) return;
+    if (hasContent) writeStoredDraft(draftOwner.orgId, draftOwner.userId, snapshot(), clientKey);
+    else clearStoredDraft(draftOwner.orgId, draftOwner.userId);
+  };
   const close = () => {
-    if (!editing) intakeDraft = hasContent ? snapshot() : null;
+    flushDraft();
     onClose();
   };
   // Quick-suggest: which customer field is active (drives the dropdown). Only
@@ -174,7 +168,10 @@ export function ServiceModal({
   useResetOnOpen(open, editing?.id ?? 'new', () => {
     setSuggestField(null);
     if (!editing) {
-      applyDraft(intakeDraft);
+      const stored = draftOwner ? readStoredDraft(draftOwner.orgId, draftOwner.userId) : null;
+      applyDraft(stored?.draft ?? null);
+      setClientKey(stored?.clientKey ?? newId());
+      setRetry(false);
       return;
     }
     applyDraft({
@@ -193,6 +190,65 @@ export function ServiceModal({
       express: !!editing.isExpress,
     });
   });
+
+  // Galat validasi: gulir ke kolom yang salah. Tombol Simpan ada di kaki jendela, jadi pengguna yang
+  // menekannya dari bagian bawah form tak melihat pesan yang berada di atas.
+  useEffect(() => {
+    if (!error) return;
+    document.querySelector<HTMLElement>('#service-intake [aria-invalid="true"]')?.scrollIntoView({ block: 'center' });
+  }, [error]);
+
+  // Simpan draf selagi mengetik (bukan hanya saat ditutup): muat ulang dan sesi habis tak memanggil close().
+  useEffect(() => {
+    if (!open || editing || !draftOrgId || !draftUserId) return;
+    const timer = window.setTimeout(() => {
+      const filled = [customerName, customerPhone, device, complaint, accessories, estimateCost].some((v) => v.trim());
+      if (filled) {
+        writeStoredDraft(
+          draftOrgId,
+          draftUserId,
+          {
+            customerName,
+            customerPhone,
+            category,
+            device,
+            complaint,
+            accessories,
+            technicianId,
+            estimateCost,
+            outletId,
+            deviceSerial,
+            deviceCondition,
+            lockKind,
+            express,
+          },
+          clientKey,
+        );
+      } else {
+        clearStoredDraft(draftOrgId, draftUserId);
+      }
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [
+    open,
+    editing,
+    draftOrgId,
+    draftUserId,
+    clientKey,
+    customerName,
+    customerPhone,
+    category,
+    device,
+    complaint,
+    accessories,
+    technicianId,
+    estimateCost,
+    outletId,
+    deviceSerial,
+    deviceCondition,
+    lockKind,
+    express,
+  ]);
 
   const technicianOptions = [
     { value: '', label: t('serviceForm.techUnset') },
@@ -290,8 +346,13 @@ export function ServiceModal({
   const save = async () => {
     if (!identityLocked && !customerName.trim()) return fail('name', t('serviceForm.nameRequired'));
     if (!identityLocked && !customerPhone.trim()) return fail('phone', t('serviceForm.phoneRequired'));
+    // Nomor WA: 08xx, 628xx, atau +628xx, disimpan seragam 628 + 8-11 digit (F-01.3, L-75).
+    const phone = identityLocked ? '' : (canonicalIdPhone(customerPhone) ?? '');
+    if (!identityLocked && !phone) return fail('phone', t('serviceForm.phoneInvalid'));
     if (!device.trim()) return fail('device', t('serviceForm.deviceRequired'));
     if (categories.length && !category) return fail('category', t('serviceForm.categoryRequired'));
+    // Tiket baru butuh minimal satu keluhan (F-01.1); tiket lama tanpa keluhan tetap bisa diubah.
+    if (!editing && !complaint.trim()) return fail('complaint', t('serviceForm.complaintRequired'));
     // OQ-C (same guard as PosPage/EntryModal): a multi-outlet user must pick a
     // branch first so the ticket isn't silently stamped to the primary outlet.
     if (needOutlet && !outletId) return fail('outlet', t('serviceForm.outletRequired'));
@@ -315,16 +376,16 @@ export function ServiceModal({
       let customer: Customer | null = null;
       if (!identityLocked) {
         const candidates = repository.queryCustomers
-          ? await repository.queryCustomers({ phone: customerPhone, limit: 50 })
+          ? await repository.queryCustomers({ phone, limit: 50 })
           : localCustomers;
-        customer = findByPhone(candidates, customerPhone);
+        customer = findByPhone(candidates, phone);
         if (!customer) {
           customer = {
             id: newId(),
             orgId,
             outletId: null,
             name: customerName.trim(),
-            phone: customerPhone.trim(),
+            phone,
             email: '',
             address: '',
             note: '',
@@ -333,12 +394,23 @@ export function ServiceModal({
             deletedAt: null,
           };
           await repository.put('customers', customer);
-        } else if (editing && customer.id === editing.customerId && customer.name !== customerName.trim()) {
+        } else {
           // Nama dikoreksi dari tiket → kartu pelanggannya ikut, supaya tidak berbeda
           // dengan menu Pelanggan. Hanya pelanggan tiket ini sendiri: nomor yang
           // ternyata milik pelanggan lain tidak diganti namanya.
-          customer = { ...customer, name: customerName.trim(), updatedAt: now };
-          await repository.put('customers', customer);
+          const renamed = !!editing && customer.id === editing.customerId && customer.name !== customerName.trim();
+          // Pelanggan lama bernomor 08xx ikut diseragamkan menjadi 628xx (P24, L-75): satu orang,
+          // satu bentuk nomor, dan tiket lamanya ikut menampilkannya (trigger sinkron 0106).
+          const reformatted = customer.phone !== phone;
+          if (renamed || reformatted) {
+            customer = {
+              ...customer,
+              ...(renamed ? { name: customerName.trim() } : {}),
+              ...(reformatted ? { phone } : {}),
+              updatedAt: now,
+            };
+            await repository.put('customers', customer);
+          }
         }
       }
 
@@ -349,7 +421,7 @@ export function ServiceModal({
         // perangkat lain selama form terbuka, dan tidak boleh tertimpa salinan ini.
         await repository.patch('services', editing.id, {
           ...(customer
-            ? { customerId: customer.id, customerName: customerName.trim(), customerPhone: customerPhone.trim() }
+            ? { customerId: customer.id, customerName: customerName.trim(), customerPhone: phone }
             : {}),
           category,
           device: device.trim(),
@@ -389,9 +461,10 @@ export function ServiceModal({
           orgId,
           outletId: needOutlet ? outletId : resolveCreateOutlet(outlets),
           serviceNo,
+          clientKey,
           customerId: customer.id,
           customerName: customerName.trim(),
-          customerPhone: customerPhone.trim(),
+          customerPhone: phone,
           category,
           device: device.trim(),
           complaint: complaint.trim(),
@@ -451,7 +524,9 @@ export function ServiceModal({
         };
         // Nomor usulan bisa diganti server bila bentrok (0061), jadi pesan & log
         // memakai nomor yang benar-benar tersimpan.
-        const saved = await repository.put('services', record);
+        // Penanda form yang sama dipakai di setiap percobaan: bila percobaan sebelumnya sebenarnya sudah
+        // tersimpan (balasan hilang), server menolak yang kembar dan kita memakai tiket yang ada (0112).
+        const { service: saved, replayed } = await saveNewService(repository, record);
         created = saved;
         // Kunci layar disimpan terpisah (0094). Gagal di sini tidak membatalkan
         // tiket yang sudah tersimpan — cukup diberi tahu, bisa diulang dari Edit.
@@ -475,13 +550,23 @@ export function ServiceModal({
           entityLabel: saved.serviceNo,
           meta: { device: record.device, customer: record.customerName },
         });
-        toast.success(interpolate(t('serviceForm.created'), { no: saved.serviceNo }));
-        intakeDraft = null;
+        toast.success(interpolate(t(replayed ? 'serviceForm.alreadySaved' : 'serviceForm.created'), { no: saved.serviceNo }));
+        // Tiket tersimpan: draf dihapus dan form berikutnya mendapat penanda baru.
+        if (draftOwner) clearStoredDraft(draftOwner.orgId, draftOwner.userId);
+        setClientKey(newId());
       }
+      setRetry(false);
+      setError('');
       onSaved(created ?? undefined);
       onClose();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t('serviceForm.saveFailed'));
+      if (!editing && isConnectionError(e)) {
+        // Isian tetap; Coba lagi memakai penanda yang sama sehingga tak ada tiket ganda.
+        setRetry(true);
+        setError(t('serviceForm.retryNotSaved'));
+      } else {
+        toast.error(e instanceof Error ? e.message : t('serviceForm.saveFailed'));
+      }
     } finally {
       setBusy(false);
     }
@@ -503,8 +588,10 @@ export function ServiceModal({
               variant="ghost"
               className="mr-auto compact:mr-0"
               onClick={() => {
-                intakeDraft = null;
+                if (draftOwner) clearStoredDraft(draftOwner.orgId, draftOwner.userId);
                 applyDraft(null);
+                setClientKey(newId());
+                setRetry(false);
               }}
             >
               {t('serviceForm.clear')}
@@ -515,7 +602,7 @@ export function ServiceModal({
           </Button>
           <Button type="submit" form="service-intake" disabled={busy}>
             {busy && <LoaderCircle aria-hidden className="animate-spin motion-reduce:animate-none" />}
-            {t('common.save')}
+            {retry ? t('serviceForm.retry') : t('common.save')}
           </Button>
         </>
       }
@@ -530,7 +617,8 @@ export function ServiceModal({
           void save();
         }}
       >
-        <FormMessage>{error}</FormMessage>
+        {/* Nomor WA dan keluhan menampilkan pesannya di bawah kolom (AFD F-01); galat lain di puncak form. */}
+        <FormMessage>{invalid('phone') || invalid('complaint') ? '' : error}</FormMessage>
         {needOutlet && (
           <Field label={t('serviceForm.outlet')} invalid={invalid('outlet')}>
             <SelectBox
@@ -563,7 +651,7 @@ export function ServiceModal({
               {suggestField === 'name' && suggestList}
             </div>
             <div className="relative">
-              <Field label={t('serviceForm.customerPhone')} invalid={invalid('phone')}>
+              <Field label={t('serviceForm.customerPhone')} invalid={invalid('phone')} error={invalid('phone') ? error : undefined}>
                 <TextInput
                   capitalize="none"
                   inputMode="tel"
@@ -609,7 +697,7 @@ export function ServiceModal({
           />
         </Field>
         <div>
-          <Field label={t('serviceForm.complaint')}>
+          <Field label={t('serviceForm.complaint')} invalid={invalid('complaint')} error={invalid('complaint') ? error : undefined}>
             <TextInput
               placeholder={t('serviceForm.complaintPh')}
               value={complaint}

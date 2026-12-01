@@ -96,7 +96,7 @@ Prioritas: P0 = wajib rilis, P1 = sebaiknya ada, P2 = jika sempat. Karena rilis 
 **F-01 Terima unit + buat tiket**
 - F-01.1 Admin/Pemilik membuat tiket dengan kolom wajib: nama pelanggan, nomor WA, jenis perangkat (Laptop/PC, HP, Elektronik rumah tangga), merek + tipe, minimal satu keluhan (pilihan template atau keluhan lain). Teknisi tidak bisa membuat tiket.
 - F-01.2 Kolom tambahan: kelengkapan (centang dari template), kondisi fisik, password/pola kunci, uang muka (DP + akun kas), pemilih jenis tiket Biasa atau Express (P18.15), IMEI atau nomor seri (P18.14). Tidak ada kolom alamat pelanggan, foto, atau perkiraan selesai.
-- F-01.3 Nomor WA diterima sebagai 08xx (10-13 digit), 628xx (11-14 digit), atau +628xx; spasi, titik, tanda hubung, dan kurung diabaikan. Disimpan seragam sebagai 628 diikuti 8-11 digit. Format lain ditolak dengan pesan di bawah kolom (teks di AFD F-01).
+- F-01.3 Nomor WA diterima sebagai 08xx (10-13 digit), 628xx (11-14 digit), atau +628xx; spasi, titik, tanda hubung, dan kurung diabaikan. Disimpan seragam sebagai 628 diikuti 8-11 digit. Format lain ditolak dengan pesan di bawah kolom (teks di AFD F-01). Pelanggan terdaftar yang nomornya tersimpan 08xx ikut diseragamkan saat tiket disimpan (P25.2).
 - F-01.4 Nomor WA yang sudah terdaftar menawarkan pemakaian data pelanggan lama (teks di AFD F-01); admin bisa memakai atau memperbarui nama. Satu nomor WA = satu pelanggan.
 - F-01.5 Nomor tiket dibuat otomatis NS-0001, NS-0002, dst. (empat digit; digit bertambah bila lewat 9.999, P18.13) tanpa reset dan tanpa lompatan; setiap tiket mendapat kode tracking acak 10 karakter.
 - F-01.6 DP dicatat sebagai pembayaran pertama (BSD `payments`) ke akun kas yang dipilih.
@@ -104,8 +104,8 @@ Prioritas: P0 = wajib rilis, P1 = sebaiknya ada, P2 = jika sempat. Karena rilis 
 - F-01.8 Setelah tersimpan, halaman detail tiket terbuka dengan tombol kirim link tracking (F-05).
 - F-01.9 Admin & Pemilik bisa mengubah data tiket, termasuk nama dan nomor WA pelanggan (aturan nomor sama dengan F-01.3; nomor yang sudah dipakai pelanggan lain ditolak); tiket yang sudah memegang uang, sparepart, atau klaim garansi tidak bisa dihapus, hanya Dibatalkan (F-02.6); tiket bersih boleh dihapus permanen oleh Pemilik dan tercatat di Log Aktivitas (P18.17).
 - F-01.10 Daftar keluhan bawaan diambil dari nota landing page (index.html) per jenis perangkat.
-- F-01.11 Kasus gagal: koneksi putus saat simpan -> pesan koneksi dengan tombol Coba lagi (teks di AFD F-01); isian tidak hilang; tidak terbentuk tiket ganda saat Coba lagi.
-- F-01.12 Isian form buat tiket tidak hilang saat sesi habis: draf tersimpan sementara di browser (kecuali password/pola unit) dan dipulihkan setelah masuk kembali; draf dihapus setelah tiket tersimpan.
+- F-01.11 Kasus gagal: koneksi putus saat simpan -> pesan koneksi dengan tombol Coba lagi (teks di AFD F-01); isian tidak hilang; tidak terbentuk tiket ganda saat Coba lagi (satu penanda per form; server menolak penanda kembar, migrasi 0112).
+- F-01.12 Isian form buat tiket tidak hilang saat sesi habis: draf tersimpan sementara di browser (kecuali password/pola unit) dan dipulihkan setelah muat ulang atau masuk kembali; draf bertahan paling lama 24 jam, lalu hilang sendiri (P25.1), dan dihapus setelah tiket tersimpan.
 
 **F-02 Tahap + tugaskan teknisi**
 - F-02.1 Tahap: Diterima -> Diagnosa (boleh dilewati) -> Konfirmasi biaya -> Tunggu part (boleh dilewati) -> Pengerjaan -> Selesai -> Diambil. Dibatalkan bisa dari tahap Diterima sampai Selesai, lalu dilanjutkan ke Dikembalikan (F-02.10). Transisi lengkap di BSD bagian 4. Di aplikasi, Lunas adalah status sendiri (dari pelunasan) dan Diambil adalah penanda terpisah, bukan tahap; Dikembalikan adalah nama penanda untuk tiket Dibatalkan yang unitnya sudah diserahkan (P18.4).
