@@ -19,9 +19,9 @@ import type { TranslationKey } from '@/i18n';
  *   Diterima -> Diagnosa (boleh dilewati) -> Konfirmasi biaya (wajib untuk
  *   tiket Biasa) -> Tunggu part (boleh dilewati) -> Pengerjaan -> Selesai.
  * Selesai hanya dari Pengerjaan. Pengerjaan <-> Tunggu: kekurangan part baru
- * ketahuan saat dikerjakan. Selesai -> Pengerjaan = buka lagi (salah tandai).
- * Tiket Express melompati Konfirmasi biaya (EXPRESS_SKIP). Mundur satu langkah
- * oleh Admin/Pemilik (F-02.4) menyusul di L-72b.
+ * ketahuan saat dikerjakan. Tiket Express melompati Konfirmasi biaya
+ * (EXPRESS_SKIP). Mundur (termasuk "buka lagi" dari Selesai) bukan langkah maju:
+ * lihat `stepBackTarget` (L-72b, F-02.4).
  */
 const TRANSITIONS: Record<ServiceStatus, ServiceStatus[]> = {
   diterima: ['diagnosa', 'konfirmasi', 'batal'],
@@ -29,7 +29,7 @@ const TRANSITIONS: Record<ServiceStatus, ServiceStatus[]> = {
   konfirmasi: ['tunggu', 'pengerjaan', 'batal'],
   tunggu: ['pengerjaan', 'batal'],
   pengerjaan: ['tunggu', 'selesai', 'batal'],
-  selesai: ['lunas', 'pengerjaan', 'batal'],
+  selesai: ['lunas', 'batal'],
   lunas: [],
   batal: [],
 };
@@ -50,6 +50,51 @@ export function nextStatuses(from: ServiceStatus, express = false): ServiceStatu
   if (extra.length === 0) return base;
   // Batal tetap terakhir: ia dipisah dari langkah kerja di pemilih tahap.
   return [...base.filter((s) => s !== 'batal'), ...extra, ...base.filter((s) => s === 'batal')];
+}
+
+/** Urutan tahap kerja, cermin service_stage_rank (0108). Lunas dan Batal di luar urutan. */
+export const STAGE_ORDER: readonly ServiceStatus[] = ['diterima', 'diagnosa', 'konfirmasi', 'tunggu', 'pengerjaan', 'selesai'];
+
+/**
+ * Tahap terdekat sebelum `status` yang pernah dilalui tiket (ada di `passed`,
+ * biasanya status dari riwayat), atau Diterima. null bila `status` bukan tahap
+ * kerja atau sudah Diterima. Cermin service_previous_stage (0108).
+ */
+export function previousStage(status: ServiceStatus, passed: readonly string[]): ServiceStatus | null {
+  const rank = STAGE_ORDER.indexOf(status);
+  if (rank <= 0) return null;
+  for (let i = rank - 1; i >= 0; i--) {
+    const stage = STAGE_ORDER[i];
+    if (stage === 'diterima' || passed.includes(stage)) return stage;
+  }
+  return null;
+}
+
+/**
+ * Tahap tujuan bila tiket boleh dimundurkan pemakai ini, selain itu null (F-02.4,
+ * P21): hanya Admin dan Pemilik, hanya dari Diagnosa sampai Selesai, hanya selama
+ * unit belum diambil (Lunas dan Dibatalkan di luar urutan, jadi tak bisa).
+ */
+export function stepBackTarget(
+  service: Pick<Service, 'status' | 'pickedUp'>,
+  role: Role | null | undefined,
+  history: readonly { status: string }[],
+): ServiceStatus | null {
+  if (role !== 'owner' && role !== 'admin') return null;
+  if (service.pickedUp) return null;
+  return previousStage(service.status, history.map((h) => h.status));
+}
+
+/**
+ * Mundur sampai Konfirmasi biaya atau sebelumnya menghapus keputusan estimasi
+ * tiket Biasa (P21.1); tiket Express tidak kehilangan persetujuan lisannya.
+ * Cermin services_validate_estimate (0108).
+ */
+export function stepBackClearsDecision(
+  service: Partial<Pick<Service, 'isExpress' | 'estimateDecision'>>,
+  target: ServiceStatus,
+): boolean {
+  return !service.isExpress && !!service.estimateDecision && STAGE_ORDER.indexOf(target) <= STAGE_ORDER.indexOf('konfirmasi');
 }
 
 type FlowTicket = Pick<Service, 'status'> & Partial<Pick<Service, 'isExpress' | 'estimateDecision'>>;
@@ -265,6 +310,23 @@ export function historyKind(
   if (entry.note === PICKUP_NOTE) return 'pickup';
   if (entry.note === UNPICK_NOTE) return 'unpickup';
   return 'edit';
+}
+
+/**
+ * Seperti `historyKind`, untuk layar staf: tanda ambil yang dicatat SESUDAH
+ * tiket dibatalkan disebut Dikembalikan (L-73). Catatan tersimpannya sama, jadi
+ * nota dan halaman lacak (yang memakai `historyKind`) tetap menulis Diambil.
+ * Entri sebelum pembatalan (unit diambil lalu tiket dibatalkan) tetap Diambil.
+ */
+export function historyKindForStaff(
+  entry: Pick<ServiceHistoryEntry, 'status' | 'note' | 'at'>,
+  history: readonly Pick<ServiceHistoryEntry, 'status' | 'at'>[],
+): ServiceStatus | 'pickup' | 'unpickup' | 'return' | 'unreturn' | 'edit' {
+  const kind = historyKind(entry);
+  if (kind !== 'pickup' && kind !== 'unpickup') return kind;
+  const cancelledAt = history.find((h) => h.status === 'batal')?.at;
+  if (!cancelledAt || entry.at < cancelledAt) return kind;
+  return kind === 'pickup' ? 'return' : 'unreturn';
 }
 
 /** Estimated profit = final cost − total modal (HPP parts + ad-hoc costs). */
@@ -491,22 +553,40 @@ export function overpaidRefundDescription(serviceNo: string): string {
 }
 
 /**
- * Statuses at which a unit is "closed" work-wise and the physical device is
- * waiting for the customer to collect it: finished (`selesai`), paid (`lunas`),
- * or cancelled (`batal`). A still-in-progress ticket is NOT awaiting pickup.
+ * Status tempat unit sudah selesai dikerjakan dan menunggu pelanggan
+ * mengambilnya: Selesai atau Lunas. Tiket Batal TIDAK termasuk: unitnya
+ * dikembalikan, bukan diambil (P18.4, P22), dan punya kartu serta saringan
+ * sendiri (`isAwaitingReturn`).
  */
-export const AWAITING_PICKUP_STATUSES: ServiceStatus[] = ['selesai', 'lunas', 'batal'];
+export const AWAITING_PICKUP_STATUSES: ServiceStatus[] = ['selesai', 'lunas'];
 
 /**
- * Whether the device is done/closed but NOT yet physically collected. Single
- * source of truth shared by the Services page (filter, stat, indicator) and the
- * dashboard alert, so "menunggu diambil" means the same thing everywhere.
- * Pickup is independent of payment — a unit can be paid but uncollected.
+ * Unit selesai atau lunas yang belum diambil. Satu sumber untuk strip, saringan,
+ * penanda daftar, dan kartu Beranda, supaya "menunggu diambil" berarti sama di
+ * mana-mana. Pengambilan terlepas dari pembayaran: unit bisa lunas tetapi belum diambil.
  */
 export function isAwaitingPickup(
   service: Pick<Service, 'status' | 'pickedUp'>,
 ): boolean {
   return !service.pickedUp && AWAITING_PICKUP_STATUSES.includes(service.status);
+}
+
+/** Tiket Dibatalkan yang unitnya belum dikembalikan ke pelanggan (L-73). */
+export function isAwaitingReturn(service: Pick<Service, 'status' | 'pickedUp'>): boolean {
+  return !service.pickedUp && service.status === 'batal';
+}
+
+/** Unit masih di konter: menunggu diambil atau menunggu dikembalikan. */
+export function isUncollected(service: Pick<Service, 'status' | 'pickedUp'>): boolean {
+  return isAwaitingPickup(service) || isAwaitingReturn(service);
+}
+
+/**
+ * Nama tanda keluarnya unit: Dikembalikan untuk tiket Dibatalkan, Diambil untuk
+ * yang lain. Hanya nama di layar staf; data tetap `pickedUp` (P18.4).
+ */
+export function handoverKind(service: Pick<Service, 'status'>): 'return' | 'pickup' {
+  return service.status === 'batal' ? 'return' : 'pickup';
 }
 
 /**

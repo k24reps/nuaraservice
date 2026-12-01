@@ -87,6 +87,10 @@ const ALERT_COPY: Record<
     message: 'dashboard.alert.awaitingPickup',
     action: 'dashboard.alert.openServices',
   },
+  'cancelled-unreturned': {
+    message: 'dashboard.alert.cancelledUnreturned',
+    action: 'dashboard.alert.openServices',
+  },
 };
 
 const RECENT_SERVICES = 6;

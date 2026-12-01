@@ -459,6 +459,11 @@ export interface ServiceHistoryEntry {
    */
   refund?: number;
   /**
+   * Hanya entri mundur tahap (0108): alasan yang wajib diisi Admin/Pemilik. Server
+   * menolak mundur tanpa alasan di entri riwayat terakhir.
+   */
+  reason?: string;
+  /**
    * Hanya entri pertama ("Unit diterima"): S&K yang disetujui pelanggan saat
    * menitipkan unit. Disimpan di riwayat, bukan kolom sendiri, karena riwayat
    * append-only di server (0058) sehingga salinannya tak bisa diubah belakangan,

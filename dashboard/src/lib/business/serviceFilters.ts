@@ -1,6 +1,6 @@
 import type { Service, ServiceStatus } from '@/data/types';
 import { addDays, daysBetween, localDateOf } from '@/lib/time';
-import { AWAITING_PICKUP_STATUSES, isClosedOut, retainedDownPayment } from './services';
+import { isClosedOut, isUncollected, retainedDownPayment } from './services';
 import type { TranslationKey } from '@/i18n';
 
 // "Lunas" sengaja tidak ada: chip status Lunas sudah menyaring hal yang sama.
@@ -199,7 +199,7 @@ export function stalledDays(
   const idle = Math.abs(daysBetween(localDateOf(s.updatedAt), today));
   if (s.status === 'konfirmasi') return idle >= STALL_DAYS.konfirmasi ? idle : null;
   if (IN_PROGRESS.includes(s.status)) return idle >= STALL_DAYS.progress ? idle : null;
-  if (!s.pickedUp && AWAITING_PICKUP_STATUSES.includes(s.status)) {
+  if (isUncollected(s)) {
     return idle >= STALL_DAYS.pickup ? idle : null;
   }
   return null;

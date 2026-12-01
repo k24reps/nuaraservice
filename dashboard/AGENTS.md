@@ -142,6 +142,9 @@ Skrip memasang tiruan Supabase, menjalankan semua migrasi sebelum target, mengis
 > [!warning] `tests/` tidak ikut type-check
 > `tsc -b` hanya mencakup `src`. Periksa berkas tes baru dengan tsconfig sementara:
 > `extends` app, `include: ["tests","src"]`, `types: ["node","vite/client"]`.
+> Taruh tsconfig sementara itu DI DALAM `dashboard/` (hapus sesudah dipakai) dan jalankan `npx tsc -p <berkas>`:
+> `types` dicari relatif ke lokasi tsconfig, jadi berkas di `/tmp` berhenti dengan galat global `TS2688` yang
+> mudah tersaring `grep` dan tampak seperti "tidak ada galat". Pastikan berkas tes ikut: `--listFilesOnly | grep tier3`.
 
 Untuk perubahan UI: foto render asli via Playwright, jangan menebak. Di **dev server** ada empat
 harness (tidak ada di build produksi): `/demo` = aplikasi berisi data contoh

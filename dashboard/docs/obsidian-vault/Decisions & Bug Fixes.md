@@ -46,6 +46,69 @@ tiket Express, jenis tiket tak bisa diubah sesudah dibuat, langkah dipecah (mund
   Dua kali uji gagal karena kesalahan skrip sendiri (klaim JWT terakhir masih terpasang saat menguji jalur tanpa JWT,
   dan urutan trigger di atas); keduanya diperbaiki di sumber, bukan dilonggarkan.
 
+### Mundur tahap satu langkah (L-72b, 1 Des 2026)
+Mekanisme di [[Data Layer]] (migrasi 0108). Keputusan Pemilik (P21): keputusan estimasi dihapus saat mundur sampai
+Konfirmasi biaya (tiket Biasa), alasan wajib, hanya Admin dan Pemilik.
+
+- **"Buka lagi" dari Selesai dihapus, bukan dipertahankan di samping mundur.** FixMaster membolehkan siapa pun yang
+  bisa mengubah tiket (termasuk Teknisi) memindah Selesai -> Pengerjaan lewat Ubah Status, tanpa alasan. Keputusan
+  P21.3 menjadikannya satu jalur: mundur tahap, Admin dan Pemilik, dengan alasan. `TRANSITIONS.selesai` kini
+  `['lunas','batal']`, petunjuk `serviceStatus.reopenNote` dan variabel `reopening` di `StatusModal` dibuang, dan dua
+  tes `services.test.ts` yang mengunci aturan lama diganti. Ini perubahan perilaku yang diputuskan, bukan tes yang
+  dilemahkan.
+- **Tahap sebelumnya dibaca dari riwayat, bukan dari angka.** Tiket yang melompat (Express: Diterima -> Pengerjaan,
+  atau Diagnosa dilewati) tidak punya tahap perantara; "satu langkah" berarti tahap terdekat di bawahnya yang pernah
+  muncul di riwayat, dan Diterima selalu ada. Karena itu klien mengirim riwayat ke `stepBackTarget`, dan modal tidak
+  tampil sebelum riwayat termuat. Server menghitung yang sama dari `old.history`, jadi klien yang memaksa tujuan lain
+  ditolak ("Mundur hanya satu langkah, ke <tahap>.").
+- **Pengerjaan -> Tunggu part bukan mundur.** Peringkatnya turun, tetapi itu langkah kerja biasa (part kurang baru
+  ketahuan saat dikerjakan) dan sudah ada di tabel maju sejak 0107. `service_is_step_back` mengecualikannya; tanpa itu
+  Teknisi tak bisa menandai tunggu part dan penjaga akan menuntut alasan.
+- **Alasan wajib dicek di server lewat entri riwayat baru.** Syaratnya dua: panjang riwayat bertambah dan `reason`
+  entri terakhir tidak kosong setelah `btrim`. Mengubah hanya `status` ditolak, begitu pula menempel alasan pada entri
+  lama.
+- **Express tidak kehilangan persetujuan lisan saat mundur.** Persetujuannya bukan keputusan pelanggan yang bisa
+  berubah; ia lahir bersama tiket (P20). Mundur Express sampai Diterima lalu maju lagi ke Pengerjaan tanpa Konfirmasi
+  biaya tetap sah.
+- **Galat tipe di plpgsql, dua kali.** `service_is_step_back(old.status, new.status)` gagal karena kolom bertipe enum
+  `service_status`, sedangkan fungsinya menerima `text`; dan `new.status is distinct from v_prev` gagal membandingkan
+  enum dengan teks. Keduanya diselesaikan dengan `::text`. Pelajaran: simulasi PG16 menangkapnya sebelum staging.
+- **Dua tes simulasi yang salah rancang.** "Teknisi tak bisa mundur" pertama kali memakai Pengerjaan -> Tunggu, yang
+  memang langkah kerja, jadi tes lulus untuk alasan yang salah; diganti mundur sungguhan (-> Konfirmasi). Tes "tidak
+  bisa mundur dari Diterima" dibuang karena tidak ada tombolnya dan statusnya bukan mundur.
+- **Foto probe: QR halaman detail berbeda antar foto.** Selisih 4.737 piksel di kode QR tiket demo sama besarnya
+  dengan derau antar dua foto "sebelum"; bukan regresi. Selisih lain di detail desktop hanya tombol "Mundurkan tahap".
+
+### Tiket Batal belum diambil = Dikembalikan (L-73, 1 Des 2026)
+Mekanisme di [[Data Layer]] (migrasi 0109). Keputusan Pemilik (P22): Dikembalikan di semua tempat staf, strip tanpa petak
+baru, Laporan ditunda ke L-80.
+
+- **Nama, bukan status baru.** FixMaster sudah menangani unit batal yang belum diserahkan lewat penanda Diambil; P18.4
+  mempertahankan model itu (status Lunas dan penanda `pickedUp` tetap) dan hanya mengganti nama. Karena itu tidak ada
+  kolom, enum, atau transisi baru, dan satu-satunya perubahan server adalah hitungan.
+- **Catatan riwayat sengaja tidak diganti.** Teks "Barang diambil pelanggan" dibaca `historyKind` oleh halaman lacak
+  dan nota; mengganti catatan untuk tiket Batal akan memaksa menyentuh keduanya (L-77, L-78) dan membuat entri lama dan
+  baru berbeda. Maka layar staf yang menamainya ulang (`historyKindForStaff`), dan hanya untuk entri sesudah Batal.
+- **`isAwaitingPickup` disempitkan, bukan dibiarkan dan ditambah penyaring di tiap pemanggil.** Pemanggilnya (strip,
+  saringan, kartu Beranda, penanda baris, umur peringatan) semuanya memang mengira "menunggu diambil" = Selesai atau
+  Lunas bila Batal dipisah; pemanggil yang butuh keduanya (penanda baris, tombol, "tertahan 7 hari") memakai
+  `isUncollected`. Dua tes yang mengunci aturan lama diganti, bukan dilemahkan.
+- **Tombol tidak terkunci oleh tagihan.** Peringatan "masih ada tagihan" memang sudah hanya untuk status Selesai, jadi
+  tiket Batal yang masih berutang biaya cek bisa ditandai dikembalikan tanpa dialog (P18.4); `returnFlow.test.ts`
+  mengunci syarat itu di detail dan daftar.
+- **Strip tanpa petak baru.** Petak kelima akan memecah strip empat hitungan di ponsel; pilihan Pemilik: strip hanya
+  menghitung yang diambil dan tiket Batal ditemukan lewat kartu Beranda dan saringannya.
+- **Artefak harness (bukan bug produk).** Setelah `git stash`/`pop` banyak berkas, skrip Playwright yang memanggil
+  `import('/src/data/index.ts')` mendapat repository KEDUA yang kosong: Vite memakai `?t=` untuk modul yang diinvalidasi
+  HMR, sehingga URL tanpa `?t=` adalah modul lain. Gejala: `repository.list('services')` kosong padahal halaman penuh
+  data. Obat: restart dev server.
+- **Pemeriksaan skrip yang selalu lulus dibuang.** Satu `check(..., true)` di skrip browser L-73 tak menguji apa pun;
+  dihapus, sehingga hitungannya 33, bukan 34.
+- **Type-check manual `tests/` yang tak berjalan.** tsconfig sementara di `/tmp` tidak menemukan `types` (dicari
+  relatif ke lokasi tsconfig) dan tsc berhenti dengan `TS2688`; `grep` atas nama berkas tes tak menemukan apa pun dan
+  terbaca "bersih". Klaim lolos pada L-71b, L-72, dan L-72b tak sah sampai diulang dengan tsconfig di dalam `dashboard/`
+  (0 galat). Aturannya kini tertulis di `dashboard/AGENTS.md`.
+
 ### Peran Teknisi ditegakkan di database (L-71b, 30 Nov 2026)
 Pasangan L-71. Mekanismenya di [[Data Layer]] (migrasi 0106); di sini keputusan dan pelajarannya.
 

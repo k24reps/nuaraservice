@@ -38,7 +38,8 @@ export interface ServiceListView {
   query: string;
   status: ServiceStatus | 'all';
   category: string;
-  pickup: 'all' | 'awaiting';
+  /** Semua / Menunggu diambil (Selesai, Lunas) / Belum dikembalikan (Batal). */
+  pickup: 'all' | 'awaiting' | 'return';
   tech: string;
   payment: PaymentFilter;
   date: DateFilter;
@@ -90,8 +91,12 @@ const DATES: DateFilter[] = ['all', 'last7', 'thisMonth', 'custom'];
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_QUERY = 200;
 
+function pickupParam(value: string | null): ServiceListView['pickup'] {
+  return value === 'awaiting' || value === 'return' ? value : 'all';
+}
+
 /**
- * Tampilan yang diminta tautan (`?status=`, `?pickup=awaiting`, `?tech=me`,
+ * Tampilan yang diminta tautan (`?status=`, `?pickup=awaiting|return`, `?tech=me`,
  * `?date=month`, `?open=1`), atau null bila URL tak membawa saringan. `?new=1`
  * sengaja bukan saringan: ia hanya membuka modal Servis Baru.
  */
@@ -101,7 +106,7 @@ export function viewFromParams(params: URLSearchParams): ServiceListView | null 
   return {
     ...EMPTY_LIST_VIEW,
     status: STATUSES.includes(status as ServiceStatus) ? (status as ServiceStatus) : 'all',
-    pickup: params.get('pickup') === 'awaiting' ? 'awaiting' : 'all',
+    pickup: pickupParam(params.get('pickup')),
     tech: params.get('tech') === 'me' ? 'me' : 'all',
     date: params.get('date') === 'month' ? 'thisMonth' : 'all',
     scope: params.get('open') === '1' ? 'open' : 'all',
@@ -158,7 +163,7 @@ export function parseListSnapshot(raw: string | null): ServiceListSnapshot | nul
       query: str(v.query, '', MAX_QUERY),
       status: pick<ServiceStatus | 'all'>(v.status, ['all', ...STATUSES], 'all'),
       category: str(v.category, 'all'),
-      pickup: pick(v.pickup, ['all', 'awaiting'], 'all'),
+      pickup: pick(v.pickup, ['all', 'awaiting', 'return'], 'all'),
       tech: str(v.tech, 'all'),
       payment: pick(v.payment, PAYMENTS, 'all'),
       date: pick(v.date, DATES, 'all'),

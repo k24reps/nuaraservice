@@ -56,7 +56,7 @@ import type { Service, ServiceStatus } from '@/data/types';
 import { interpolate } from '@/lib/business/notify';
 import type { TranslationKey } from '@/i18n';
 import { PICKUP_NOTE, approvalBlocker } from '@/lib/business/services';
-import { historyKind } from '@/lib/business/services';
+import { historyKindForStaff } from '@/lib/business/services';
 
 /** Sub-actions this modal hosts. It is the single hub for all financial input. */
 type Mode = 'status' | 'dp' | 'koreksi';
@@ -205,8 +205,6 @@ export function StatusModal({
   const needsCost = target === 'konfirmasi' || target === 'selesai' || target === 'lunas';
   // Tiket klaim tidak memberi garansi baru — yang berlaku tetap garansi tiket asli.
   const needsWarranty = target === 'selesai' && !service.warrantyClaimOf;
-  // Dibuka lagi dari Selesai (salah tandai): garansi yang ditetapkan saat Selesai dihapus.
-  const reopening = service.status === 'selesai' && target === 'pengerjaan';
   // Cancellation must say why. Completion documents what was done in its own
   // required "Penanganan" field, so its note is optional like everywhere else.
   const noteRequired = target === 'batal';
@@ -344,16 +342,14 @@ export function StatusModal({
       const finishDate = localDateStr();
       const warrantyServiceUntil = needsWarranty
         ? (svcDays > 0 ? addDays(finishDate, svcDays) : null)
-        : (reopening ? null : service.warrantyServiceUntil);
+        : service.warrantyServiceUntil;
       // Garansi per part ditetapkan saat Selesai; tanggal tiket = part paling akhir.
       const partsWithWarranty = needsWarranty
         ? applyPartWarranty(updated, partsDays, finishDate)
-        : reopening
-          ? updated.map(({ warrantyDays: _days, warrantyUntil: _until, ...sp }) => sp)
-          : updated;
+        : updated;
       const warrantyPartsUntil = needsWarranty
         ? latestPartWarranty(partsWithWarranty)
-        : (reopening ? null : service.warrantyPartsUntil);
+        : service.warrantyPartsUntil;
 
       const changes = {
         status: target,
@@ -950,7 +946,6 @@ export function StatusModal({
                 </div>
               )}
             </div>
-            {reopening && <p className={hint}>{t('serviceStatus.reopenNote')}</p>}
             {needsCost && (
               <div className="grid gap-2">
                 <Field label={t('serviceStatus.finalCost')}>
@@ -1344,11 +1339,15 @@ export function StatusModal({
                 />
                 <div className="grid min-w-0 gap-0.5">
                   <strong className="text-sm font-semibold">{(() => {
-                    const k = historyKind(h);
+                    const k = historyKindForStaff(h, history);
                     return k === 'pickup'
                       ? t('services.pickedUp')
                       : k === 'unpickup'
                         ? t('serviceDetail.unpicked')
+                        : k === 'return'
+                          ? t('services.returned')
+                          : k === 'unreturn'
+                            ? t('serviceDetail.unreturned')
                         : k === 'edit'
                           ? t('serviceDetail.historyEdited')
                           : t(`statusLabel.${k}`);

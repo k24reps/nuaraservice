@@ -17,6 +17,7 @@ import {
   Printer,
   ShieldCheck,
   Trash2,
+  Undo2,
   type LucideIcon,
 } from 'lucide-react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
@@ -52,8 +53,10 @@ import {
   canSetStatus,
   canDecideEstimate,
   estimateReadout,
+  stepBackTarget,
   canClaimWarranty,
-  isAwaitingPickup,
+  isUncollected,
+  handoverKind,
   warrantyDecided,
   openClaimFor,
   finalCostLocked,
@@ -77,6 +80,7 @@ import { SelectBox } from '@/components/dens/select-box';
 import { TextInput } from '@/components/dens/text-input';
 import { WhatsAppIcon } from '@/components/dens/whatsapp-icon';
 import { ServiceModal } from './ServiceModal';
+import { StepBackModal } from './StepBackModal';
 import { StatusModal } from './StatusModal';
 import { NotifyModal } from './NotifyModal';
 import { TicketDoneModal } from './TicketDoneModal';
@@ -88,7 +92,7 @@ import { PartWarrantyModal } from './PartWarrantyModal';
 import type { ServiceHistoryEntry, ServiceStatus, ServiceSparepart } from '@/data/types';
 import { interpolate } from '@/lib/business/notify';
 import { PICKUP_NOTE, UNPICK_NOTE, serviceDeleteBlocker } from '@/lib/business/services';
-import { historyKind, STATUS_BADGE } from '@/lib/business/services';
+import { historyKindForStaff, STATUS_BADGE } from '@/lib/business/services';
 import { qrSvg } from '@/lib/qr';
 
 /** Linear "job traveler" stages (cancel handled separately). */
@@ -145,6 +149,7 @@ export function ServiceDetailPage() {
   // Estimasi Ditolak oleh Admin/Pemilik: Ubah Status terbuka langsung di Dibatalkan (AFD F-03).
   const [statusPreset, setStatusPreset] = useState<{ target: ServiceStatus; note: string } | null>(null);
   const [deciding, setDeciding] = useState(false);
+  const [stepBackOpen, setStepBackOpen] = useState(false);
   const [notifyOpen, setNotifyOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [claimOpen, setClaimOpen] = useState(false);
@@ -540,6 +545,8 @@ export function ServiceDetailPage() {
     }
   };
 
+  // Tiket Dibatalkan: unitnya dikembalikan, bukan diambil (L-73). Hanya nama di layar.
+  const returning = handoverKind(service) === 'return';
   // Toggle physical collection of the device — independent of payment.
   const togglePickup = async (confirmed = false) => {
     // Unit keluar sebelum lunas boleh, tapi harus disengaja.
@@ -566,18 +573,28 @@ export function ServiceDetailPage() {
           },
         ],
       });
-      toast.success(t(nowPicked ? 'services.pickedToast' : 'services.unpickedToast'));
+      toast.success(
+        t(
+          nowPicked
+            ? returning ? 'services.returnedToast' : 'services.pickedToast'
+            : returning ? 'services.unreturnedToast' : 'services.unpickedToast',
+        ),
+      );
       if (nowPicked && service.status === 'lunas') setDoneOpen(true);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t('services.pickupFailed'));
+      toast.error(e instanceof Error ? e.message : t(returning ? 'services.returnFailed' : 'services.pickupFailed'));
     }
   };
   const historyLabel = (h: ServiceHistoryEntry) => {
-    const k = historyKind(h);
+    const k = historyKindForStaff(h, history);
     return k === 'pickup'
       ? t('services.pickedUp')
       : k === 'unpickup'
         ? t('serviceDetail.unpicked')
+        : k === 'return'
+          ? t('services.returned')
+          : k === 'unreturn'
+            ? t('serviceDetail.unreturned')
         : k === 'edit'
           ? t('serviceDetail.historyEdited')
           : t(`statusLabel.${k}`);
@@ -624,16 +641,18 @@ export function ServiceDetailPage() {
     ...(org
       ? [{ key: 'print', icon: Printer, label: t('serviceDetail.printReceipt'), onClick: servicePrint.print }]
       : []),
-    ...(isManager && (isAwaitingPickup(service) || service.pickedUp)
+    ...(isManager && (isUncollected(service) || service.pickedUp)
       ? [
           {
             key: 'pickup',
             icon: service.pickedUp ? CircleCheck : Package,
             label: service.pickedUp
-              ? t('serviceDetail.pickedUp')
-              : service.status === 'lunas'
-                ? t('serviceDetail.handover')
-                : t('serviceDetail.markPickedUp'),
+              ? t(returning ? 'serviceDetail.returned' : 'serviceDetail.pickedUp')
+              : returning
+                ? t('serviceDetail.markReturned')
+                : service.status === 'lunas'
+                  ? t('serviceDetail.handover')
+                  : t('serviceDetail.markPickedUp'),
             primary: service.status === 'lunas' && !service.pickedUp,
             active: service.pickedUp,
             onClick: () => void togglePickup(),
@@ -655,6 +674,11 @@ export function ServiceDetailPage() {
       : []),
     // Selesai → pelanggan datang: lunasi + tandai diambil dalam satu alur, lalu
     // panel serah unit (nota, WA). Dulu empat langkah dan berakhir di toast.
+    // Mundur satu langkah (F-02.4): Admin/Pemilik, unit belum diambil. Riwayat harus sudah
+    // termuat; tanpa itu tahap sebelumnya belum diketahui.
+    ...(history.length > 0 && stepBackTarget(service, role, history)
+      ? [{ key: 'stepback', icon: Undo2, label: t('stepBack.action'), onClick: () => setStepBackOpen(true) }]
+      : []),
     ...(canHandover
       ? [{ key: 'handover', icon: PackageOpen, label: t('serviceDetail.handover'), primary: true, onClick: () => openStatus(true) }]
       : []),
@@ -830,19 +854,19 @@ export function ServiceDetailPage() {
           {metaDot}
           {service.pickedUp ? (
             <span className="inline-flex items-center gap-1.5 [&_svg]:size-3.5">
-              <CircleCheck aria-hidden /> {t('serviceDetail.pickedUp')}
+              <CircleCheck aria-hidden /> {t(returning ? 'serviceDetail.returned' : 'serviceDetail.pickedUp')}
               {service.pickedUpAt ? ` · ${fmtDate(service.pickedUpAt)}` : ''}
             </span>
           ) : (
             <span
               className={cn(
                 'inline-flex items-center gap-1.5 [&_svg]:size-3.5',
-                isAwaitingPickup(service) && 'font-semibold text-foreground',
+                isUncollected(service) && 'font-semibold text-foreground',
               )}
             >
               {/* Titik amber: unit siap diambil menuntut perhatian. */}
-              {isAwaitingPickup(service) && <span aria-hidden className="size-2 shrink-0 rounded-full bg-highlight" />}
-              <Package aria-hidden /> {t('serviceDetail.notPickedUp')}
+              {isUncollected(service) && <span aria-hidden className="size-2 shrink-0 rounded-full bg-highlight" />}
+              <Package aria-hidden /> {t(returning ? 'serviceDetail.notReturned' : 'serviceDetail.notPickedUp')}
             </span>
           )}
         </p>
@@ -855,7 +879,8 @@ export function ServiceDetailPage() {
               query, jadi zoom aplikasi ikut dihitung) tersusun ke bawah. */}
           <ol className="m-0 grid list-none grid-cols-7 gap-1 p-0 @max-[36rem]/trav:grid-cols-1 @max-[36rem]/trav:gap-0.5">
             {TRAVELER.map((stage, i) => {
-              const at = stageAt(stage);
+              // Tahap di depan tahap sekarang tak menampilkan tanggal lama dari sebelum tiket dimundurkan.
+              const at = currentIndex >= 0 && i > currentIndex ? null : stageAt(stage);
               // Hanya tahap yang benar-benar tercatat di riwayat yang dicentang.
               // Sejak Selesai bisa dicapai langsung (0089), tahap yang dilompati
               // dulu ikut bercentang dengan tanggal "—" — riwayat tampak lebih
@@ -1324,6 +1349,7 @@ export function ServiceDetailPage() {
         handover={statusHandover}
         onHandedOver={() => setDoneOpen(true)}
       />
+      <StepBackModal open={stepBackOpen} onClose={() => setStepBackOpen(false)} service={service} history={history} />
       <TicketDoneModal open={doneOpen} onClose={() => setDoneOpen(false)} service={service} variant="handover" />
       <NotifyModal open={notifyOpen} onClose={() => setNotifyOpen(false)} service={service} />
       <WarrantyClaimModal

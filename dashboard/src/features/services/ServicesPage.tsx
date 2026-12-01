@@ -44,6 +44,9 @@ import {
   STATUS_LABELS,
   visibleServices,
   isAwaitingPickup,
+  isAwaitingReturn,
+  isUncollected,
+  handoverKind,
   serviceProfit,
   serviceModalTotal,
   heldCost,
@@ -206,8 +209,9 @@ export function ServicesPage() {
   // Tampilan awal = tautan yang membuka halaman ini (?status/?pickup/?tech/
   // ?date/?open dari Dashboard) ATAU ingatan sesi bila pengguna baru saja
   // membuka tiket dan kembali. Aturannya ada di resolveListView.
-  // `?pickup=awaiting` tetap dihormati: alert "unit menunggu diambil" di
-  // Dashboard menaut ke sana (lihat dashboard.ts); `?tech=me` = "Tiket saya".
+  // `?pickup=awaiting` dan `?pickup=return` tetap dihormati: kartu "unit menunggu
+  // diambil" dan "unit dibatalkan, belum dikembalikan" di Dashboard menaut ke sana
+  // (lihat dashboard.ts); `?tech=me` = "Tiket saya".
   const { key: entryKey } = useLocation();
   const listOwner = `${activeOutlet ?? ''}:${me?.id ?? ''}`;
   const [initial] = useState(() =>
@@ -223,7 +227,7 @@ export function ServicesPage() {
   const [query, setQuery] = useState(start.query);
   const [statusFilter, setStatusFilter] = useState<ServiceStatus | 'all'>(start.status);
   const [categoryFilter, setCategoryFilter] = useState(start.category);
-  const [pickupFilter, setPickupFilter] = useState<'all' | 'awaiting'>(start.pickup);
+  const [pickupFilter, setPickupFilter] = useState<'all' | 'awaiting' | 'return'>(start.pickup);
   const [moreOpen, setMoreOpen] = useState(false);
   // Tampilan ditentukan perangkat, bukan dipilih (keputusan pemilik FixMaster,
   // 7 Nov 2026): kartu di ponsel dan tablet, daftar di layar yang lebih lebar
@@ -310,7 +314,11 @@ export function ServicesPage() {
     return visible
       .filter((s) => matchesScope(s, scope, today))
       .filter((s) => categoryFilter === 'all' || s.category === categoryFilter)
-      .filter((s) => pickupFilter === 'all' || isAwaitingPickup(s))
+      .filter(
+        (s) =>
+          pickupFilter === 'all' ||
+          (pickupFilter === 'awaiting' ? isAwaitingPickup(s) : isAwaitingReturn(s)),
+      )
       .filter((s) => matchesTechnician(s, techFilter, techs, me))
       .filter((s) => matchesPayment(s, paymentFilter))
       .filter((s) => {
@@ -595,9 +603,16 @@ export function ServicesPage() {
           },
         ],
       });
-      toast.success(t(nowPicked ? 'services.pickedToast' : 'services.unpickedToast'));
+      const ret = handoverKind(s) === 'return';
+      toast.success(
+        t(
+          nowPicked
+            ? ret ? 'services.returnedToast' : 'services.pickedToast'
+            : ret ? 'services.unreturnedToast' : 'services.unpickedToast',
+        ),
+      );
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t('services.pickupFailed'));
+      toast.error(e instanceof Error ? e.message : t(handoverKind(s) === 'return' ? 'services.returnFailed' : 'services.pickupFailed'));
     }
   };
 
@@ -671,7 +686,10 @@ export function ServicesPage() {
   // Manajer mengklik labelnya untuk menandai/membatalkan pengambilan (dulu tombol
   // ikon terpisah di kolom aksi).
   const renderPickup = (s: Service) => {
-    if (!s.pickedUp && !isAwaitingPickup(s)) return null;
+    if (!s.pickedUp && !isUncollected(s)) return null;
+    const ret = handoverKind(s) === 'return';
+    const doneLabel = t(ret ? 'services.returned' : 'services.pickedUp');
+    const todoLabel = t(ret ? 'services.notReturned' : 'services.notPickedUp');
     const cls = cn(
       'mt-1 inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-semibold leading-snug [&_svg]:size-3.5 [&_svg]:shrink-0',
       s.pickedUp ? 'text-muted-foreground' : 'text-foreground',
@@ -679,16 +697,20 @@ export function ServicesPage() {
     // Titik amber: unit siap diambil menuntut perhatian; yang sudah diambil redup.
     const content = s.pickedUp ? (
       <>
-        <CircleCheck aria-hidden /> {t('services.pickedUp')}
+        <CircleCheck aria-hidden /> {doneLabel}
       </>
     ) : (
       <>
         <span aria-hidden className="size-2 shrink-0 rounded-full bg-highlight" />
-        <Package aria-hidden /> {t('services.notPickedUp')}
+        <Package aria-hidden /> {todoLabel}
       </>
     );
     if (!isManager) return <span className={cls}>{content}</span>;
-    const action = t(s.pickedUp ? 'services.unpickHint' : 'services.pickHint');
+    const action = t(
+      s.pickedUp
+        ? ret ? 'services.unreturnHint' : 'services.unpickHint'
+        : ret ? 'services.returnHint' : 'services.pickHint',
+    );
     return (
       <button
         type="button"
@@ -700,7 +722,7 @@ export function ServicesPage() {
         title={action}
         // Nama memuat teks yang terlihat, lalu tiketnya dan apa yang terjadi bila
         // diklik: dulu hanya title yang memuatnya, dan title tak terbaca keyboard.
-        aria-label={`${t(s.pickedUp ? 'services.pickedUp' : 'services.notPickedUp')} ${s.serviceNo}. ${action}`}
+        aria-label={`${s.pickedUp ? doneLabel : todoLabel} ${s.serviceNo}. ${action}`}
       >
         {content}
       </button>
@@ -945,7 +967,7 @@ export function ServicesPage() {
   // tombol filter di samping kolom cari, supaya tiket pertama naik ke layar
   // pertama. Baris filter tanpa isi yang tampil tidak boleh memakan jarak.
   const foldOnPhone = !moreOpen && 'phone:hidden';
-  const phoneBarEmpty = !moreOpen && pickupFilter !== 'awaiting' && !filtersActive;
+  const phoneBarEmpty = !moreOpen && pickupFilter === 'all' && !filtersActive;
   const panel = 'overflow-hidden rounded-2xl bg-card text-card-foreground shadow-panel ring-1 ring-border/60';
   const filterSelect = 'w-auto min-w-[9.5rem] phone:w-full phone:min-w-0';
   const countPill = 'rounded-full bg-primary px-1.5 font-mono text-xs leading-[18px] text-primary-foreground';
@@ -1135,16 +1157,16 @@ export function ServicesPage() {
           {t('services.moreFilters')}
           {moreActive > 0 && <span className={countPill}>{moreActive}</span>}
         </Button>
-        {/* Hanya muncul dari tautan Dashboard "unit menunggu diambil". */}
-        {pickupFilter === 'awaiting' && (
+        {/* Hanya muncul dari kartu Dashboard "unit menunggu diambil" atau "dibatalkan, belum dikembalikan". */}
+        {pickupFilter !== 'all' && (
           <Button
             variant="soft"
             size="sm"
             onClick={() => change(() => setPickupFilter('all'))}
-            aria-label={t('services.awaitingOffAria')}
+            aria-label={t(pickupFilter === 'return' ? 'services.awaitingReturnOffAria' : 'services.awaitingOffAria')}
             title={t('services.awaitingOffHint')}
           >
-            {t('services.awaiting')} <X aria-hidden />
+            {t(pickupFilter === 'return' ? 'services.awaitingReturn' : 'services.awaiting')} <X aria-hidden />
           </Button>
         )}
         {filtersActive && (

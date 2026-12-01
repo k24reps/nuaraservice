@@ -1,6 +1,6 @@
 # PRD (Product Requirements Document) - Nuara Dashboard
 
-> Versi: 0.3 | Diperbarui: 2026-11-27 | Status: Draft
+> Versi: 0.3 | Diperbarui: 2026-12-01 | Status: Draft
 
 > [!note] Sejak 2026-11-21 (wawancara P13)
 > Dasar kode Nuara Dashboard adalah salinan FixMaster (TRD 1). Dokumen ini tetap acuan fitur dan istilah. Perilaku aplikasi yang berbeda dari PRD dicatat di IPD bagian "Daftar Selisih" dan diputuskan Pemilik per butir; sampai diputuskan, aplikasi berperilaku seperti FixMaster.
@@ -111,13 +111,13 @@ Prioritas: P0 = wajib rilis, P1 = sebaiknya ada, P2 = jika sempat. Karena rilis 
 - F-02.1 Tahap: Diterima -> Diagnosa (boleh dilewati) -> Konfirmasi biaya -> Tunggu part (boleh dilewati) -> Pengerjaan -> Selesai -> Diambil. Dibatalkan bisa dari tahap Diterima sampai Selesai, lalu dilanjutkan ke Dikembalikan (F-02.10). Transisi lengkap di BSD bagian 4. Di aplikasi, Lunas adalah status sendiri (dari pelunasan) dan Diambil adalah penanda terpisah, bukan tahap; Dikembalikan adalah nama penanda untuk tiket Dibatalkan yang unitnya sudah diserahkan (P18.4).
 - F-02.2 Admin & Pemilik menugaskan atau memindah teknisi kapan saja sebelum Diambil.
 - F-02.3 Teknisi melihat semua tiket, tetapi tombol ubah hanya tampil di tiket yang ditugaskan kepadanya; server menolak perubahan tiket orang lain. Tiket yang belum ditugaskan juga hanya dibaca sampai Admin atau Pemilik menugaskannya (P19.1). "Ubah" bagi Teknisi membuka formulir terbatas tanpa nama dan nomor WA pelanggan dan tanpa pilihan teknisi.
-- F-02.4 Admin & Pemilik bisa memundurkan tahap satu langkah (ke tahap sebelumnya di riwayat) dari Diagnosa, Konfirmasi biaya, Tunggu part, Pengerjaan, atau Selesai; tercatat nama + waktu. Diambil, Dibatalkan, dan Dikembalikan bersifat final: tidak bisa dimundurkan dan meminta konfirmasi sebelum ditekan.
+- F-02.4 Admin & Pemilik bisa memundurkan tahap satu langkah (ke tahap sebelumnya di riwayat) dari Diagnosa, Konfirmasi biaya, Tunggu part, Pengerjaan, atau Selesai; alasan wajib; tercatat nama + waktu + alasan di riwayat internal. Teknisi tidak bisa memundurkan tahap (P21.3). Mundur sampai Konfirmasi biaya atau sebelumnya pada tiket Biasa menghapus keputusan estimasi sehingga pelanggan menyetujui lagi; tiket Express tidak kehilangan persetujuan lisannya (P21.1, P21.2). Diambil, Dibatalkan, dan Dikembalikan bersifat final: tidak bisa dimundurkan dan meminta konfirmasi sebelum ditekan.
 - F-02.5 Catatan teknisi selalu internal (tidak tampil di tracking), tercatat di riwayat tiket.
 - F-02.6 Dibatalkan hanya oleh Admin/Pemilik dari tahap Diterima sampai Selesai; wajib alasan dan biaya cek (boleh Rp0). Kelebihan bayar (mis. DP lebih besar dari biaya cek) dikembalikan lewat F-07.7.
 - F-02.7 Saat Selesai, garansi jasa dan garansi sparepart (jumlah hari) wajib terisi; nilai awal dari Pengaturan, boleh 0 ("Tanpa garansi").
 - F-02.8 Setelah tahap berubah: notifikasi status (teks di AFD F-02); untuk Selesai dan Diambil, Admin/Pemilik melihat tombol kirim WA (F-05).
 - F-02.9 Kasus gagal: perubahan tahap yang tidak diizinkan (melompat, tiket orang lain, syarat belum terpenuhi) ditolak dengan pesan yang menyebut syaratnya.
-- F-02.10 Tiket Dibatalkan menjadi Dikembalikan saat unit diserahkan kembali ke pelanggan, oleh Admin/Pemilik. Tombolnya "Tandai dikembalikan" dan tiket tampil di kartu Beranda "Dibatalkan, belum dikembalikan" yang terpisah dari tiket selesai; tidak ada penguncian khusus bagi tiket Dibatalkan (P18.4). Sparepart yang belum dikembalikan ke stok tetap dihitung sebagai biaya (F-12.2).
+- F-02.10 Tiket Dibatalkan menjadi Dikembalikan saat unit diserahkan kembali ke pelanggan, oleh Admin/Pemilik. Tombolnya "Tandai dikembalikan" dan tiket tampil di kartu Beranda "Dibatalkan, belum dikembalikan" yang terpisah dari tiket selesai; tidak ada penguncian khusus bagi tiket Dibatalkan (P18.4). Nama Dikembalikan dipakai di semua tempat staf (penanda, notifikasi, riwayat); strip "Menunggu Diambil" di daftar Servis hanya menghitung tiket Selesai dan Lunas (P22.1, P22.2). Sparepart yang belum dikembalikan ke stok tetap dihitung sebagai biaya (F-12.2).
 
 **F-03 Estimasi + persetujuan**
 - F-03.1 Teknisi yang ditugaskan (atau Admin/Pemilik) mengisi hasil diagnosa, estimasi biaya (satu angka total, Rupiah), dan perkiraan lama pengerjaan; tiket masuk tahap Konfirmasi biaya. Estimasi yang sudah Disetujui tidak bisa diubah; selisih biaya diselesaikan lewat biaya final (F-03.5).

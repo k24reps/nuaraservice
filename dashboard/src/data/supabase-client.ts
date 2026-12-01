@@ -824,6 +824,8 @@ export async function fetchServiceSummary(args: {
     inProcess: Number(r.in_process),
     confirmation: Number(r.confirmation),
     awaitingPickup: Number(r.awaiting_pickup),
+    // Server sebelum 0109 tidak mengirim kolom ini.
+    cancelledUnreturned: Number(r.cancelled_unreturned ?? 0),
     done: Number(r.done),
     lunasValue: Number(r.lunas_value),
     unitsIn: Number(r.units_in),

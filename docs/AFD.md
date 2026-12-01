@@ -1,6 +1,6 @@
 # AFD (App Flow Document) - Nuara Dashboard
 
-> Versi: 0.3 | Diperbarui: 2026-11-30 | Merujuk: PRD.md (F-xx, peran)
+> Versi: 0.3 | Diperbarui: 2026-12-01 | Merujuk: PRD.md (F-xx, peran)
 
 > [!note] Sejak 2026-11-21 (wawancara P13)
 > Layar S-xx di sini adalah target. Aplikasi sekarang memakai layar dan rute FixMaster (mis. `/services`, `/t/<kode>`); selisihnya dicatat di IPD "Daftar Selisih". Teks pesan baru tetap ditulis di sini lebih dulu.
@@ -116,10 +116,12 @@ flowchart TD
 - Teknisi pada tiket yang ditugaskan kepadanya menekan "Ubah" -> formulir terbatas: tanpa nama dan nomor WA pelanggan, tanpa pilihan teknisi, tanpa pilihan cabang; yang bisa diubah jenis, perangkat, IMEI, kondisi fisik, kelengkapan, kunci layar, keluhan, dan estimasi. Menugaskan teknisi hanya Admin atau Pemilik. Tanpa teks baru (L-71).
 - Teknisi tidak melihat nomor WA pelanggan di S-04, S-06, nota, dan pesan: baris nomor dan tombol kirim WA tidak ada, dan pencarian dengan angka nomor tidak menemukan tiket (P18.3, dikerjakan L-71; penegakan di database L-71b).
 - Selesai tanpa garansi -> "Isi garansi jasa dan garansi sparepart (hari). Isi 0 jika tanpa garansi."
-- Mundur tahap (Admin/Pemilik, hanya dari Diagnosa sampai Selesai) -> konfirmasi "Kembalikan ke <tahap sebelumnya>?"; tercatat di riwayat.
+- Mundur tahap (L-72b, P18.16, P21): hanya Admin dan Pemilik, hanya satu langkah, hanya dari Diagnosa, Konfirmasi biaya, Tunggu part, Pengerjaan, atau Selesai, dan hanya selama unit belum diambil. Tombol "Mundurkan tahap" ada di "Lainnya" S-06. Tahap sebelumnya = tahap terdekat sebelum tahap sekarang yang pernah dilalui tiket itu menurut riwayat (Diterima selalu ada). Dialog berjudul "Kembalikan ke <tahap sebelumnya>?" dengan isi "<nomor tiket> akan kembali dari <tahap sekarang> ke <tahap sebelumnya>.", kolom "Alasan (wajib)" (kosong ditolak: "Isi alasan memundurkan tahap."), dan tombol "Mundurkan". Bila mundur sampai Konfirmasi biaya atau sebelumnya pada tiket Biasa, dialog menambahkan "Keputusan estimasi dihapus. Pelanggan perlu menyetujui lagi sebelum Pengerjaan." dan keputusan beserta stempelnya dihapus (estimasi bisa diubah lagi); tiket Express tidak kehilangan persetujuan lisannya. Dari Selesai ditambahkan "Garansi yang ditetapkan saat Selesai dihapus dan ditetapkan ulang saat tiket Selesai lagi." Notifikasi: "Tiket dikembalikan ke <tahap>". Riwayat internal (tidak tampil di S-07): "Dimundurkan dari <tahap> ke <tahap>: <alasan>". Teknisi tidak punya tombol ini, termasuk "buka lagi" dari Selesai yang dulu ada (P21.3).
+- Pesan server untuk permintaan paksa: "Hanya Admin atau Pemilik yang bisa memundurkan tahap.", "Tiket yang sudah diambil tidak bisa dimundurkan.", "Mundur hanya satu langkah, ke <tahap sebelumnya>.", "Isi alasan memundurkan tahap."
 - Diambil, Dibatalkan, dan Dikembalikan -> konfirmasi "Tahap ini final dan tidak bisa dimundurkan. Lanjutkan?"
 - Dibatalkan (Admin/Pemilik, dari Diterima sampai Selesai) -> isi alasan + biaya cek (boleh 0); jika dibayar melebihi biaya cek, S-06 menampilkan kelebihan bayar untuk dikembalikan (F-07.7).
 - Dikembalikan (Admin/Pemilik, dari Dibatalkan): tombol "Tandai dikembalikan", tidak terkunci oleh sisa tagihan (P18.4).
+- Dikembalikan, teks staf (L-73, P18.4, P22.1): bagi tiket Dibatalkan yang unitnya belum diserahkan, S-04 dan S-06 memakai nama Dikembalikan di semua tempat. Tombol "Tandai dikembalikan" (tiket Selesai atau Lunas tetap "Tandai Diambil" atau "Serahkan unit"); penanda di daftar dan detail "Belum dikembalikan", sesudahnya "Dikembalikan" (di detail diikuti tanggal); petunjuk di daftar "Klik untuk menandai sudah dikembalikan" dan "Klik untuk membatalkan tanda dikembalikan"; notifikasi "Ditandai sudah dikembalikan", "Tanda dikembalikan dibatalkan", dan bila gagal "Gagal memperbarui tanda dikembalikan"; riwayat internal "Dikembalikan" dan "Tanda dikembalikan dibatalkan" (hanya untuk entri sesudah tiket dibatalkan). Catatan riwayat yang tersimpan tidak berubah ("Barang diambil pelanggan"), sehingga nota dan S-07 tetap menulis "Diambil" sampai L-77 dan L-78. Tidak ada peringatan tagihan belum lunas untuk tiket Dibatalkan (tidak terkunci, P18.4).
 - Koneksi putus -> pita "Tidak ada koneksi"; tombol menunggu, lalu Coba lagi.
 - Sesi habis -> ke S-01, lalu kembali ke S-06.
 
@@ -136,6 +138,7 @@ flowchart TD
 - Riwayat internal: "Estimasi disetujui pelanggan" dan "Estimasi ditolak pelanggan" (tidak tampil di S-07).
 - Ditolak oleh Admin/Pemilik -> StatusModal terbuka di tujuan "Dibatalkan" dengan catatan terisi "Estimasi ditolak pelanggan". Ditolak oleh Teknisi -> tiket tetap di Konfirmasi biaya.
 - Label di S-04 dan kartu di S-03 (teks): "Perlu ditindaklanjuti"; kartu Beranda Admin dan Pemilik: "estimasi menunggu keputusan lebih dari 2 hari" dan "estimasi ditolak, tiket belum dibatalkan".
+- Unit di konter (L-73, P22.2, P22.3): kartu S-03 "unit menunggu diambil" hanya menghitung tiket Selesai atau Lunas yang belum diambil; kartu baru "unit dibatalkan, belum dikembalikan" menghitung tiket Dibatalkan yang belum ditandai dikembalikan dan membuka S-04 dengan saringan "Belum dikembalikan" (chip yang bisa dilepas, seperti "Menunggu diambil"). Strip S-04 "Menunggu Diambil" juga hanya menghitung tiket Selesai atau Lunas; strip tetap empat hitungan di ponsel. Daftar "Unit Menunggu Diambil" di Laporan tidak diubah sampai L-80.
 - Badge "Express" di samping nomor tiket (S-04, S-06).
 
 **Alur alternatif / gagal:**

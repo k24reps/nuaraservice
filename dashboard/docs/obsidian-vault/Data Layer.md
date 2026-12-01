@@ -432,6 +432,54 @@ Keputusan P18.5, P18.15, P18.41, P20. Dibuktikan di PostgreSQL 16 lokal (`script
   di `lib/business/dashboard.ts`. Adapter lokal tak punya trigger, jadi logika murni itulah penjaganya di mode lokal
   dan demo.
 
+### Tiket Batal belum diambil = Dikembalikan (migration `0109`, Nuara L-73, 1 Des 2026)
+Keputusan P18.4 dan P22. Dibuktikan di PostgreSQL 16 lokal (`scripts/simulasi/uji-0109.sql`, 9 pemeriksaan).
+
+- **Hanya hitungan, tanpa kolom baru.** Tanda keluarnya unit tetap `services.picked_up` (+ `picked_up_at`); Dikembalikan
+  adalah NAMA di layar staf untuk tiket berstatus Batal. `service_summary` (0063, security invoker, baca-saja) kini
+  mengembalikan `awaiting_pickup` = Selesai atau Lunas yang belum diambil dan kunci baru `cancelled_unreturned` = Batal
+  yang belum diambil (arsip tak dihitung). Server yang belum menerapkan 0109 tak mengirim kunci itu: adapter
+  (`supabase-client.ts`) membacanya 0, jadi kartu Batal tak muncul dan strip masih menghitung Batal sampai 0109 jalan.
+- **Klien**: `AWAITING_PICKUP_STATUSES` = Selesai, Lunas; `isAwaitingReturn`, `isUncollected` (salah satu dari dua),
+  `handoverKind(service)` ('return' untuk Batal, 'pickup' lainnya) dan `historyKindForStaff(entry, history)` di
+  `lib/business/services.ts`. `serviceSummary()` lokal (mode demo dan lokal) menghitung hal yang sama, jadi demo tak
+  menyimpang dari server. `computeAlerts` menambah kartu `cancelled-unreturned` (nada peringatan, tautan
+  `/services?pickup=return`), `alertAges` memberi umur dari entri riwayat Batal lalu `updatedAt`.
+- **Catatan riwayat tak berubah.** Menandai dikembalikan menulis catatan yang sama dengan tanda ambil
+  (`PICKUP_NOTE`, `UNPICK_NOTE`). `historyKind` (nota, halaman lacak) tetap membacanya sebagai Diambil;
+  `historyKindForStaff` menyebutnya Dikembalikan hanya bila entrinya lebih baru dari entri Batal (unit yang diambil
+  lalu tiketnya dibatalkan tetap Diambil).
+- **Saringan daftar Servis**: `ServiceListView.pickup` = `'all' | 'awaiting' | 'return'` (`?pickup=return` dari kartu
+  Beranda; ingatan sesi ikut membaca nilai baru dan nilai asing jatuh ke semua).
+
+### Mundur tahap satu langkah (migration `0108`, Nuara L-72b, 1 Des 2026)
+Keputusan P18.16 dan P21. Dibuktikan di PostgreSQL 16 lokal (`scripts/simulasi/uji-0108.sql`, 45 pemeriksaan).
+
+- **Pembantu (immutable, SQL)**: `service_stage_rank(text)` (Diterima 1, Diagnosa 2, Konfirmasi 3, Tunggu 4,
+  Pengerjaan 5, Selesai 6; lainnya null), `service_stage_label(text)` (nama tampil untuk pesan),
+  `service_previous_stage(history, status)` (tahap terdekat sebelum `status` yang ada di riwayat, Diterima selalu
+  ada), `service_is_step_back(from, to)` (peringkat turun, kecuali Pengerjaan -> Tunggu yang tetap langkah kerja).
+  `STAGE_ORDER` dan kamus `statusLabel.*` di klien harus sama; `stepBackFlow.test.ts` membandingkannya dengan SQL.
+- **Penjaga** (`services_guard_integrity`, versi 0108 dari 0107): daftar langkah maju tak lagi memuat Selesai ->
+  Pengerjaan. Pindah ke peringkat lebih kecil dianggap mundur dan sah bila `is_org_manager`, `picked_up` belum
+  menyala, tujuan = `service_previous_stage(old.history, old.status)`, dan entri riwayat terakhir baru
+  (panjang riwayat bertambah) membawa `reason` tidak kosong. Pesan: "Hanya Admin atau Pemilik yang bisa memundurkan
+  tahap.", "Tiket yang sudah diambil tidak bisa dimundurkan.", "Mundur hanya satu langkah, ke <tahap>.", "Isi alasan
+  memundurkan tahap." Seperti 0107, cabang urutan tahap hanya untuk update klien (`current_user = 'authenticated'`):
+  RPC definer dan service_role melewatinya (diuji: tanpa JWT tiket bisa dikembalikan bebas). Lunas dan Batal tetap
+  hanya lewat tombolnya.
+- **Keputusan estimasi** (`services_validate_estimate`, versi 0108): mundur ke Konfirmasi biaya atau sebelumnya pada
+  tiket Biasa mengosongkan `estimate_decision`, stempel waktu, pencatat, dan nama pencatat; mundur yang berakhir di
+  Tunggu part, Pengerjaan, atau Selesai, dan semua mundur tiket Express, mempertahankannya. Aturan 0107 (keputusan
+  hanya berubah di Konfirmasi biaya, estimasi terkunci setelah Disetujui) tidak berubah.
+- **Klien**: `previousStage`, `stepBackTarget(service, role, history)` (hanya Admin dan Pemilik, bukan `pickedUp`),
+  `stepBackClearsDecision` di `lib/business/services.ts`; `ServiceHistoryEntry.reason?` di `types.ts`;
+  `StepBackModal.tsx` menambah entri riwayat `internal: true` dengan `reason`, menghapus garansi saat mundur dari
+  Selesai (sparepart kehilangan `warrantyDays` dan `warrantyUntil`), dan mengosongkan keputusan bila perlu. Tujuan
+  dihitung ulang dari tiket terbaru sebelum menulis; bila bergeser, dialog berhenti dengan pesan tiket basi.
+  Stok tidak dikembalikan saat mundur; `computeStockDeduction` hanya memotong baris yang belum `deducted` bila
+  tujuannya Pengerjaan atau Selesai.
+
 ### Peran Teknisi di database dan nomor WA di tabel khusus (migration `0106`, Nuara L-71b, 30 Nov 2026)
 Keputusan P18.3 dan P19. Tiga hal, semuanya dibuktikan di PostgreSQL 16 lokal (`scripts/simulasi/uji-0106.sql`):
 

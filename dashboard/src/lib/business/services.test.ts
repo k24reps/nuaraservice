@@ -26,11 +26,21 @@ import {
   isTerminal,
   isActive,
   isAwaitingPickup,
+  isAwaitingReturn,
+  isUncollected,
+  handoverKind,
+  historyKind,
+  historyKindForStaff,
+  PICKUP_NOTE,
+  UNPICK_NOTE,
   isUnderWarranty,
   canClaimWarranty,
   retainedDownPayment,
   approvalBlocker,
   estimateReadout,
+  previousStage,
+  stepBackTarget,
+  stepBackClearsDecision,
   canDecideEstimate,
   followUpReason,
   isEstimateLocked,
@@ -48,8 +58,9 @@ describe('status machine', () => {
   it('allows valid transitions', () => {
     expect(canTransition('diterima', 'diagnosa')).toBe(true);
     expect(canTransition('selesai', 'lunas')).toBe(true);
-    // Salah tandai Selesai bisa dibuka lagi; unit yang tak ditebus bisa dibatalkan.
-    expect(canTransition('selesai', 'pengerjaan')).toBe(true);
+    // Unit yang tak ditebus bisa dibatalkan. Selesai -> Pengerjaan bukan lagi langkah maju:
+    // itu mundur, hanya Admin/Pemilik (L-72b, lihat stepBackTarget).
+    expect(canTransition('selesai', 'pengerjaan')).toBe(false);
     expect(canTransition('selesai', 'batal')).toBe(true);
     expect(canTransition('konfirmasi', 'pengerjaan')).toBe(true);
   });
@@ -72,16 +83,58 @@ describe('status machine', () => {
     expect(isActive('pengerjaan')).toBe(true);
     expect(isActive('lunas')).toBe(false);
   });
-  it('detects awaiting-pickup (closed but uncollected)', () => {
-    // Closed/done statuses that are not yet collected → awaiting pickup.
+  it('detects awaiting-pickup (selesai atau lunas yang belum diambil)', () => {
+    // Done/paid statuses that are not yet collected → awaiting pickup.
     expect(isAwaitingPickup({ status: 'selesai', pickedUp: false })).toBe(true);
     expect(isAwaitingPickup({ status: 'lunas', pickedUp: false })).toBe(true);
-    expect(isAwaitingPickup({ status: 'batal', pickedUp: false })).toBe(true);
+    // Tiket Batal tidak menunggu diambil: unitnya dikembalikan (L-73, P18.4).
+    expect(isAwaitingPickup({ status: 'batal', pickedUp: false })).toBe(false);
     // Already collected → not awaiting, regardless of status.
     expect(isAwaitingPickup({ status: 'lunas', pickedUp: true })).toBe(false);
     // Still in progress → not awaiting pickup even if uncollected.
     expect(isAwaitingPickup({ status: 'pengerjaan', pickedUp: false })).toBe(false);
     expect(isAwaitingPickup({ status: 'diterima', pickedUp: false })).toBe(false);
+  });
+  it('tiket Batal yang belum diambil menunggu dikembalikan (L-73)', () => {
+    expect(isAwaitingReturn({ status: 'batal', pickedUp: false })).toBe(true);
+    expect(isAwaitingReturn({ status: 'batal', pickedUp: true })).toBe(false);
+    // Hanya Batal: tiket Selesai atau Lunas menunggu diambil, bukan dikembalikan.
+    expect(isAwaitingReturn({ status: 'selesai', pickedUp: false })).toBe(false);
+    expect(isAwaitingReturn({ status: 'lunas', pickedUp: false })).toBe(false);
+    expect(isAwaitingReturn({ status: 'pengerjaan', pickedUp: false })).toBe(false);
+  });
+  it('isUncollected = unit masih di konter, diambil atau dikembalikan', () => {
+    for (const status of ['selesai', 'lunas', 'batal'] as const) {
+      expect(isUncollected({ status, pickedUp: false })).toBe(true);
+      expect(isUncollected({ status, pickedUp: true })).toBe(false);
+    }
+    expect(isUncollected({ status: 'konfirmasi', pickedUp: false })).toBe(false);
+  });
+  it('handoverKind: Dikembalikan hanya untuk tiket Batal', () => {
+    expect(handoverKind({ status: 'batal' })).toBe('return');
+    for (const status of ['selesai', 'lunas', 'pengerjaan'] as const) {
+      expect(handoverKind({ status })).toBe('pickup');
+    }
+  });
+  it('historyKindForStaff: tanda ambil sesudah pembatalan disebut Dikembalikan; nota dan lacak tetap Diambil', () => {
+    const history = [
+      { status: 'diterima' as const, at: '2026-12-01T01:00:00.000Z' },
+      { status: 'batal' as const, at: '2026-12-02T01:00:00.000Z' },
+    ];
+    const picked = { status: 'edit' as const, note: PICKUP_NOTE, at: '2026-12-05T01:00:00.000Z' };
+    const unpicked = { status: 'edit' as const, note: UNPICK_NOTE, at: '2026-12-06T01:00:00.000Z' };
+    expect(historyKindForStaff(picked, history)).toBe('return');
+    expect(historyKindForStaff(unpicked, history)).toBe('unreturn');
+    // Catatan tersimpannya tidak berubah, jadi pembaca lama (nota, halaman lacak) tetap membaca Diambil.
+    expect(historyKind(picked)).toBe('pickup');
+    expect(historyKind(unpicked)).toBe('unpickup');
+    // Unit diambil SEBELUM tiket dibatalkan: tetap Diambil.
+    const earlier = { status: 'edit' as const, note: PICKUP_NOTE, at: '2026-12-01T05:00:00.000Z' };
+    expect(historyKindForStaff(earlier, history)).toBe('pickup');
+    // Tiket tak pernah dibatalkan, dan entri yang bukan tanda ambil, tak berubah.
+    expect(historyKindForStaff(picked, [history[0]])).toBe('pickup');
+    expect(historyKindForStaff({ status: 'selesai', note: '', at: '2026-12-03T01:00:00.000Z' }, history)).toBe('selesai');
+    expect(historyKindForStaff({ status: 'edit', note: 'Ganti nomor', at: '2026-12-05T01:00:00.000Z' }, history)).toBe('edit');
   });
 });
 
@@ -509,12 +562,13 @@ describe('urutan tahap L-72 (P18.5, P18.16; cermin trigger 0107)', () => {
     expect(canTransition('pengerjaan', 'selesai')).toBe(true);
   });
 
-  it('Tunggu part boleh dilewati; Tunggu part <-> Pengerjaan; Selesai bisa dibuka lagi', () => {
+  it('Tunggu part boleh dilewati; Tunggu part <-> Pengerjaan; membuka lagi Selesai = mundur, bukan maju', () => {
     expect(canTransition('konfirmasi', 'pengerjaan')).toBe(true);
     expect(canTransition('konfirmasi', 'tunggu')).toBe(true);
     expect(canTransition('tunggu', 'pengerjaan')).toBe(true);
     expect(canTransition('pengerjaan', 'tunggu')).toBe(true);
-    expect(canTransition('selesai', 'pengerjaan')).toBe(true);
+    expect(canTransition('selesai', 'pengerjaan')).toBe(false);
+    expect(nextStatuses('selesai')).toEqual(['lunas', 'batal']);
   });
 
   it('tiket Express boleh langsung ke Pengerjaan dari Diterima atau Diagnosa, Batal tetap terakhir', () => {
@@ -620,5 +674,64 @@ describe('estimateReadout (keterangan di panel Biaya)', () => {
     expect(estimateReadout({ ...base, status: 'diterima' })).toBeNull();
     expect(estimateReadout({ ...base, status: 'diagnosa' })).toBeNull();
     expect(estimateReadout({ ...base, status: 'batal' })).toBeNull();
+  });
+});
+
+describe('mundur tahap satu langkah (L-72b, F-02.4, P21)', () => {
+  const h = (...statuses: string[]) => statuses.map((status) => ({ status }));
+  const base = { pickedUp: false };
+
+  it('tahap sebelumnya = tahap terdekat yang pernah dilalui menurut riwayat; Diterima selalu ada', () => {
+    expect(previousStage('selesai', ['diterima', 'konfirmasi', 'pengerjaan'])).toBe('pengerjaan');
+    expect(previousStage('pengerjaan', ['diterima', 'konfirmasi', 'pengerjaan'])).toBe('konfirmasi');
+    expect(previousStage('pengerjaan', ['diterima', 'konfirmasi', 'tunggu', 'pengerjaan'])).toBe('tunggu');
+    expect(previousStage('tunggu', ['diterima', 'diagnosa', 'konfirmasi', 'tunggu'])).toBe('konfirmasi');
+    expect(previousStage('konfirmasi', ['diterima', 'diagnosa', 'konfirmasi'])).toBe('diagnosa');
+    // Diagnosa dilewati: dari Konfirmasi biaya kembali ke Diterima.
+    expect(previousStage('konfirmasi', ['diterima', 'konfirmasi'])).toBe('diterima');
+    expect(previousStage('diagnosa', ['diterima', 'diagnosa'])).toBe('diterima');
+    // Express: Pengerjaan langsung dari Diterima.
+    expect(previousStage('pengerjaan', ['diterima', 'pengerjaan'])).toBe('diterima');
+  });
+
+  it('tanpa tahap sebelumnya: Diterima, Lunas, dan Dibatalkan', () => {
+    expect(previousStage('diterima', ['diterima'])).toBeNull();
+    expect(previousStage('lunas', ['diterima', 'pengerjaan', 'selesai'])).toBeNull();
+    expect(previousStage('batal', ['diterima'])).toBeNull();
+  });
+
+  it('riwayat yang berulang (sudah pernah mundur) tetap menunjuk tahap terdekat yang pernah dilalui', () => {
+    // Diterima > Konfirmasi > Pengerjaan > mundur ke Konfirmasi > Pengerjaan lagi.
+    expect(previousStage('pengerjaan', ['diterima', 'konfirmasi', 'pengerjaan', 'konfirmasi', 'pengerjaan'])).toBe('konfirmasi');
+  });
+
+  it('hanya Admin dan Pemilik; Teknisi tidak, termasuk membuka lagi dari Selesai (P21.3)', () => {
+    const hist = h('diterima', 'konfirmasi', 'pengerjaan', 'selesai');
+    const selesai = { ...base, status: 'selesai' as const };
+    expect(stepBackTarget(selesai, 'owner', hist)).toBe('pengerjaan');
+    expect(stepBackTarget(selesai, 'admin', hist)).toBe('pengerjaan');
+    expect(stepBackTarget(selesai, 'karyawan', hist)).toBeNull();
+    expect(stepBackTarget(selesai, null, hist)).toBeNull();
+    expect(stepBackTarget(selesai, undefined, hist)).toBeNull();
+  });
+
+  it('tidak bisa bila unit sudah diambil, dan tidak untuk Diterima, Lunas, Dibatalkan', () => {
+    const hist = h('diterima', 'pengerjaan', 'selesai');
+    expect(stepBackTarget({ status: 'selesai', pickedUp: true }, 'owner', hist)).toBeNull();
+    expect(stepBackTarget({ status: 'diterima', pickedUp: false }, 'owner', h('diterima'))).toBeNull();
+    expect(stepBackTarget({ status: 'lunas', pickedUp: false }, 'owner', hist)).toBeNull();
+    expect(stepBackTarget({ status: 'batal', pickedUp: false }, 'owner', hist)).toBeNull();
+  });
+
+  it('keputusan dihapus bila mundur sampai Konfirmasi biaya atau sebelumnya; tidak untuk Express atau tiket tanpa keputusan', () => {
+    const decided = { estimateDecision: 'disetujui' as const };
+    expect(stepBackClearsDecision(decided, 'konfirmasi')).toBe(true);
+    expect(stepBackClearsDecision(decided, 'diagnosa')).toBe(true);
+    expect(stepBackClearsDecision(decided, 'diterima')).toBe(true);
+    expect(stepBackClearsDecision(decided, 'tunggu')).toBe(false);
+    expect(stepBackClearsDecision(decided, 'pengerjaan')).toBe(false);
+    expect(stepBackClearsDecision({ ...decided, isExpress: true }, 'diterima')).toBe(false);
+    expect(stepBackClearsDecision({ estimateDecision: null }, 'konfirmasi')).toBe(false);
+    expect(stepBackClearsDecision({}, 'konfirmasi')).toBe(false);
   });
 });

@@ -273,9 +273,8 @@ describe('tampilan Daftar servis', () => {
     expect(tsx.match(/ id=\{noId\(s\)\}/g)).toHaveLength(2);
     expect(tsx).toContain('const noId = (s: Service) => `svc-no-${s.id}`;');
     // Tombol ambil (manajer): nama memuat teks yang terlihat, tiket, dan akibat klik.
-    expect(tsx).toContain(
-      "aria-label={`${t(s.pickedUp ? 'services.pickedUp' : 'services.notPickedUp')} ${s.serviceNo}. ${action}`}",
-    );
+    // Teksnya Diambil atau Dikembalikan menurut jenis tiket (L-73), tetapi susunannya sama.
+    expect(tsx).toContain('aria-label={`${s.pickedUp ? doneLabel : todoLabel} ${s.serviceNo}. ${action}`}');
     // Pensil di tombol status juga tampil saat fokus keyboard, bukan hanya hover.
     expect(tsx).toContain('group-focus-visible/status:opacity-100');
   });

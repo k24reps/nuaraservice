@@ -147,6 +147,26 @@ describe('serviceSummary', () => {
   });
 });
 
+describe('serviceSummary: tiket Batal dihitung terpisah (L-73)', () => {
+  it('menunggu diambil hanya Selesai dan Lunas; belum dikembalikan hanya Batal yang belum diambil', () => {
+    const summary = serviceSummary(
+      [
+        baseSvc({ id: '1', status: 'selesai' }),
+        baseSvc({ id: '2', status: 'lunas' }),
+        baseSvc({ id: '3', status: 'lunas', pickedUp: true }),
+        baseSvc({ id: '4', status: 'batal' }),
+        baseSvc({ id: '5', status: 'batal' }),
+        baseSvc({ id: '6', status: 'batal', pickedUp: true }),
+        baseSvc({ id: '7', status: 'batal', archived: true }),
+        baseSvc({ id: '8', status: 'pengerjaan' }),
+      ],
+      ...JUNE,
+    );
+    expect(summary.awaitingPickup).toBe(2);
+    expect(summary.cancelledUnreturned).toBe(2);
+  });
+});
+
 describe('technicianLeaderboard', () => {
   it('tiket yang selesai dalam periode, per teknisi; nilai hanya dari Lunas; tanpa klaim garansi', () => {
     const board = technicianLeaderboard(
@@ -249,6 +269,21 @@ describe('computeAlerts', () => {
 
   it('returns no alerts when all clear', () => {
     expect(computeAlerts({ awaitingPickup: 0 }, [])).toHaveLength(0);
+    expect(computeAlerts({ awaitingPickup: 0, cancelledUnreturned: 0 }, [])).toHaveLength(0);
+  });
+
+  it('kartu "dibatalkan, belum dikembalikan" terpisah dari "menunggu diambil" (L-73)', () => {
+    const alerts = computeAlerts({ awaitingPickup: 1, cancelledUnreturned: 2 }, []);
+    expect(alerts).toEqual([
+      expect.objectContaining({ kind: 'awaiting-pickup', count: 1, href: '/services?pickup=awaiting' }),
+      expect.objectContaining({ kind: 'cancelled-unreturned', count: 2, href: '/services?pickup=return' }),
+    ]);
+    // Hanya tiket Batal: kartu pertama tidak muncul.
+    expect(computeAlerts({ awaitingPickup: 0, cancelledUnreturned: 1 }, []).map((a) => a.kind)).toEqual([
+      'cancelled-unreturned',
+    ]);
+    // Server sebelum 0109 tidak mengirim hitungannya: tanpa kartu, bukan galat.
+    expect(computeAlerts({ awaitingPickup: 3 }, []).map((a) => a.kind)).toEqual(['awaiting-pickup']);
   });
 });
 
@@ -334,6 +369,25 @@ describe('alertAges', () => {
       now,
     );
     expect(ages).toEqual({ 'estimate-undecided': 3, 'awaiting-pickup': 7 });
+  });
+
+  it('umur kartu dibatalkan: dari entri Batal, lalu updatedAt; tiket Selesai tidak ikut', () => {
+    const ages = alertAges(
+      [
+        {
+          status: 'batal',
+          pickedUp: false,
+          updatedAt: '2026-09-26T12:00:00Z',
+          history: [{ at: '2026-09-22T09:00:00Z', status: 'batal', by: '', byName: '', note: '', internal: false }],
+        },
+        { status: 'batal', pickedUp: false, updatedAt: '2026-09-25T12:00:00Z' },
+        { status: 'batal', pickedUp: true, updatedAt: '2026-09-01T12:00:00Z' },
+        { status: 'selesai', pickedUp: false, updatedAt: '2026-09-27T08:00:00Z', completedAt: '2026-09-26T12:00:00Z' },
+      ],
+      now,
+    );
+    expect(ages['cancelled-unreturned']).toBe(5);
+    expect(ages['awaiting-pickup']).toBe(1);
   });
 
   it('estimasi Ditolak dan Disetujui: Ditolak punya umur sendiri, Disetujui tidak tampil', () => {

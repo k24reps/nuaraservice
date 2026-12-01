@@ -5,7 +5,7 @@
  */
 import type { Service, Income, Expense, Wallet, InventoryItem } from '@/data/types';
 import { isInRange, localDateStr } from '@/lib/time';
-import { isUnfinished, isAwaitingPickup, visibleServices, followUpReason } from './services';
+import { isUnfinished, isAwaitingPickup, isAwaitingReturn, visibleServices, followUpReason } from './services';
 import { operatingIncomes, operatingExpenses } from './finance';
 import { stockSummary } from './stock';
 
@@ -95,7 +95,10 @@ export interface ServiceSummary {
   /** Diagnosa s/d pengerjaan (unfinished tanpa Diterima). */
   inProcess: number;
   confirmation: number;
+  /** Selesai atau Lunas yang belum diambil (tiket Batal dihitung terpisah). */
   awaitingPickup: number;
+  /** Dibatalkan yang belum dikembalikan (L-73). Kosong di server lama sebelum 0109. */
+  cancelledUnreturned: number;
   /** Selesai atau Lunas. */
   done: number;
   /** Jumlah biaya final tiket Lunas. */
@@ -117,6 +120,7 @@ export function serviceSummary(services: Service[], fromISO: string, toISO: stri
     inProcess: count((s) => isUnfinished(s.status) && s.status !== 'diterima'),
     confirmation: count((s) => s.status === 'konfirmasi'),
     awaitingPickup: count(isAwaitingPickup),
+    cancelledUnreturned: count(isAwaitingReturn),
     done: count((s) => s.status === 'selesai' || s.status === 'lunas'),
     lunasValue: visible.filter((s) => s.status === 'lunas').reduce((sum, s) => sum + s.finalCost, 0),
     unitsIn: count((s) => {
@@ -128,7 +132,13 @@ export function serviceSummary(services: Service[], fromISO: string, toISO: stri
 }
 
 export interface Alert {
-  kind: 'estimate-undecided' | 'estimate-rejected' | 'out-of-stock' | 'low-stock' | 'awaiting-pickup';
+  kind:
+    | 'estimate-undecided'
+    | 'estimate-rejected'
+    | 'out-of-stock'
+    | 'low-stock'
+    | 'awaiting-pickup'
+    | 'cancelled-unreturned';
   tone: 'warning' | 'danger' | 'info' | 'accent';
   icon: string;
   count: number;
@@ -155,7 +165,7 @@ export function followUpCounts(
 }
 
 export function computeAlerts(
-  summary: Pick<ServiceSummary, 'awaitingPickup'>,
+  summary: Pick<ServiceSummary, 'awaitingPickup'> & Partial<Pick<ServiceSummary, 'cancelledUnreturned'>>,
   inventory: InventoryItem[],
   followUp: FollowUpCounts = { undecided: 0, rejected: 0 },
 ): Alert[] {
@@ -207,6 +217,15 @@ export function computeAlerts(
       icon: 'box',
       count: summary.awaitingPickup,
       href: '/services?pickup=awaiting',
+    });
+  }
+  if ((summary.cancelledUnreturned ?? 0) > 0) {
+    alerts.push({
+      kind: 'cancelled-unreturned',
+      tone: 'warning',
+      icon: 'box',
+      count: summary.cancelledUnreturned as number,
+      href: '/services?pickup=return',
     });
   }
 
@@ -282,9 +301,13 @@ export function alertAges(
     s.history?.find((h) => h.status === 'selesai' || h.status === 'lunas')?.at ??
     s.updatedAt;
   const pick = oldest(open.filter(isAwaitingPickup).map(doneAt));
+  // Tiket batal tidak punya entri Selesai: umurnya dari entri Batal, lalu updatedAt.
+  const cancelledAt = (s: (typeof open)[number]) => s.history?.find((h) => h.status === 'batal')?.at ?? s.updatedAt;
+  const unreturned = oldest(open.filter(isAwaitingReturn).map(cancelledAt));
   if (undecided !== undefined) out['estimate-undecided'] = undecided;
   if (rejected !== undefined) out['estimate-rejected'] = rejected;
   if (pick !== undefined) out['awaiting-pickup'] = pick;
+  if (unreturned !== undefined) out['cancelled-unreturned'] = unreturned;
   return out;
 }
 
