@@ -97,11 +97,11 @@ describe('layar staf', () => {
     expect(list).toContain('if (handoverDue(s) > 0) {');
   });
 
-  it('riwayat staf memakai historyKindForStaff; halaman lacak tetap historyKind (Diambil sampai L-77)', () => {
+  it('riwayat staf dan halaman lacak (sejak L-77) sama-sama memakai historyKindForStaff; nota tetap Diambil sampai L-78', () => {
     expect(detail).toContain('historyKindForStaff(h, history)');
     expect(statusModal).toContain('historyKindForStaff(h, history)');
-    expect(tracking).toContain('historyKind(h as');
-    expect(tracking).not.toContain('historyKindForStaff');
+    expect(tracking).toContain('historyKindForStaff(');
+    expect(tracking).not.toMatch(/\bhistoryKind\(/);
   });
 
   it('catatan tersimpan tetap sama: tak ada catatan riwayat baru untuk tanda dikembalikan', () => {

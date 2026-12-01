@@ -130,13 +130,13 @@ Prioritas: P0 = wajib rilis, P1 = sebaiknya ada, P2 = jika sempat. Karena rilis 
 
 **F-04 Halaman tracking pelanggan**
 - F-04.1 Alamat: https://lacak.nuaraservice.my.id/<kode 10 karakter acak>; tanpa login.
-- F-04.2 Tampil: nomor tiket, perangkat, tahap saat ini, riwayat tahap + waktu, kelengkapan dititipkan, garansi jasa dan garansi sparepart, tombol chat WA dan rute Google Maps workshop, serta teks pemberitahuan privasi (jika diisi Pemilik). Nama pelanggan dan nama teknisi tidak ditampilkan (P18.8). Garansi dihitung dari hari tiket menjadi Selesai dan tampil sebagai tanggal berakhir (0 = "Tanpa garansi") (P18.11).
-- F-04.3 Tidak tampil: nomor WA, password/pola, kondisi fisik, catatan, diagnosa, estimasi, biaya, pembayaran.
-- F-04.4 Tiket yang belum Diambil atau Dibatalkan: link selalu aktif. Setelah Diambil: aktif sampai 30 hari setelah garansi terpanjang berakhir (garansi 0 = 30 hari setelah Diambil). Tiket Dibatalkan atau Dikembalikan: aktif sampai 30 hari setelah Dibatalkan. Garansi dihitung dari hari Selesai, dan bila garansi sudah habis sebelum Diambil, 30 hari dihitung dari Diambil (P18.11).
+- F-04.2 Tampil: nomor tiket, perangkat, tahap saat ini, riwayat tahap + waktu, kelengkapan dititipkan, garansi jasa dan garansi sparepart, tombol chat WA dan rute Google Maps workshop, serta teks pemberitahuan privasi (jika diisi Pemilik). Nama pelanggan dan nama teknisi tidak ditampilkan (P18.8). Riwayat hanya memuat nama tahap dan waktunya (P27.1). Tombol Rute menuju titik workshop dari Pengaturan; titik kosong = Maps mencari alamat toko, dan tombol tidak tampil bila titik dan alamat sama-sama kosong (P27.2). Garansi dihitung dari hari tiket menjadi Selesai dan tampil sebagai tanggal berakhir (0 = "Tanpa garansi") (P18.11).
+- F-04.3 Tidak tampil: nomor WA, password/pola, kondisi fisik, catatan (termasuk catatan penanganan di riwayat), diagnosa, estimasi, biaya, pembayaran, nama staf. Server tidak mengirimnya sama sekali, bukan sekadar tidak dirender (migrasi 0114).
+- F-04.4 Tiket yang belum Diambil dan bukan Dibatalkan: link selalu aktif. Setelah Diambil: aktif sampai 30 hari setelah yang lebih akhir antara garansi terpanjang berakhir dan hari Diambil (garansi 0 atau garansi yang sudah habis sebelum Diambil = 30 hari setelah Diambil; P18.11, P27.3). Tiket Dibatalkan atau Dikembalikan: aktif sampai 30 hari setelah Dibatalkan. Garansi dihitung dari hari Selesai. Tanggal menurut WIB dan hari terakhirnya masih aktif.
 - F-04.5 Dibatalkan (P18.12): halaman lacak tidak berubah sendiri; pelanggan memuat ulang halaman untuk melihat tahap terbaru.
 - F-04.6 Halaman termuat < 2 detik di koneksi 4G.
 - F-04.7 Kasus gagal: kode salah atau link kedaluwarsa menampilkan pesan link tidak aktif + tombol chat WA Nuara (teks di AFD F-04).
-- F-04.8 Tiket Dibatalkan atau Dikembalikan: riwayat menampilkan tahap Dibatalkan dan Dikembalikan; alasan batal dan biaya cek tidak tampil.
+- F-04.8 Tiket Dibatalkan atau Dikembalikan: riwayat menampilkan tahap Dibatalkan dan Dikembalikan (cap "Sudah Dikembalikan"); alasan batal, biaya cek, dan jumlah DP yang dikembalikan tidak tampil.
 
 **F-05 Kabar status ke WA**
 - F-05.1 Admin/Pemilik menekan tombol yang membuka WhatsApp (wa.me) ke nomor pelanggan dengan pesan terisi dari template, lalu menekan kirim di WhatsApp workshop. Tanpa API berbayar. Teknisi tidak melihat nomor WA pelanggan.

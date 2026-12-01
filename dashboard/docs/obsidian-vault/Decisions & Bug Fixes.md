@@ -220,6 +220,30 @@ tab terpisah yang bersyarat link.
 - **Ingatan daftar mengembalikan saringan.** Sesudah membuka kartu "link belum dikirim" lalu mengirim pesan, kembali ke menu
   Servis menampilkan daftar tersaring (kosong) karena ingatan sesi; skrip uji kini melepas chip saringan sebelum membuka tiket.
 
+### Halaman lacak: yang tak boleh dibaca pelanggan tidak dikirim (L-77, 1 Des 2026)
+Mekanisme di [[Data Layer]] (migrasi 0114). Keputusan Pemilik (P27): riwayat hanya tahap + waktu; Rute memakai alamat bila titik
+kosong; link mati 30 hari sesudah yang lebih akhir antara garansi terpanjang dan hari Diambil.
+
+- **Menyaring di tampilan tidak cukup.** Halaman lama tidak merender nama staf dan jumlah DP, tetapi RPC publik mengirim riwayat
+  mentah; siapa pun bisa membukanya di tab Network. Penyaringan dipindah ke SQL dan diuji sebagai peran `anon` (43 pemeriksaan);
+  kontrol negatif (kembalikan riwayat mentah, hapus penyaring `edit`, buka pembentuk hasil, hilangkan saringan terhapus, ganti
+  `greatest` dengan garansi saja) membuat uji gagal di pemeriksaan yang tepat.
+- **Catatan penanganan teknisi tidak lagi tampil ke pelanggan** (P27.1). FixMaster sengaja menampilkannya ("Riwayat juga tampil di
+  halaman lacak pelanggan"); PRD F-04.3 melarangnya dan Pemilik memilih mengikuti PRD. `StatusModal` masih menulis catatan itu ke
+  riwayat publik (internal=false) karena entri yang sama dipakai staf; hanya penyajian ke pelanggan yang berubah.
+- **Jawaban "tidak aktif" seragam.** Kedaluwarsa, tiket terhapus, kode tak terdaftar, kode salah bentuk, dan kode kosong membalas
+  baris yang sama, supaya pelanggan (atau penebak kode) tak bisa membedakannya dan pelanggan tetap dapat tombol chat WA. Harganya:
+  kode salah bentuk kini memakai satu permintaan ke server (kena batas 30/menit per IP).
+- **Jalur lokal tetap jujur.** `trackLinkActive` dan `workshopPoint` mencerminkan SQL untuk dev/demo; aturan yang sama diuji
+  berpasangan (unit TS + simulasi) dengan kasus batas hari ke-30 dan ke-31 serta pergantian hari WIB.
+- **Pratinjau `/dev/lacak` punya parameter baru** (`rute`, `privasi`, `mati`, `kembali`, `rahasia`; lihat AGENTS.md). Efek pratinjau
+  jalan dua kali di StrictMode: putaran yang dibatalkan sempat memasang `FailingAdapter` di tengah penyiapan putaran kedua
+  (`gagal=1` jadi layar kosong dengan galat tak tertangkap) sampai efeknya diberi penjaga `cancelled`.
+- **Probe kontras yang basi diperbaiki.** Langkah `Servis-UpdateStatus-Selesai` di `audit-contrast.mjs` memilih tiket pertama di daftar
+  (Diterima), yang sejak L-72 tak lagi menawarkan Selesai, sehingga langkahnya diam-diam gagal dan gerbang "bersih" sejak itu tak
+  pernah benar-benar bersih. Kini memilih tiket Pengerjaan. Dan ditambah empat keadaan lacak baru (Rute dan privasi, Dikembalikan, tidak
+  aktif lewat nomor, tidak aktif lewat kode).
+
 ### Peran Teknisi ditegakkan di database (L-71b, 30 Nov 2026)
 Pasangan L-71. Mekanismenya di [[Data Layer]] (migrasi 0106); di sini keputusan dan pelajarannya.
 

@@ -152,8 +152,10 @@ harness (tidak ada di build produksi): `/demo` = aplikasi berisi data contoh
 `/dev/komponen` = katalog komponen dens-ui (`src/dev/ComponentShowcase.tsx`),
 `/dev/layar?layar=masuk|daftar|lupa|pin|reset|reset-form|wizard` = layar sebelum aplikasi
 (`src/dev/AuthPreview.tsx`), yang di mode lokal tidak pernah tampil, dan
-`/dev/lacak?no=FM-0001..FM-0008[&kode=X][&gagal=1][&terburuk=1]` = halaman lacak publik dengan
-data contoh (`src/dev/TrackingPreview.tsx`; `/track` tak terjangkau dari `/demo`).
+`/dev/lacak?no=FM-0001..FM-0008[&kode=X][&gagal=1][&terburuk=1][&rute=titik|alamat|tidak][&privasi=0][&mati=1][&kembali=1][&rahasia=1]`
+= halaman lacak publik dengan data contoh (`src/dev/TrackingPreview.tsx`; `/track` tak terjangkau dari `/demo`;
+parameter L-77: titik workshop terisi/hanya alamat/kosong, tanpa teks privasi, link di luar masa aktif, tiket batal yang
+dikembalikan, dan penanda RAHASIA di semua catatan riwayat untuk membuktikan catatan dan nama staf tak pernah tampil).
 Di emulasi ponsel, ukur DOM **sebelum** `screenshot({ fullPage: true })`: sesudahnya media
 `pointer: coarse` hilang sampai navigasi berikutnya dan target sentuh terbaca 40px.
 Di container cloud, versi browser bawaan `@playwright/test` tidak terpasang: jalankan skrip

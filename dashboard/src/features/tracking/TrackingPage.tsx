@@ -8,6 +8,7 @@ import {
   Info,
   LoaderCircle,
   MapPin,
+  Navigation,
   RotateCw,
   Scissors,
   Search,
@@ -26,9 +27,18 @@ import {
   TrackRateLimitedError,
   type TrackServiceResult,
 } from '@/data/supabase-client';
-import { STATUS_LABELS, historyKind, partWarranties } from '@/lib/business/services';
+import { STATUS_LABELS, historyKindForStaff, partWarranties } from '@/lib/business/services';
 import type { ServiceStatus } from '@/data/types';
-import { nextStepFor, normalizeTrackCode, relativeSince } from '@/lib/business/tracking';
+import {
+  nextStepFor,
+  normalizeTrackCode,
+  publicTrackHistory,
+  relativeSince,
+  routeUrl,
+  trackLinkActive,
+  workshopPoint,
+  type TrackHistoryItem,
+} from '@/lib/business/tracking';
 import { waLink, interpolate } from '@/lib/business/notify';
 import { termsClauses, termsOf, termsSentenceText } from '@/lib/business/serviceTerms';
 import { useT } from '@/i18n';
@@ -48,18 +58,27 @@ interface TrackResult {
   orgLogoUrl: string | null;
   /** Catatan bebas milik toko (jam buka, syarat garansi, aturan pengambilan). */
   orgNote: string;
+  /** Pemberitahuan privasi dari Pengaturan (L-70); kosong = tidak tampil. */
+  privacyNotice: string;
+  /** Titik workshop untuk tombol Rute; null = Maps mencari alamat toko. */
+  orgLat: number | null;
+  orgLng: number | null;
+  /** Link di luar masa aktif (L-77): hanya kontak toko yang tersisa, tanpa data tiket. */
+  inactive: boolean;
   service: {
     serviceNo: string;
     device: string;
     category: string;
     status: string;
+    /** Kelengkapan yang dititipkan; kosong = baris tidak tampil. */
+    accessories: string;
     warrantyServiceUntil: string | null;
     warrantyPartsUntil: string | null;
     /** Garansi per sparepart; kosong untuk tiket lama → pakai warrantyPartsUntil. */
     partWarranties: { name: string; until: string | null }[];
     pickedUp: boolean;
   } | null;
-  publicHistory: { status: string; at: string; note?: string; terms?: unknown }[];
+  publicHistory: TrackHistoryItem[];
 }
 
 /**
@@ -74,27 +93,38 @@ function stepStamp(at: string): string {
   return Number.isNaN(d.getTime()) ? date : date + ' · ' + localTimeStr(d);
 }
 
-/** Hasil RPC cloud (lewat nomor maupun kode) dalam bentuk halaman ini. */
+/**
+ * Hasil RPC cloud (lewat nomor maupun kode) dalam bentuk halaman ini. Baris `active = false`
+ * (0114) hanya membawa kontak toko; isian tiketnya dibuang di sini juga, sehingga halaman
+ * tak pernah menampilkan tiket dari server yang menyatakan link-nya tidak aktif.
+ */
 function fromCloud(r: TrackServiceResult | null): TrackResult {
+  const live = !!r && r.active;
   return {
     orgName: r?.orgName ?? 'Nuara Service',
     orgPhone: r?.orgPhone ?? '',
-    orgAddress: r?.orgAddress ?? '',
-    orgLogoUrl: r?.orgLogoUrl ?? null,
-    orgNote: r?.orgNote ?? '',
-    service: r
-      ? {
-          serviceNo: r.serviceNo,
-          device: r.device,
-          category: r.category,
-          status: r.status,
-          warrantyServiceUntil: r.warrantyServiceUntil,
-          warrantyPartsUntil: r.warrantyPartsUntil,
-          partWarranties: r.partWarranties ?? [],
-          pickedUp: r.pickedUp,
-        }
-      : null,
-    publicHistory: (r?.publicHistory ?? []).filter((h) => !h.internal),
+    orgAddress: live ? (r?.orgAddress ?? '') : '',
+    orgLogoUrl: live ? (r?.orgLogoUrl ?? null) : null,
+    orgNote: live ? (r?.orgNote ?? '') : '',
+    privacyNotice: live ? (r?.orgPrivacyNotice ?? '') : '',
+    orgLat: live ? (r?.orgLat ?? null) : null,
+    orgLng: live ? (r?.orgLng ?? null) : null,
+    inactive: !!r && !r.active,
+    service:
+      r && live
+        ? {
+            serviceNo: r.serviceNo,
+            device: r.device,
+            category: r.category,
+            status: r.status,
+            accessories: r.accessories,
+            warrantyServiceUntil: r.warrantyServiceUntil,
+            warrantyPartsUntil: r.warrantyPartsUntil,
+            partWarranties: r.partWarranties ?? [],
+            pickedUp: r.pickedUp,
+          }
+        : null,
+    publicHistory: live ? publicTrackHistory(r?.publicHistory ?? []) : [],
   };
 }
 
@@ -105,6 +135,11 @@ const KARTU =
 const LABEL =
   'block text-[0.78rem] font-extrabold tracking-[0.05em] text-ink-soft uppercase [font-variation-settings:"wdth"_75]';
 const HINT = 'text-sm leading-normal text-ink-soft';
+// Tombol aksi di kartu kertas: amber penuh untuk yang utama (chat), garis tinta untuk Rute.
+const AKSI_UTAMA =
+  'inline-flex min-h-12 items-center gap-2 rounded-lg bg-amber px-4 font-extrabold text-ink outline-none hover:bg-amber-hover focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-carbon';
+const AKSI_GARIS =
+  'inline-flex min-h-12 items-center gap-2 rounded-lg border-2 border-ink px-4 font-extrabold text-ink outline-none hover:bg-ink/5 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-carbon';
 
 /** Baris garansi: label, garis titik-titik, nilai: seperti isian di lembar pelanggan. */
 function WarrantyRow({ label, value }: { label: string; value: string }) {
@@ -229,24 +264,26 @@ export function TrackingPage() {
     setSearchOpen(false);
   };
 
-  // Kode yang bentuknya salah, atau mode lokal yang tak punya server untuk
-  // menerjemahkannya, tak perlu ditanyakan ke mana pun: jawabannya pasti kosong.
-  const codeUnresolvable = codeMode && (!trackCode || !isSupabaseConfigured);
+  // Mode lokal tak punya server untuk menerjemahkan kode, jadi jawabannya pasti kosong.
+  // Kode salah bentuk TETAP ditanyakan: server menjawabnya seperti kode tak terdaftar,
+  // dan jawaban itu membawa nomor WA toko untuk tombol Chat WhatsApp (L-77, F-04.7).
+  const codeUnresolvable = codeMode && !isSupabaseConfigured;
 
   const { data, error, isFetching, isFetched, isError, refetch } = useQuery<TrackResult>({
-    queryKey: codeMode ? ['track-code', trackCode] : ['track', orgId, searchNo],
+    queryKey: codeMode ? ['track-code', trackCode ?? routeCode] : ['track', orgId, searchNo],
     enabled: codeMode ? !codeUnresolvable : !!orgId && !!searchNo.trim(),
     // Batas laju server dihitung per menit; mengulang otomatis cuma memperpanjangnya.
     retry: (count, err) => !(err instanceof TrackRateLimitedError) && count < 3,
     queryFn: async () => {
-      if (codeMode) return fromCloud(await trackServiceByCode(trackCode ?? ''));
+      if (codeMode) return fromCloud(await trackServiceByCode(trackCode ?? routeCode ?? ''));
       // Cloud: public RPC bypasses RLS safely for anonymous visitors.
       if (isSupabaseConfigured) return fromCloud(await trackService(orgId, searchNo.trim()));
       // Local/dev: read the IndexedDB repository, scoped to the org param.
       repository.setScope(orgId, null);
-      const [org, services] = await Promise.all([
+      const [org, services, outlets] = await Promise.all([
         repository.getSingleton('organization'),
         repository.list('services'),
+        repository.list('outlets'),
       ]);
       const svc =
         services.find((s) => s.serviceNo.toLowerCase() === searchNo.trim().toLowerCase()) ?? null;
@@ -256,28 +293,37 @@ export function TrackingPage() {
             phone?: string;
             address?: string;
             logoDataUrl?: string | null;
-            settings?: { publicNote?: string };
+            settings?: { publicNote?: string; privacyNotice?: string };
           }
         | null;
+      // Cermin server (0114): tiket di luar masa aktif hanya meninggalkan kontak toko.
+      const inactive = !!svc && !trackLinkActive(svc);
+      const live = svc && !inactive ? svc : null;
+      const point = live ? workshopPoint(outlets, live.outletId) : null;
       return {
         orgName: orgRec?.name ?? 'Nuara Service',
         orgPhone: orgRec?.phone ?? '',
-        orgAddress: orgRec?.address ?? '',
-        orgLogoUrl: orgRec?.logoDataUrl ?? null,
-        orgNote: (orgRec?.settings?.publicNote ?? '').trim(),
-        service: svc
+        orgAddress: inactive ? '' : (orgRec?.address ?? ''),
+        orgLogoUrl: inactive ? null : (orgRec?.logoDataUrl ?? null),
+        orgNote: inactive ? '' : (orgRec?.settings?.publicNote ?? '').trim(),
+        privacyNotice: inactive ? '' : (orgRec?.settings?.privacyNotice ?? '').trim(),
+        orgLat: point?.lat ?? null,
+        orgLng: point?.lng ?? null,
+        inactive,
+        service: live
           ? {
-              serviceNo: svc.serviceNo,
-              device: svc.device,
-              category: svc.category,
-              status: svc.status,
-              warrantyServiceUntil: svc.warrantyServiceUntil,
-              warrantyPartsUntil: svc.warrantyPartsUntil,
-              partWarranties: partWarranties(svc.spareparts ?? []),
-              pickedUp: svc.pickedUp,
+              serviceNo: live.serviceNo,
+              device: live.device,
+              category: live.category,
+              status: live.status,
+              accessories: live.accessories ?? '',
+              warrantyServiceUntil: live.warrantyServiceUntil,
+              warrantyPartsUntil: live.warrantyPartsUntil,
+              partWarranties: partWarranties(live.spareparts ?? []),
+              pickedUp: live.pickedUp,
             }
           : null,
-        publicHistory: (svc?.history ?? []).filter((h) => !h.internal),
+        publicHistory: live ? publicTrackHistory(live.history ?? []) : [],
       };
     },
   });
@@ -287,6 +333,7 @@ export function TrackingPage() {
   const orgAddress = data?.orgAddress ?? '';
   const orgLogoUrl = data?.orgLogoUrl ?? null;
   const orgNote = data?.orgNote ?? '';
+  const privacyNotice = data?.privacyNotice ?? '';
   const service = data?.service ?? null;
   // Setelah Selesai, garansi kosong berarti "tanpa garansi" yang disengaja.
   const warrantyDecided = service?.status === 'selesai' || service?.status === 'lunas';
@@ -300,7 +347,12 @@ export function TrackingPage() {
   // Server menolak karena terlalu banyak permintaan dari jaringan ini: bukan
   // sinyal lemah (mencoba lagi sekarang tak menolong) dan bukan kode salah.
   const rateLimited = loadFailed && error instanceof TrackRateLimitedError;
-  const notFound = codeUnresolvable || (isFetched && !isFetching && !isError && !service);
+  const answered = isFetched && !isFetching && !isError && !service;
+  // Link tidak aktif (F-04.7): kode tak terdaftar, salah bentuk, dan kedaluwarsa dijawab sama.
+  // Alamat nomor memakainya hanya untuk tiket yang benar-benar ada tetapi lewat masa aktif;
+  // nomor yang tak ada tetap "Nomor ... tidak ditemukan".
+  const linkInactive = codeMode ? codeUnresolvable || answered : answered && !!data?.inactive;
+  const notFound = !codeMode && answered && !data?.inactive;
   const searched = codeMode ? (trackCode ?? routeCode ?? '') : searchNo.trim();
 
   // History datang urut lama → baru, jadi entri terakhir adalah yang terbaru.
@@ -311,19 +363,42 @@ export function TrackingPage() {
   // Status dari server bisa saja nilai yang belum dikenal klien; tampilkan apa adanya.
   const statusText = (s: string) =>
     s in STATUS_LABELS ? t(`statusLabel.${s as ServiceStatus}`) : s;
+  // Tiket batal yang unitnya sudah di tangan pelanggan dikembalikan, bukan diambil (F-04.8).
+  const returned = !!service?.pickedUp && service.status === 'batal';
   const statusLabel = service?.pickedUp
-    ? t('tracking.pickedUpStatus')
+    ? returned
+      ? t('tracking.returnedStatus')
+      : t('tracking.pickedUpStatus')
     : service
       ? statusText(service.status)
       : '';
   // Kalimat "tidak ditemukan" membungkus nomor yang dicari dalam <strong>.
-  const [notFoundBefore, notFoundAfter = ''] = t(codeMode ? 'tracking.notFoundCode' : 'tracking.notFound').split('{no}');
+  const [notFoundBefore, notFoundAfter = ''] = t('tracking.notFound').split('{no}');
   // Chat kosong memaksa pelanggan menjelaskan ulang siapa dia dan unit mana,
   // padahal halaman ini sudah tahu keduanya.
   const contactMessage = service
     ? 'Halo ' + orgName + ', saya ingin menanyakan servis ' + service.serviceNo + ' (' + service.device + ').'
     : 'Halo ' + orgName + ', saya ingin menanyakan servis saya.';
   const contactLink = orgPhone ? waLink(orgPhone, contactMessage) : '';
+  const inactiveLink = orgPhone
+    ? waLink(orgPhone, interpolate(t('tracking.inactiveWa'), { shop: orgName }))
+    : '';
+  // Titik terisi = Maps menuju koordinat; kosong = Maps mencari alamat; keduanya kosong = tanpa tombol.
+  const route = routeUrl(
+    data?.orgLat != null && data?.orgLng != null ? { lat: data.orgLat, lng: data.orgLng } : null,
+    orgAddress,
+  );
+  // Riwayat bagi pelanggan: tahap + waktu, terbaru di atas. Penanda ambil sesudah batal = Dikembalikan.
+  const stepKinds = publicHistory
+    .map((h) => ({
+      at: h.at,
+      kind: historyKindForStaff(
+        { status: h.status as ServiceStatus | 'edit', note: h.note ?? '', at: h.at },
+        publicHistory.map((x) => ({ status: x.status as ServiceStatus | 'edit', at: x.at })),
+      ),
+    }))
+    .filter((h) => h.kind !== 'edit')
+    .reverse();
 
   // Tinta dan kertas: satu rumus bayangan untuk semua benda kertas di meja navy.
   const hasWarranty = !!service && (warrantyDecided || !!service.warrantyServiceUntil || !!service.warrantyPartsUntil);
@@ -426,7 +501,27 @@ export function TrackingPage() {
               <strong className="font-black text-stamp [overflow-wrap:anywhere]">{searched}</strong>
               {notFoundAfter}
             </p>
-            <p className={HINT}>{codeMode ? t('tracking.notFoundHintCode') : t('tracking.notFoundHint')}</p>
+            <p className={HINT}>{t('tracking.notFoundHint')}</p>
+          </Notice>
+        )}
+
+        {/* Satu jawaban untuk kode tak terdaftar, salah bentuk, dan kedaluwarsa: pelanggan tak
+            perlu tahu yang mana, hanya apa yang bisa dilakukan sekarang, yaitu bertanya ke toko. */}
+        {linkInactive && (
+          <Notice
+            icon={CircleQuestionMark}
+            action={
+              inactiveLink ? (
+                <a href={inactiveLink} target="_blank" rel="noreferrer" className={cn(AKSI_UTAMA, 'mt-3')}>
+                  <WhatsAppIcon className="size-5" />
+                  {t('tracking.chatWa')}
+                </a>
+              ) : undefined
+            }
+          >
+            <p className="font-bold">{t('tracking.inactive')}</p>
+            {inactiveLink && <p className={HINT}>{t('tracking.inactiveHint')}</p>}
+            {codeMode && <p className={HINT}>{t('tracking.notFoundHintCode')}</p>}
           </Notice>
         )}
 
@@ -490,6 +585,14 @@ export function TrackingPage() {
                       {service.category}
                     </dd>
                   </div>
+                  {service.accessories.trim() && (
+                    <div className="border-b border-rule py-3 @min-[420px]/nota:col-span-2">
+                      <dt className={LABEL}>{t('tracking.accessoriesLabel')}</dt>
+                      <dd className="mt-0.5 text-[1rem] leading-snug font-semibold text-carbon [overflow-wrap:anywhere]">
+                        {service.accessories.trim()}
+                      </dd>
+                    </div>
+                  )}
                 </dl>
 
                 {/* Cap bulat: satu-satunya di halaman, isinya tahap sekarang dan
@@ -592,7 +695,7 @@ export function TrackingPage() {
                 {t('tracking.flowTitle')}
               </h2>
               <ol className="mt-5">
-                {[...publicHistory].reverse().map((h, i) => (
+                {stepKinds.map((h, i) => (
                   <li
                     key={i}
                     aria-current={i === 0 ? 'step' : undefined}
@@ -609,20 +712,18 @@ export function TrackingPage() {
                     </span>
                     <div className="min-w-0">
                       <strong className={cn('block text-[1.05rem] leading-tight', i === 0 ? 'font-black' : 'font-bold')}>
-                        {(() => {
-                          const k = historyKind(h as { status: ServiceStatus | 'edit'; note: string });
-                          return k === 'pickup'
-                            ? t('services.pickedUp')
-                            : k === 'unpickup'
-                              ? t('tracking.unpickup')
-                              : k === 'edit'
-                                ? t('tracking.edited')
-                                : statusText(k);
-                        })()}
+                        {h.kind === 'pickup'
+                          ? t('services.pickedUp')
+                          : h.kind === 'unpickup'
+                            ? t('tracking.unpickup')
+                            : h.kind === 'return'
+                              ? t('tracking.returned')
+                              : h.kind === 'unreturn'
+                                ? t('tracking.unreturned')
+                                : statusText(h.kind)}
                       </strong>
                       <small className="mt-0.5 block text-sm leading-snug text-ink/80 [overflow-wrap:anywhere]">
                         <span className="tabular-nums">{stepStamp(h.at)}</span>
-                        {h.note ? ' · ' + h.note : ''}
                       </small>
                     </div>
                   </li>
@@ -630,9 +731,9 @@ export function TrackingPage() {
               </ol>
             </section>
 
-            {(orgPhone || orgAddress || terms) && (
+            {(orgPhone || orgAddress || route || terms || privacyNotice) && (
               <section aria-labelledby="contact-title" className={KARTU}>
-                {(orgPhone || orgAddress) && (
+                {(orgPhone || orgAddress || route) && (
                   <>
                     <h2
                       id="contact-title"
@@ -640,18 +741,21 @@ export function TrackingPage() {
                     >
                       {t('tracking.contact')}
                     </h2>
-                    {orgPhone && (
+                    {(orgPhone || route) && (
                       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-                        <a
-                          href={contactLink}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex min-h-12 items-center gap-2 rounded-lg bg-amber px-4 font-extrabold text-ink outline-none hover:bg-amber-hover focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-carbon"
-                        >
-                          <WhatsAppIcon className="size-5" />
-                          {t('tracking.chatWa')}
-                        </a>
-                        <span className="font-bold tabular-nums select-all">{orgPhone}</span>
+                        {orgPhone && (
+                          <a href={contactLink} target="_blank" rel="noreferrer" className={AKSI_UTAMA}>
+                            <WhatsAppIcon className="size-5" />
+                            {t('tracking.chatWa')}
+                          </a>
+                        )}
+                        {route && (
+                          <a href={route} target="_blank" rel="noreferrer" className={AKSI_GARIS}>
+                            <Navigation className="size-5" aria-hidden />
+                            {t('tracking.route')}
+                          </a>
+                        )}
+                        {orgPhone && <span className="font-bold tabular-nums select-all">{orgPhone}</span>}
                       </div>
                     )}
                     {orgAddress && (
@@ -666,7 +770,7 @@ export function TrackingPage() {
                 {/* Tertutup bawaan: yang dicari pelanggan di halaman ini adalah status.
                     Kalimat persetujuan di nota menunjuk ke sini lewat QR. */}
                 {terms && (
-                  <details className={cn('group', (orgPhone || orgAddress) && 'mt-4 border-t border-dashed border-ink-soft/50 pt-1')}>
+                  <details className={cn('group', (orgPhone || orgAddress || route) && 'mt-4 border-t border-dashed border-ink-soft/50 pt-1')}>
                     <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-sm font-bold outline-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-carbon [&::-webkit-details-marker]:hidden">
                       <span>{t('terms.title')}</span>
                       <ChevronDown className="size-5 shrink-0 transition-transform group-open:rotate-180" aria-hidden />
@@ -689,6 +793,20 @@ export function TrackingPage() {
                       )}
                     </ol>
                   </details>
+                )}
+
+                {/* Ditulis Pemilik di Pengaturan > Nota & Struk (L-70): untuk apa data pelanggan dipakai.
+                    Paling bawah kartu, sesudah syarat, karena ia keterangan, bukan sesuatu yang dicari. */}
+                {privacyNotice && (
+                  <section
+                    aria-label={t('tracking.privacy')}
+                    className={cn((orgPhone || orgAddress || route || terms) && 'mt-4 border-t border-dashed border-ink-soft/50 pt-3')}
+                  >
+                    <h2 className={LABEL}>{t('tracking.privacy')}</h2>
+                    <p className="mt-1 text-sm leading-normal whitespace-pre-line text-ink-soft [overflow-wrap:anywhere]">
+                      {privacyNotice}
+                    </p>
+                  </section>
                 )}
               </section>
             )}

@@ -159,6 +159,12 @@ const routes = [
   ['/dev/lacak?no=FM-0007', 'lacak-selesai'],
   ['/dev/lacak?no=FM-0004', 'lacak-konfirmasi'],
   ['/dev/lacak?no=ZZ-9999', 'lacak-tidak-ditemukan'],
+  // L-77: kelengkapan, tombol Rute (garis tinta), pemberitahuan privasi, cap Dikembalikan,
+  // dan kartu "Link tidak aktif" dengan tombol chat WA (nomor) serta tanpa tombol (kode).
+  ['/dev/lacak?no=FM-0007&rute=titik', 'lacak-rute-privasi'],
+  ['/dev/lacak?no=FM-0007&kembali=1', 'lacak-dikembalikan'],
+  ['/dev/lacak?no=FM-0001&mati=1', 'lacak-tidak-aktif'],
+  ['/dev/lacak?kode=7K3M9QXR2D', 'lacak-kode-tidak-aktif'],
 ];
 
 let total = 0;
@@ -230,7 +236,9 @@ for (const theme of ['light']) {
       await page.getByRole('link', { name: /^Servis/ }).first().click();
       await page.waitForTimeout(900);
       // Lencana status di daftar (dens-ui sejak L-48): tombol "Ubah status <no>: <status>".
-      await page.locator('button[aria-label^="Ubah status"]', { hasNotText: /lunas|dibatalkan/i }).first().click();
+      // Tiket Pengerjaan: sejak L-72 tiap tahap hanya menawarkan tahap berikutnya, dan hanya dari
+      // Pengerjaan tersedia Selesai dan Dibatalkan sekaligus (tiket pertama di daftar, Diterima, tidak).
+      await page.locator('button[aria-label^="Ubah status"][aria-label$=": Pengerjaan"]').first().click();
     }],
     ['Servis-UpdateStatus-Selesai', () => page.getByRole('radio', { name: 'Selesai', exact: true }).click()],
     ['Servis-UpdateStatus-Batal', () => page.getByRole('radio', { name: 'Dibatalkan', exact: true }).click()],

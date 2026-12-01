@@ -156,13 +156,17 @@ d('tier3h — kode lacak dan jejak cetak (0100)', () => {
     expect(JSON.stringify(row)).not.toContain(serviceAId);
   });
 
-  it('kode tak terdaftar atau berbentuk salah: nol baris, bukan galat', async () => {
+  // Sejak 0114 jawabannya "tidak aktif": satu baris hanya berisi kontak toko bila organisasinya tunggal
+  // (Nuara), nol baris bila ada lebih dari satu. Isian tiketnya selalu kosong (tier3u).
+  it('kode tak terdaftar atau berbentuk salah: tanpa data tiket, bukan galat', async () => {
     const anon = makeAnon();
     const unknown = code === '0000000000' ? '0000000001' : '0000000000';
     for (const p_code of [unknown, 'FM-0001', '', 'x'.repeat(200)]) {
       const r = await anon.rpc('track_service_by_code', { p_code });
       expect(r.error, p_code).toBeNull();
-      expect(r.data ?? [], p_code).toHaveLength(0);
+      const rows = (r.data ?? []) as { active: boolean; service_no: string | null }[];
+      expect(rows.length, p_code).toBeLessThanOrEqual(1);
+      expect(rows.every((row) => row.active === false && row.service_no === null), p_code).toBe(true);
     }
   });
 

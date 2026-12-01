@@ -100,3 +100,41 @@ describe('Halaman lacak (L-56)', () => {
     expect(previewTsx).toContain('FailingAdapter');
   });
 });
+
+describe('Halaman lacak: isi publik, Rute, privasi, link tidak aktif (L-77)', () => {
+  it('riwayat hanya menampilkan tahap dan waktu; catatan tak pernah dirender', () => {
+    expect(pageTsx).toContain('<span className="tabular-nums">{stepStamp(h.at)}</span>\n                      </small>');
+    expect(pageTsx).not.toContain("' · ' + h.note");
+    expect(pageTsx).not.toContain('{h.note}');
+    expect(pageTsx).toContain('publicTrackHistory(');
+  });
+
+  it('kelengkapan, Rute, dan privasi memakai kunci i18n; privasi di paling bawah kartu Kontak Toko', () => {
+    for (const k of ['tracking.accessoriesLabel', 'tracking.route', 'tracking.privacy']) {
+      expect(pageTsx).toContain(`t('${k}')`);
+      expect(id).toHaveProperty([k]);
+    }
+    expect(pageTsx.indexOf("aria-label={t('tracking.privacy')}")).toBeGreaterThan(pageTsx.indexOf("t('terms.title')"));
+    expect(pageTsx).toContain('routeUrl(');
+    expect(pageTsx).toContain('target="_blank" rel="noreferrer" className={AKSI_GARIS}');
+  });
+
+  it('link tidak aktif: satu jawaban, tombol chat WA, dan kode salah bentuk tetap ditanyakan ke server', () => {
+    expect(pageTsx).toContain("t('tracking.inactive')");
+    expect(pageTsx).toContain("t('tracking.inactiveHint')");
+    expect(pageTsx).toContain("t('tracking.inactiveWa')");
+    expect(pageTsx).toContain('const codeUnresolvable = codeMode && !isSupabaseConfigured;');
+    expect(pageTsx).not.toContain("t('tracking.notFoundCode')");
+    expect(id).not.toHaveProperty(['tracking.notFoundCode']);
+    expect(id['tracking.inactive']).toBe('Link ini tidak ditemukan atau sudah tidak aktif.');
+    expect(id['tracking.inactiveHint']).toBe('Tanyakan status servismu lewat WhatsApp.');
+  });
+
+  it('tiket batal yang dikembalikan memakai Dikembalikan di cap dan riwayat', () => {
+    expect(pageTsx).toContain("t('tracking.returnedStatus')");
+    expect(pageTsx).toContain("t('tracking.returned')");
+    expect(pageTsx).toContain("t('tracking.unreturned')");
+    expect(pageTsx).toContain('historyKindForStaff(');
+  });
+});
+

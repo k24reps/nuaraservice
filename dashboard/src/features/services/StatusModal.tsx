@@ -378,7 +378,8 @@ export function StatusModal({
             status: target,
             by: me?.id ?? '',
             byName: me?.name ?? '',
-            // Riwayat (juga tampil di halaman lacak pelanggan) tetap memuat penanganannya.
+            // Riwayat staf memuat penanganannya. Halaman lacak pelanggan hanya mendapat tahap dan waktu:
+            // server menyaring catatan ini sebelum mengirim (0114, L-77).
             note:
               [
                 needsHandling ? handling.trim() : '',

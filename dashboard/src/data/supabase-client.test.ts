@@ -126,6 +126,82 @@ describe('RPC kode lacak dan jejak cetak (0100)', () => {
     });
   });
 
+  it('kolom 0114 dipetakan; server lama tanpa kolom `active` dibaca aktif', async () => {
+    const m = await load();
+    const row = {
+      service_no: 'NS-0042',
+      device: 'ASUS A409',
+      category: 'Laptop',
+      status: 'selesai',
+      org_name: 'Nuara Service',
+      org_phone: '082118218747',
+      org_address: 'Jl. Ibu Ganirah',
+      org_logo_url: null,
+      org_public_note: null,
+      warranty_service_until: null,
+      warranty_parts_until: null,
+      part_warranties: null,
+      picked_up: false,
+      public_history: [],
+    };
+    fakeClient.rpc.mockResolvedValueOnce({ data: [row], error: null, status: 200 });
+    expect((await m.trackServiceByCode('7K3M9QXR2D'))?.active).toBe(true);
+    fakeClient.rpc.mockResolvedValueOnce({
+      data: [
+        { ...row, active: true, accessories: 'Charger, tas', org_privacy_notice: 'Data untuk servis.', org_lat: -6.9, org_lng: 107.5 },
+      ],
+      error: null,
+      status: 200,
+    });
+    expect(await m.trackServiceByCode('7K3M9QXR2D')).toMatchObject({
+      active: true,
+      accessories: 'Charger, tas',
+      orgPrivacyNotice: 'Data untuk servis.',
+      orgLat: -6.9,
+      orgLng: 107.5,
+    });
+  });
+
+  it('baris tidak aktif (0114): hanya kontak toko, isian tiket kosong', async () => {
+    const m = await load();
+    fakeClient.rpc.mockResolvedValueOnce({
+      data: [
+        {
+          service_no: null,
+          device: null,
+          category: null,
+          status: null,
+          org_name: 'Nuara Service',
+          org_phone: '082118218747',
+          org_address: null,
+          org_logo_url: null,
+          org_public_note: null,
+          warranty_service_until: null,
+          warranty_parts_until: null,
+          part_warranties: null,
+          picked_up: null,
+          public_history: null,
+          active: false,
+          accessories: null,
+          org_privacy_notice: null,
+          org_lat: null,
+          org_lng: null,
+        },
+      ],
+      error: null,
+      status: 200,
+    });
+    expect(await m.trackServiceByCode('ZZZZZZZZZZ')).toMatchObject({
+      active: false,
+      serviceNo: '',
+      device: '',
+      orgName: 'Nuara Service',
+      orgPhone: '082118218747',
+      publicHistory: [],
+      orgLat: null,
+    });
+  });
+
   // Sebelum 0100 diterapkan RPC-nya belum ada. Mencetak tetap jalan: alamat
   // lama dan tanpa penanda salinan.
   it('jejak cetak: galat apa pun (mis. RPC belum ada) → null', async () => {

@@ -432,6 +432,36 @@ Keputusan P18.5, P18.15, P18.41, P20. Dibuktikan di PostgreSQL 16 lokal (`script
   di `lib/business/dashboard.ts`. Adapter lokal tak punya trigger, jadi logika murni itulah penjaganya di mode lokal
   dan demo.
 
+### Isi publik halaman lacak (migration `0114`, Nuara L-77, 1 Des 2026)
+Keputusan P18.8, P18.11, P27. Dibuktikan di PostgreSQL 16 lokal (`scripts/simulasi/uji-0114.sql`, 43 pemeriksaan sebagai peran `anon`).
+
+- **Satu pembentuk hasil untuk dua RPC publik.** `track_public_row(p_org_id, p_service_id)` (security definer, EXECUTE dicabut dari
+  public/anon/authenticated) dipanggil `track_service` (alamat nomor, nota lama) dan `track_service_by_code` (`/t/<kode>`); keduanya
+  dihapus lalu dibuat ulang (bentuk hasil berubah), dengan `set search_path = public, pg_temp` di definisinya (ALTER FUNCTION 0055
+  ikut hilang saat fungsi dibuat ulang). Bentuk hasil sama, sehingga alamat lama dan alamat kode tak bisa berbeda perilaku.
+- **Riwayat publik disaring di server**, bukan hanya tak dirender: `{status, at}` saja; `note` HANYA bila penanda ambil
+  ("Barang diambil pelanggan") atau batal-ambil, agar klien bisa membedakan Diambil dan Dikembalikan; `terms` pada entri yang
+  membawanya (digabung SESUDAH `jsonb_strip_nulls` supaya nilai null di dalam S&K tak ikut terhapus). Entri `edit` selain
+  penanda ambil dibuang (bagi pelanggan hanya baris "Diperbarui" tanpa isi). Sebelum 0114 server mengirim entri mentah:
+  `byName`, `by`, `refund`, `reason`, dan `note` (catatan penanganan, alasan batal, biaya cek) ikut ke browser siapa pun yang
+  memegang link, walau halaman tak menampilkan sebagian dari itu.
+- **Masa aktif link dihitung di server** (WIB, hari terakhir masih aktif): bukan Dibatalkan dan belum Diambil = aktif; Diambil =
+  30 hari sesudah `greatest(hari Diambil, garansi terpanjang)` (jasa, sparepart, tiap garansi part di `spareparts[].warrantyUntil`);
+  Dibatalkan, juga yang sudah Dikembalikan = 30 hari sesudah entri riwayat `batal` terakhir (cadangan `updated_at`). Pilihan
+  `greatest` (P27.3) membuat garansi 0 dan garansi yang habis sebelum Diambil sama-sama jatuh ke "30 hari dari Diambil";
+  rumus "30 hari setelah garansi" saja mematikan link NS-0050 pada 31 Des, 21 hari sesudah unit diambil.
+- **Link mati, kode tak terdaftar, kode salah bentuk, kode kosong, dan tiket terhapus dijawab SAMA**: satu baris `active = false`
+  berisi hanya `org_name` dan `org_phone` (tombol "Chat WhatsApp"); isian tiket null. Untuk kode tanpa tiket, tokonya = satu-satunya
+  organisasi (0105); bila ada lebih dari satu, nol baris. `track_service` (nomor) tetap nol baris untuk nomor yang tak ada, jadi
+  halaman nomor tetap menulis "Nomor ... tidak ditemukan"; ia ikut menolak tiket terhapus (sebelumnya tidak).
+- **Kolom baru**: `active`, `accessories`, `org_privacy_notice` (`settings.privacyNotice` dipangkas, kosong = null), `org_lat`/`org_lng`
+  (outlet tiket yang punya titik, lalu outlet utama, lalu outlet mana pun yang punya; diurutkan `created_at`).
+- **Klien**: `TrackServiceResult.active` (server lama tanpa kolom ini dibaca aktif); `fromCloud` membuang isian tiket bila
+  `active=false` dan menyaring ulang riwayat lewat `publicTrackHistory` (sabuk kedua bila server lama masih mengirim mentah);
+  `lib/business/tracking.ts` memuat cermin untuk jalur lokal (`trackLinkActive`, `workshopPoint`) dan `routeUrl`. Kode salah
+  bentuk SEKARANG ditanyakan ke server (dulu tidak), karena jawabannya membawa nomor WA toko.
+- **Terapkan 0114 bersama klien L-77**: klien lama menampilkan tiket kosong untuk baris `active=false`.
+
 ### Penanda link tracking terkirim (migration `0113`, Nuara L-76, 1 Des 2026)
 Keputusan P18.9 dan P26. Dibuktikan di PostgreSQL 16 lokal (`scripts/simulasi/uji-0113.sql`, 18 pemeriksaan).
 

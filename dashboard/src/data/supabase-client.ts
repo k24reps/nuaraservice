@@ -211,8 +211,17 @@ export async function voidSale(saleId: string, reason: string): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
-/** Public tracking lookup result (safe fields only — no internal history). */
+/**
+ * Public tracking lookup result (safe fields only — no internal history).
+ *
+ * Sejak 0114 server menjawab satu baris `active = false` untuk link yang lewat masa aktif,
+ * tiket terhapus, kode tak terdaftar, dan kode salah bentuk: hanya `orgName` dan `orgPhone`
+ * yang berisi (tombol "Chat WhatsApp"), semua isian tiket kosong. Server lama tidak
+ * mengirim `active`; itu dibaca aktif.
+ */
 export interface TrackServiceResult {
+  /** false = link tidak aktif atau tidak ditemukan; isian tiket di bawah kosong. */
+  active: boolean;
   serviceNo: string;
   device: string;
   category: string;
@@ -224,6 +233,13 @@ export interface TrackServiceResult {
   orgLogoUrl: string | null;
   /** Owner-written note shown on the public tracking page (settings.publicNote). */
   orgNote: string;
+  /** Teks pemberitahuan privasi dari Pengaturan (L-70); kosong = tidak tampil. */
+  orgPrivacyNotice: string;
+  /** Titik workshop untuk tombol Rute; null bila belum diisi di Pengaturan > Outlet. */
+  orgLat: number | null;
+  orgLng: number | null;
+  /** Kelengkapan yang dititipkan (teks bebas dari form tiket). */
+  accessories: string;
   /** Warranty validity for a finished job (date strings, or null if unset). */
   warrantyServiceUntil: string | null;
   warrantyPartsUntil: string | null;
@@ -344,10 +360,10 @@ export async function markServicePrintedRpc(args: {
 
 /** Baris mentah track_service / track_service_by_code (bentuknya sama). */
 interface TrackRow {
-  service_no: string;
-  device: string;
-  category: string;
-  status: string;
+  service_no: string | null;
+  device: string | null;
+  category: string | null;
+  status: string | null;
   org_name: string;
   org_phone: string | null;
   org_address: string | null;
@@ -358,19 +374,30 @@ interface TrackRow {
   part_warranties: TrackServiceResult['partWarranties'] | null;
   picked_up: boolean | null;
   public_history: TrackServiceResult['publicHistory'] | null;
+  /** Kolom 0114; undefined dari server yang belum menerapkannya. */
+  active?: boolean | null;
+  accessories?: string | null;
+  org_privacy_notice?: string | null;
+  org_lat?: number | null;
+  org_lng?: number | null;
 }
 
 function toTrackResult(row: TrackRow): TrackServiceResult {
   return {
-    serviceNo: row.service_no,
-    device: row.device,
-    category: row.category,
-    status: row.status,
+    active: row.active ?? true,
+    serviceNo: row.service_no ?? '',
+    device: row.device ?? '',
+    category: row.category ?? '',
+    status: row.status ?? '',
     orgName: row.org_name,
     orgPhone: row.org_phone ?? '',
     orgAddress: row.org_address ?? '',
     orgLogoUrl: row.org_logo_url ?? null,
     orgNote: row.org_public_note ?? '',
+    orgPrivacyNotice: row.org_privacy_notice ?? '',
+    orgLat: row.org_lat ?? null,
+    orgLng: row.org_lng ?? null,
+    accessories: row.accessories ?? '',
     warrantyServiceUntil: row.warranty_service_until ?? null,
     warrantyPartsUntil: row.warranty_parts_until ?? null,
     // Kosong sampai migrasi 0060 diterapkan; halaman lacak lalu memakai tanggal tunggal.
