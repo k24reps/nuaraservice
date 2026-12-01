@@ -54,6 +54,9 @@ import {
   canDecideEstimate,
   estimateReadout,
   stepBackTarget,
+  canGiveDiscount,
+  discountOf,
+  netCost,
   canClaimWarranty,
   isUncollected,
   handoverKind,
@@ -64,7 +67,7 @@ import {
   modalExpenseDescription,
 } from '@/lib/business/services';
 import { applyBalance } from '@/lib/business/finance';
-import { localDateStr } from '@/lib/time';
+import { localDateOf, localDateStr } from '@/lib/time';
 import { newId } from '@/lib/id';
 import { EMPTY_VALUE, fmtRpInput, parseRpInput } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -81,6 +84,7 @@ import { TextInput } from '@/components/dens/text-input';
 import { WhatsAppIcon } from '@/components/dens/whatsapp-icon';
 import { ServiceModal } from './ServiceModal';
 import { StepBackModal } from './StepBackModal';
+import { DiscountModal } from './DiscountModal';
 import { StatusModal } from './StatusModal';
 import { NotifyModal } from './NotifyModal';
 import { TicketDoneModal } from './TicketDoneModal';
@@ -150,6 +154,7 @@ export function ServiceDetailPage() {
   const [statusPreset, setStatusPreset] = useState<{ target: ServiceStatus; note: string } | null>(null);
   const [deciding, setDeciding] = useState(false);
   const [stepBackOpen, setStepBackOpen] = useState(false);
+  const [discountOpen, setDiscountOpen] = useState(false);
   const [notifyOpen, setNotifyOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [claimOpen, setClaimOpen] = useState(false);
@@ -1199,6 +1204,28 @@ export function ServiceDetailPage() {
                 {service.finalCost > 0 ? fmtMoney(service.finalCost) : t('serviceDetail.notSet')}
               </dd>
             </div>
+            {discountOf(service) > 0 && (
+              <>
+                <div className={costRow}>
+                  <dt className="text-muted-foreground">
+                    {t('serviceDetail.discount')}
+                    {service.discountByName && service.discountAt && (
+                      <small className="block text-xs font-normal">
+                        {interpolate(t('discount.by'), {
+                          name: service.discountByName,
+                          date: fmtDate(localDateOf(service.discountAt)),
+                        })}
+                      </small>
+                    )}
+                  </dt>
+                  <dd className={cn('m-0 text-muted-foreground', money)}>− {fmtMoney(discountOf(service))}</dd>
+                </div>
+                <div className={costRow}>
+                  <dt className="text-muted-foreground">{t('serviceDetail.bill')}</dt>
+                  <dd className={cn('m-0', money)}>{fmtMoney(netCost(service))}</dd>
+                </div>
+              </>
+            )}
             {service.downPayment > 0 && (
               <div className={costRow}>
                 <dt className="text-muted-foreground">{t('serviceDetail.dpReceived')}</dt>
@@ -1236,6 +1263,13 @@ export function ServiceDetailPage() {
               </>
             )}
           </dl>
+          {canGiveDiscount(role, service) && (
+            <div className="mt-3">
+              <Button type="button" variant="outline" size="sm" onClick={() => setDiscountOpen(true)}>
+                {t(discountOf(service) > 0 ? 'discount.edit' : 'discount.action')}
+              </Button>
+            </div>
+          )}
           {costStale && costLocked && (
             <div
               className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-warning px-3.5 py-3 text-sm text-warning-foreground ring-1 ring-warning-foreground/20"
@@ -1350,6 +1384,7 @@ export function ServiceDetailPage() {
         onHandedOver={() => setDoneOpen(true)}
       />
       <StepBackModal open={stepBackOpen} onClose={() => setStepBackOpen(false)} service={service} history={history} />
+      <DiscountModal open={discountOpen} onClose={() => setDiscountOpen(false)} service={service} />
       <TicketDoneModal open={doneOpen} onClose={() => setDoneOpen(false)} service={service} variant="handover" />
       <NotifyModal open={notifyOpen} onClose={() => setNotifyOpen(false)} service={service} />
       <WarrantyClaimModal

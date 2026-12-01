@@ -180,3 +180,13 @@ describe('customerSearchFilter', () => {
     expect(customerSearchFilter('   ')).toBeNull();
   });
 });
+
+describe('customerServiceStats dengan diskon (L-74)', () => {
+  it('total belanja = tagihan setelah diskon, hanya dari tiket Lunas', () => {
+    const stats = customerServiceStats([
+      { customerId: 'c1', status: 'lunas', finalCost: 450000, discount: 25000, category: 'HP' },
+      { customerId: 'c1', status: 'selesai', finalCost: 100000, discount: 10000, category: 'HP' },
+    ]);
+    expect(stats.get('c1')?.paidTotal).toBe(425000);
+  });
+});

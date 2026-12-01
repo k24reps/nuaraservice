@@ -6,7 +6,7 @@
 import type { Service, Organization } from '@/data/types';
 import { fmtRp } from '@/lib/format';
 import { fmtDate, localDateOf } from '@/lib/time';
-import { STATUS_LABELS, partWarranties, warrantyDecided } from './services';
+import { STATUS_LABELS, discountOf, netCost, partWarranties, warrantyDecided } from './services';
 import { serviceMoney, type ServiceMoneyKey } from './receiptContent';
 
 /** Normalize an Indonesian phone to wa.me format (62xxxxxxxxxx, digits only). */
@@ -83,10 +83,16 @@ function paymentBlock(service: Service): string {
   // hanya menghasilkan "Total Rp 0 / Sisa Rp 0" yang membingungkan, jadi yang
   // disebut cukup uang yang sudah benar-benar masuk.
   if (service.finalCost <= 0 && dp > 0) return `Sudah dibayar (DP): *${fmtRp(dp)}*`;
-  if (dp <= 0) return `Total biaya: *${fmtRp(service.finalCost)}*`;
-  const sisa = Math.max(0, service.finalCost - dp);
+  // Diskon (L-74): biaya, diskon, lalu tagihan. Tanpa diskon teksnya sama seperti dulu.
+  const discount = discountOf(service);
+  const bill = netCost(service);
+  const discountLines = discount > 0 ? [`Biaya servis: ${fmtRp(service.finalCost)}`, `Diskon: -${fmtRp(discount)}`] : [];
+  const totalLabel = discount > 0 ? 'Total tagihan' : 'Total biaya';
+  if (dp <= 0) return [...discountLines, `${totalLabel}: *${fmtRp(bill)}*`].join('\n');
+  const sisa = Math.max(0, bill - dp);
   return [
-    `Total biaya: ${fmtRp(service.finalCost)}`,
+    ...discountLines,
+    `${totalLabel}: ${fmtRp(bill)}`,
     `Sudah dibayar (DP): ${fmtRp(dp)}`,
     `*Sisa dibayar saat pengambilan: ${fmtRp(sisa)}*`,
   ].join('\n');
@@ -99,7 +105,7 @@ export function serviceVars(service: Service, org: Organization): Record<string,
     no_servis: service.serviceNo,
     perangkat: service.device,
     status: STATUS_LABELS[service.status],
-    biaya: fmtRp(service.finalCost),
+    biaya: fmtRp(netCost(service)),
     toko: org.name,
     estimasi: fmtRp(service.estimateCost),
     // Keluhan + kelengkapan tercatat di nota, tapi nota kertas hilang dan chat
@@ -305,6 +311,8 @@ export interface ReceiptLine {
 const MONEY_LABELS: Record<ServiceMoneyKey, string> = {
   estimate: 'Estimasi',
   cost: 'Biaya',
+  discount: 'Diskon',
+  bill: 'Tagihan',
   dp: 'DP',
   remaining: 'Sisa',
   paidDp: 'Sudah dibayar (DP)',

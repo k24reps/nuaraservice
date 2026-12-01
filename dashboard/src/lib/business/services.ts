@@ -276,9 +276,47 @@ export function partsStockDelta(
     .filter((d) => d.delta !== 0);
 }
 
-/** Outstanding balance a customer still owes (final cost minus DP). */
-export function outstandingBalance(service: Pick<Service, 'finalCost' | 'downPayment'>): number {
+/** Diskon servis (0110); baris lama belum membawanya dan dibaca 0. */
+export function discountOf(service: Pick<Service, 'discount'>): number {
+  return service.discount ?? 0;
+}
+
+/**
+ * Tagihan = biaya final dikurangi diskon (L-74). Sisa, pelunasan, piutang, laba, dan
+ * nilai tiket Lunas semuanya memakai angka ini; biaya final sendiri tetap utuh.
+ */
+export function netCost(service: Pick<Service, 'finalCost' | 'discount'>): number {
+  return Math.max(0, service.finalCost - discountOf(service));
+}
+
+/** Outstanding balance a customer still owes (final cost minus discount minus DP). */
+export function outstandingBalance(
+  service: Pick<Service, 'finalCost' | 'downPayment' | 'discount'>,
+): number {
+  return Math.max(0, netCost(service) - service.downPayment);
+}
+
+/** Diskon terbesar yang boleh: sisa tagihan sebelum diskon (biaya final dikurangi DP). */
+export function discountLimit(service: Pick<Service, 'finalCost' | 'downPayment'>): number {
   return Math.max(0, service.finalCost - service.downPayment);
+}
+
+/**
+ * Siapa dan kapan boleh memberi diskon: hanya Admin dan Pemilik, hanya selama tiket
+ * Selesai (belum Lunas), dan setelah biaya final ada. Server menegakkan yang sama (0110).
+ */
+export function canGiveDiscount(
+  role: Role | undefined,
+  service: Pick<Service, 'status' | 'finalCost'>,
+): boolean {
+  return (role === 'owner' || role === 'admin') && service.status === 'selesai' && service.finalCost > 0;
+}
+
+/** Kunci pesan galat untuk nominal diskon, atau null bila sah. `limit` = `discountLimit`. */
+export function discountError(amount: number, limit: number): 'discount.invalid' | 'discount.tooBig' | null {
+  if (!Number.isFinite(amount) || amount < 0 || !Number.isInteger(amount)) return 'discount.invalid';
+  if (amount > limit) return 'discount.tooBig';
+  return null;
 }
 
 /**
@@ -329,9 +367,9 @@ export function historyKindForStaff(
   return kind === 'pickup' ? 'return' : 'unreturn';
 }
 
-/** Estimated profit = final cost − total modal (HPP parts + ad-hoc costs). */
-export function serviceProfit(service: Pick<Service, 'finalCost' | 'spareparts'>): number {
-  return service.finalCost - sparepartCost(service.spareparts);
+/** Estimated profit = tagihan (biaya final − diskon) − total modal (HPP parts + ad-hoc costs). */
+export function serviceProfit(service: Pick<Service, 'finalCost' | 'spareparts' | 'discount'>): number {
+  return service.finalCost - discountOf(service) - sparepartCost(service.spareparts);
 }
 
 /**
@@ -419,8 +457,8 @@ export function serviceNoFromCorrection(description: string): string | null {
  * already covers the bill this is 0 → NO settlement income (avoids the legacy
  * `|| cost` double-count bug).
  */
-export function settlementAmount(finalCost: number, downPayment: number): number {
-  return Math.max(0, finalCost - downPayment);
+export function settlementAmount(finalCost: number, downPayment: number, discount = 0): number {
+  return Math.max(0, finalCost - discount - downPayment);
 }
 
 /** One leg of a split settlement payment: a wallet and the amount paid into it. */
@@ -543,8 +581,8 @@ export function visibleServices<T extends Pick<Service, 'archived'>>(services: T
 }
 
 /** Kelebihan bayar ketika DP melebihi biaya final (0 bila tidak ada). */
-export function overpaidAmount(finalCost: number, downPayment: number): number {
-  return Math.max(0, downPayment - finalCost);
+export function overpaidAmount(finalCost: number, downPayment: number, discount = 0): number {
+  return Math.max(0, downPayment - (finalCost - discount));
 }
 
 /** Deskripsi baku pengeluaran refund kelebihan DP (dicocokkan RPC 0062). */

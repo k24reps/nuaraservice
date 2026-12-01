@@ -155,10 +155,10 @@ Prioritas: P0 = wajib rilis, P1 = sebaiknya ada, P2 = jika sempat. Karena rilis 
 
 **F-07 Catat pembayaran**
 - F-07.1 Admin/Pemilik mencatat pembayaran; satu pembayaran bisa dipecah ke beberapa akun kas (split). Jenisnya mengikuti tahap tiket: sebelum Selesai = DP; mulai Selesai, dan pada tiket Dibatalkan atau Dikembalikan = pelunasan. Di aplikasi (P18.2): DP berupa satu angka di tiket yang masuk ke satu akun kas, dan pelunasan lewat status Lunas dengan pembagian ke beberapa akun kas; tidak ada tabel pembayaran per transaksi.
-- F-07.2 Diskon diisi Admin/Pemilik mulai tahap Selesai (saat biaya final ada), bebas tanpa alasan, tidak boleh melebihi biaya final.
+- F-07.2 Diskon diisi Admin/Pemilik selama tahap Selesai (saat biaya final ada) lewat tombol di panel Biaya, bebas tanpa alasan, tercatat siapa dan kapan, dan tidak boleh melebihi sisa tagihan (biaya final dikurangi DP; lebih ketat daripada "biaya final" agar tak ada kelebihan bayar baru, P23.3). Dikunci begitu tiket Lunas; mundur dari Selesai menghapusnya (P23.2).
 - F-07.3 Tagihan: mulai Selesai = biaya final - diskon; tiket Dibatalkan atau Dikembalikan = biaya cek; sebelum Selesai belum ditetapkan. Dibayar = DP + pelunasan - pengembalian (tanpa yang dibatalkan). Sisa = tagihan - dibayar (positif = kurang bayar, negatif = kelebihan bayar). Lunas jika tagihan sudah ditetapkan dan sisa = 0.
 - F-07.4 DP sebelum Selesai tidak dibatasi patokan tagihan (tagihan belum ditetapkan). Setelah tagihan ditetapkan, pembayaran yang melebihi sisa ditolak (teks di AFD F-07).
-- F-07.5 Tahap Diambil terkunci selama sisa tidak nol (tiket Dikembalikan tidak dikunci, P18.4). Kurang bayar: Admin menekan "Minta izin Pemilik"; Pemilik mengizinkan dengan alasan, lalu tahap bisa ditekan. Kelebihan bayar: wajib dikembalikan lewat F-07.7, tanpa izin pengecualian.
+- F-07.5 Tahap Diambil bagi tiket Selesai atau Lunas: bila sisa nol, langsung. Kurang bayar: Admin atau Pemilik boleh menyerahkan dengan alasan wajib yang tercatat, tanpa menunggu izin, dan Pemilik diberi tahu lewat kartu Beranda (P23.4; menggantikan "Minta izin Pemilik" dari P18.2). Kelebihan bayar: wajib dikembalikan lewat F-07.7. Tiket Dikembalikan tidak dikunci dan tanpa alasan (P18.4).
 - F-07.6 Pembayaran salah dibatalkan dengan alasan (tetap terlihat, saldo kembali), lalu dicatat ulang; tidak bisa diedit atau dihapus. Di aplikasi (P18.2), koreksi pemasukan dilakukan lewat halaman Keuangan, bukan pembatalan per pembayaran.
 - F-07.7 Kelebihan bayar (dibayar > tagihan, mis. biaya final lebih kecil dari DP, atau DP lebih besar dari biaya cek) dikembalikan lewat tombol "Kembalikan kelebihan": nominal maksimal sebesar kelebihan, dari akun kas yang dipilih, dicatat sebagai uang keluar (jenis `refund`); ditolak jika saldo akun kurang (F-11.2). Di aplikasi (P18.2), kelebihan DP dikembalikan otomatis saat Selesai, tanpa tombol terpisah.
 - F-07.8 Nota pelunasan bisa dicetak (58/80 mm) atau ringkasannya dikirim lewat WA (wa.me). Isi: logo, nama, alamat, WA workshop, nomor tiket, tanggal, nama pelanggan, perangkat, biaya final, diskon, total dibayar, sisa, garansi jasa dan sparepart. Rincian pembayaran per tanggal dan akun kas tidak dicetak (P18.10).
@@ -210,7 +210,7 @@ Prioritas: P0 = wajib rilis, P1 = sebaiknya ada, P2 = jika sempat. Karena rilis 
 - F-12.5 Kasus gagal: bulan tanpa data menampilkan pesan bulan kosong (teks di AFD F-12).
 
 **F-13 Beranda ringkasan**
-- F-13.1 Pemilik: perlu tindakan (Konfirmasi biaya > 2 hari, estimasi Ditolak belum dibatalkan, siap diambil, Dibatalkan belum Dikembalikan, link belum dikirim, belum lunas, minta izin serah), tiket aktif per tahap, kas hari ini per akun, stok menipis, absensi hari ini.
+- F-13.1 Pemilik: perlu tindakan (Konfirmasi biaya > 2 hari, estimasi Ditolak belum dibatalkan, siap diambil, Dibatalkan belum Dikembalikan, link belum dikirim, belum lunas, diserahkan dengan sisa tagihan), tiket aktif per tahap, kas hari ini per akun, stok menipis, absensi hari ini.
 - F-13.2 Admin: sama dengan Pemilik tanpa modal/profit dan angka bulanan.
 - F-13.3 Teknisi: tiket yang ditugaskan kepadanya + tombol absen.
 - F-13.4 Angka berubah sendiri saat data berubah (realtime).

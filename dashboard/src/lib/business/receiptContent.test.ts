@@ -11,7 +11,8 @@ import {
 } from './receiptContent';
 import type { Sale, Service, ServiceStatus } from '@/data/types';
 
-type MoneySrc = Pick<Service, 'status' | 'estimateCost' | 'finalCost' | 'downPayment' | 'history'>;
+type MoneySrc = Pick<Service, 'status' | 'estimateCost' | 'finalCost' | 'downPayment' | 'history'> &
+  Partial<Pick<Service, 'discount'>>;
 
 const money = (over: Partial<MoneySrc>): MoneySrc => ({
   status: 'diterima',
@@ -356,5 +357,31 @@ describe('isServiceReprint', () => {
 describe('reprintStamp', () => {
   it('tanggal dan jam lokal, format yang sama dengan struk POS', () => {
     expect(reprintStamp(new Date(2026, 10, 12, 9, 5))).toBe('12 Nov 2026 09:05');
+  });
+});
+
+describe('serviceMoney dengan diskon (L-74)', () => {
+  it('dengan DP: biaya, diskon, DP, lalu sisa dari tagihan setelah diskon', () => {
+    const lines = serviceMoney(money({ status: 'selesai', finalCost: 450000, downPayment: 100000, discount: 25000 }));
+    expect(lines).toEqual([
+      { key: 'cost', amount: 450000 },
+      { key: 'discount', amount: 25000 },
+      { key: 'dp', amount: 100000 },
+      { key: 'remaining', amount: 325000, emphasis: true },
+    ]);
+  });
+
+  it('tanpa DP: tagihan setelah diskon ditebalkan', () => {
+    const lines = serviceMoney(money({ status: 'selesai', finalCost: 450000, discount: 25000 }));
+    expect(lines).toEqual([
+      { key: 'cost', amount: 450000 },
+      { key: 'discount', amount: 25000 },
+      { key: 'bill', amount: 425000, emphasis: true },
+    ]);
+  });
+
+  it('tanpa diskon: baris sama seperti dulu, tanpa baris Diskon atau Tagihan', () => {
+    expect(keys(money({ status: 'selesai', finalCost: 450000, downPayment: 100000 }))).toEqual(['cost', 'dp', 'remaining']);
+    expect(keys(money({ status: 'selesai', finalCost: 450000 }))).toEqual(['cost']);
   });
 });

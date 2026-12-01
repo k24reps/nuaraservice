@@ -27,6 +27,12 @@ import {
   isActive,
   isAwaitingPickup,
   isAwaitingReturn,
+  discountOf,
+  netCost,
+  discountLimit,
+  discountError,
+  canGiveDiscount,
+  overpaidAmount,
   isUncollected,
   handoverKind,
   historyKind,
@@ -733,5 +739,67 @@ describe('mundur tahap satu langkah (L-72b, F-02.4, P21)', () => {
     expect(stepBackClearsDecision({ ...decided, isExpress: true }, 'diterima')).toBe(false);
     expect(stepBackClearsDecision({ estimateDecision: null }, 'konfirmasi')).toBe(false);
     expect(stepBackClearsDecision({}, 'konfirmasi')).toBe(false);
+  });
+});
+
+describe('diskon servis (L-74)', () => {
+  // Pak Budi, HP Samsung A54: biaya final Rp450.000, DP Rp100.000, diskon Rp25.000.
+  const budi = { finalCost: 450_000, downPayment: 100_000, discount: 25_000 };
+
+  it('tagihan = biaya final - diskon; sisa dihitung dari tagihan', () => {
+    expect(discountOf({})).toBe(0);
+    expect(discountOf({ discount: 25_000 })).toBe(25_000);
+    expect(netCost(budi)).toBe(425_000);
+    expect(outstandingBalance(budi)).toBe(325_000);
+    // Tanpa diskon, hitungan lama tidak berubah.
+    expect(outstandingBalance({ finalCost: 450_000, downPayment: 100_000 })).toBe(350_000);
+  });
+
+  it('tagihan tak pernah negatif', () => {
+    expect(netCost({ finalCost: 10_000, discount: 25_000 })).toBe(0);
+    expect(outstandingBalance({ finalCost: 10_000, downPayment: 0, discount: 25_000 })).toBe(0);
+  });
+
+  it('pelunasan dan kelebihan DP memakai tagihan setelah diskon', () => {
+    expect(settlementAmount(450_000, 100_000, 25_000)).toBe(325_000);
+    expect(settlementAmount(450_000, 100_000)).toBe(350_000);
+    expect(overpaidAmount(450_000, 100_000, 25_000)).toBe(0);
+    // DP Rp430.000 dan diskon sebesar sisa Rp20.000: tagihan = DP, tak ada kelebihan baru.
+    expect(overpaidAmount(450_000, 430_000, 20_000)).toBe(0);
+    expect(overpaidAmount(250_000, 300_000)).toBe(50_000);
+  });
+
+  it('laba tiket dihitung dari tagihan setelah diskon', () => {
+    const parts = [{ qty: 1, costPrice: 200_000 }] as never;
+    expect(serviceProfit({ finalCost: 450_000, spareparts: parts })).toBe(250_000);
+    expect(serviceProfit({ finalCost: 450_000, discount: 25_000, spareparts: parts })).toBe(225_000);
+  });
+
+  it('batas diskon = sisa tagihan sebelum diskon (P23.3)', () => {
+    expect(discountLimit({ finalCost: 450_000, downPayment: 100_000 })).toBe(350_000);
+    expect(discountLimit({ finalCost: 450_000, downPayment: 430_000 })).toBe(20_000);
+    expect(discountLimit({ finalCost: 100_000, downPayment: 150_000 })).toBe(0);
+  });
+
+  it('nominal diskon: 0 sah (hapus), melebihi batas atau bukan bilangan bulat ditolak', () => {
+    expect(discountError(0, 350_000)).toBeNull();
+    expect(discountError(25_000, 350_000)).toBeNull();
+    expect(discountError(350_000, 350_000)).toBeNull();
+    expect(discountError(350_001, 350_000)).toBe('discount.tooBig');
+    expect(discountError(-1, 350_000)).toBe('discount.invalid');
+    expect(discountError(1.5, 350_000)).toBe('discount.invalid');
+    expect(discountError(Number.NaN, 350_000)).toBe('discount.invalid');
+  });
+
+  it('hanya Admin dan Pemilik, hanya saat Selesai, hanya bila biaya final ada', () => {
+    const selesai = { status: 'selesai' as const, finalCost: 450_000 };
+    expect(canGiveDiscount('owner', selesai)).toBe(true);
+    expect(canGiveDiscount('admin', selesai)).toBe(true);
+    expect(canGiveDiscount('karyawan', selesai)).toBe(false);
+    expect(canGiveDiscount(undefined, selesai)).toBe(false);
+    for (const status of ['diterima', 'diagnosa', 'konfirmasi', 'tunggu', 'pengerjaan', 'lunas', 'batal'] as const) {
+      expect(canGiveDiscount('owner', { status, finalCost: 450_000 }), status).toBe(false);
+    }
+    expect(canGiveDiscount('owner', { status: 'selesai', finalCost: 0 })).toBe(false);
   });
 });

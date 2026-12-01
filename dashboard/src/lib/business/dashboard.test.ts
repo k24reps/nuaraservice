@@ -445,3 +445,18 @@ describe('alertAges — tanpa completedAt', () => {
     expect(ages['awaiting-pickup']).toBe(0);
   });
 });
+
+describe('diskon servis di ringkasan dan papan teknisi (L-74)', () => {
+  it('nilai tiket Lunas memakai tagihan setelah diskon', () => {
+    const summary = serviceSummary(
+      [
+        baseSvc({ id: '1', status: 'lunas', finalCost: 450000, discount: 25000 }),
+        baseSvc({ id: '2', status: 'lunas', finalCost: 300000 }),
+        // Selesai belum Lunas tidak masuk nilai tiket Lunas, diskon atau tidak.
+        baseSvc({ id: '3', status: 'selesai', finalCost: 100000, discount: 10000 }),
+      ],
+      ...JUNE,
+    );
+    expect(summary.lunasValue).toBe(725000);
+  });
+});

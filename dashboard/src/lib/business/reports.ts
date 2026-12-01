@@ -30,6 +30,7 @@ import {
 import {
   cancelledProfit,
   heldCost,
+  netCost,
   outstandingBalance,
   retainedDownPayment,
   serviceProfit,
@@ -304,7 +305,7 @@ export function profitByDeviceCategory(services: Service[]): CategoryProfit[] {
       cur.profit += cancelledProfit(s) ?? 0;
     } else {
       cur.count += 1;
-      cur.revenue += s.finalCost;
+      cur.revenue += netCost(s);
       cur.profit += serviceProfit(s);
     }
     map.set(cat, cur);
@@ -606,7 +607,7 @@ export function agingFromRows(rows: ReceivableRow[], today: Date = new Date()): 
 
 /**
  * Services where work is done ("selesai") but a balance is still owed
- * (finalCost > downPayment). Aged from completion date (fallback intake).
+ * (tagihan setelah diskon > DP). Aged from completion date (fallback intake).
  */
 export function receivablesAging(
   services: Service[],
@@ -714,7 +715,7 @@ export function technicianProfit(done: Service[]): TechProfit[] {
     const key = s.technicianId ?? s.technicianName;
     const cur = map.get(key) ?? { key, name: s.technicianName, units: 0, revenue: 0, profit: 0, medianDays: null, spans: [] };
     cur.units += 1;
-    cur.revenue += s.finalCost;
+    cur.revenue += netCost(s);
     cur.profit += serviceProfit(s);
     const span = turnaroundDays(s);
     if (span !== null) cur.spans.push(span);
@@ -904,7 +905,7 @@ export interface CustomerStats {
  */
 export function customerStats(
   intake: Pick<Service, 'customerId' | 'customerName'>[],
-  done: Pick<Service, 'customerId' | 'customerName' | 'finalCost' | 'warrantyClaimOf'>[],
+  done: Pick<Service, 'customerId' | 'customerName' | 'finalCost' | 'discount' | 'warrantyClaimOf'>[],
   sales: Pick<Sale, 'date' | 'total' | 'voided' | 'customerId' | 'customerName'>[],
   newIds: ReadonlySet<string>,
   from: string,
@@ -920,7 +921,7 @@ export function customerStats(
   };
   let walkIn = 0;
   for (const s of intake) if (s.customerId) touch(s.customerId, s.customerName).visits += 1;
-  for (const s of done) if (s.customerId && !s.warrantyClaimOf) touch(s.customerId, s.customerName).spend += s.finalCost;
+  for (const s of done) if (s.customerId && !s.warrantyClaimOf) touch(s.customerId, s.customerName).spend += netCost(s);
   for (const s of sales) {
     if (s.voided || !isInRange(s.date, from, to)) continue;
     if (!s.customerId) {

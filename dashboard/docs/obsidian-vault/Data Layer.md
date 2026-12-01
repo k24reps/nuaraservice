@@ -432,6 +432,30 @@ Keputusan P18.5, P18.15, P18.41, P20. Dibuktikan di PostgreSQL 16 lokal (`script
   di `lib/business/dashboard.ts`. Adapter lokal tak punya trigger, jadi logika murni itulah penjaganya di mode lokal
   dan demo.
 
+### Diskon servis (migration `0110`, Nuara L-74, 1 Des 2026)
+Keputusan P18.2 dan P23. Dibuktikan di PostgreSQL 16 lokal (`scripts/simulasi/uji-0110.sql`, 26 pemeriksaan).
+
+- **Kolom `services`**: `discount numeric(14,2) not null default 0` (CHECK >= 0), `discount_by` (→ `memberships`),
+  `discount_by_name`, `discount_at`. Masuk `SERVICE_LIST_COLUMNS` (tier3e menjaga daftarnya = kolom tabel), jadi server
+  yang belum menerapkan 0110 membuat DAFTAR tiket gagal dimuat. Biaya final tidak berubah; diskon mengurangi TAGIHAN.
+- **Trigger `services_validate_discount`** (BEFORE UPDATE; namanya berawalan `services_validate_` supaya jalan sesudah
+  `services_guard_integrity`; tanpa JWT tak dibatasi). Diskon berubah hanya bila tiket Selesai sebelum dan sesudah, oleh
+  `is_org_manager`, biaya final > 0 (untuk diskon > 0), dan nominal <= `greatest(0, final_cost - down_payment)`.
+  Stempel (`discount_by`, `discount_by_name`, `discount_at`) SELALU dari server; kiriman klien dibuang, dan bila diskon tak
+  berubah stempel lama dipertahankan. Biaya final yang berubah saat diskon ada: di Selesai diskon harus tetap muat, di Lunas
+  biaya final tak boleh di bawah diskon. Mundur dari Selesai (`service_is_step_back`, 0108) mengosongkan diskon dan stempel.
+  Lunas dan Batal tak bisa mengubah diskon (cabang pertama menolaknya).
+- **Fungsi yang ditulis ulang** (isi versi terakhirnya + tagihan setelah diskon): `settle_service` (0062; sisa dan kelebihan
+  DP dihitung dari `final_cost - discount`, diskon yang tak muat ditolak; zona waktu `Asia/Jakarta` dipasang ulang karena
+  CREATE OR REPLACE membuang hasil ALTER FUNCTION), `service_summary` (0109; `lunas_value` dan papan teknisi), 
+  `service_receivables` (0074), `category_profit` (0093), `customer_service_stats` (0069).
+- **Klien**: `discountOf`, `netCost`, `discountLimit`, `discountError`, `canGiveDiscount` di `lib/business/services.ts`;
+  `outstandingBalance`, `serviceProfit`, `settlementAmount`, `overpaidAmount` memperhitungkan diskon. Pembaca uang memakai
+  `netCost`: `dashboard.ts` (nilai Lunas, papan teknisi), `reports.ts` (kategori, piutang lewat `outstandingBalance`,
+  laba teknisi, belanja pelanggan), `customers.ts`, `notify.ts` (blok bayar dan `{biaya}`), `receiptContent.ts` (baris
+  `discount`, `bill`), `serviceFilters.ts` (kolom Biaya). `DiscountModal.tsx` menulis nominal dan satu catatan riwayat
+  internal; `StepBackModal` mengosongkan diskon bila mundur dari Selesai.
+
 ### Tiket Batal belum diambil = Dikembalikan (migration `0109`, Nuara L-73, 1 Des 2026)
 Keputusan P18.4 dan P22. Dibuktikan di PostgreSQL 16 lokal (`scripts/simulasi/uji-0109.sql`, 9 pemeriksaan).
 

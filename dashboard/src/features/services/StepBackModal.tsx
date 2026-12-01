@@ -11,7 +11,7 @@ import { useResetOnOpen } from '@/hooks/useResetOnOpen';
 import { useT } from '@/i18n';
 import { logActivity } from '@/lib/activity';
 import { interpolate } from '@/lib/business/notify';
-import { computeStockDeduction, stepBackClearsDecision, stepBackTarget } from '@/lib/business/services';
+import { computeStockDeduction, discountOf, stepBackClearsDecision, stepBackTarget } from '@/lib/business/services';
 import { useSessionStore } from '@/stores/session';
 import { toast } from '@/stores/toast';
 
@@ -72,8 +72,18 @@ export function StepBackModal({ open, onClose, service, history, onDone }: StepB
       await repository.patch('services', service.id, {
         status: target,
         updatedAt: now,
-        // Garansi ditetapkan saat Selesai; mundur dari sana menghapusnya.
-        ...(fromSelesai ? { warrantyServiceUntil: null, warrantyPartsUntil: null, spareparts: parts } : {}),
+        // Garansi dan diskon ditetapkan saat Selesai; mundur dari sana menghapusnya (0110 menghapus diskon juga).
+        ...(fromSelesai
+          ? {
+              warrantyServiceUntil: null,
+              warrantyPartsUntil: null,
+              spareparts: parts,
+              discount: 0,
+              discountBy: null,
+              discountByName: '',
+              discountAt: null,
+            }
+          : {}),
         // Server menghapusnya juga (0108); dikirim agar adapter lokal sama.
         ...(clearsDecision
           ? { estimateDecision: null, estimateDecidedAt: null, estimateDecidedBy: null, estimateDecidedByName: '' }
@@ -140,6 +150,9 @@ export function StepBackModal({ open, onClose, service, history, onDone }: StepB
         </p>
         {clearsDecision && <p className="m-0 text-sm text-muted-foreground">{t('stepBack.clearsDecision')}</p>}
         {fromSelesai && <p className="m-0 text-sm text-muted-foreground">{t('stepBack.clearsWarranty')}</p>}
+        {fromSelesai && discountOf(service) > 0 && (
+          <p className="m-0 text-sm text-muted-foreground">{t('stepBack.clearsDiscount')}</p>
+        )}
         <FormMessage>{error}</FormMessage>
         <Field label={t('stepBack.reason')} invalid={!!error && !reason.trim()}>
           <TextInput

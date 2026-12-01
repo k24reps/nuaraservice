@@ -272,3 +272,25 @@ describe('serviceVars — baris opsional', () => {
     expect(out).not.toMatch(/\n\n\n/);
   });
 });
+
+describe('pesan WA dengan diskon (L-74)', () => {
+  const org = { name: 'Nuara Service' } as Organization;
+
+  it('tanpa DP: biaya, diskon, lalu total tagihan yang ditebalkan', () => {
+    const v = serviceVars(svc({ finalCost: 450000, discount: 25000 }), org);
+    expect(v.rincian_bayar).toBe(['Biaya servis: Rp 450.000', 'Diskon: -Rp 25.000', 'Total tagihan: *Rp 425.000*'].join('\n'));
+  });
+
+  it('dengan DP: sisa dihitung dari tagihan setelah diskon (Rp450.000 - 25.000 - 100.000 = 325.000)', () => {
+    const v = serviceVars(svc({ finalCost: 450000, downPayment: 100000, discount: 25000 }), org);
+    expect(v.rincian_bayar).toContain('Diskon: -Rp 25.000');
+    expect(v.rincian_bayar).toContain('Total tagihan: Rp 425.000');
+    expect(v.rincian_bayar).toContain('*Sisa dibayar saat pengambilan: Rp 325.000*');
+  });
+
+  it('{biaya} = tagihan setelah diskon; tanpa diskon teksnya tak berubah', () => {
+    expect(serviceVars(svc({ finalCost: 450000, discount: 25000 }), org).biaya).toBe('Rp 425.000');
+    expect(serviceVars(svc({ finalCost: 450000 }), org).biaya).toBe('Rp 450.000');
+    expect(serviceVars(svc({ finalCost: 450000 }), org).rincian_bayar).toBe('Total biaya: *Rp 450.000*');
+  });
+});

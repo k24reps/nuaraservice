@@ -95,6 +95,8 @@ const LINE_LABEL: Partial<Record<ReceiptLine['key'], TranslationKey>> = {
   technician: 'receipt.line.technician',
   estimate: 'receipt.line.estimate',
   cost: 'receipt.line.cost',
+  discount: 'receipt.line.discount',
+  bill: 'receipt.line.bill',
   dp: 'receipt.line.dp',
   remaining: 'receipt.line.remaining',
   paidDp: 'receipt.line.paidDp',

@@ -3,6 +3,7 @@
  * No DOM/repository dependencies → unit-testable.
  */
 import type { Customer, Service } from '@/data/types';
+import { netCost } from './services';
 
 /** Normalize an Indonesian phone number for comparison (digits only, leading 0/62 unified). */
 export function normalizePhone(phone: string): string {
@@ -114,14 +115,14 @@ export const EMPTY_CUSTOMER_STAT: CustomerStat = { count: 0, paidTotal: 0, categ
 
 /** Statistik per pelanggan dari daftar tiket. Cermin customer_service_stats (0069). */
 export function customerServiceStats(
-  services: Pick<Service, 'customerId' | 'status' | 'finalCost' | 'category'>[],
+  services: Pick<Service, 'customerId' | 'status' | 'finalCost' | 'discount' | 'category'>[],
 ): Map<string, CustomerStat> {
   const map = new Map<string, CustomerStat>();
   for (const s of services) {
     if (!s.customerId) continue;
     const cur = map.get(s.customerId) ?? { count: 0, paidTotal: 0, categories: [] };
     if (s.status !== 'batal') cur.count += 1;
-    if (s.status === 'lunas') cur.paidTotal += s.finalCost;
+    if (s.status === 'lunas') cur.paidTotal += netCost(s);
     const cat = (s.category || '').trim();
     if (cat && !cur.categories.includes(cat)) cur.categories.push(cat);
     map.set(s.customerId, cur);

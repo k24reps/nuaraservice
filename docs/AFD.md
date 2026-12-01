@@ -98,7 +98,7 @@ flowchart TD
   T --> P
   P --> T
   P --> S["Selesai"]
-  S -- "Sisa 0 atau izin Pemilik" --> A["Diambil"]
+  S -- "Sisa 0 atau alasan serah" --> A["Diambil"]
   D -- "Admin/Pemilik" --> X["Dibatalkan"]
   G --> X
   K -- "Ditolak lalu dibatalkan" --> X
@@ -195,7 +195,7 @@ flowchart TD
 **Layar:** S-06, S-09, S-15, S-20
 **Pemicu:** Tombol "Catat pembayaran" di S-06.
 **Alur utama:**
-1. Admin melihat tagihan (jika sudah ditetapkan), sudah dibayar, sisa; mengisi nominal lalu membaginya ke satu atau beberapa akun kas; diskon bisa diisi mulai tahap Selesai.
+1. Admin melihat tagihan (jika sudah ditetapkan), sudah dibayar, sisa; mengisi nominal lalu membaginya ke satu atau beberapa akun kas; diskon diisi selama tahap Selesai lewat tombol "Beri diskon" di panel Biaya (L-74, P23.2).
 2. Sistem menyimpan pembayaran + mutasi kas (jenis DP sebelum Selesai, pelunasan mulai Selesai); jika sisa = 0, label "Lunas".
 3. Jika dibayar melebihi tagihan, S-06 menampilkan "Kelebihan bayar Rp<x>" dan tombol "Kembalikan kelebihan" (pilih akun kas, nominal sampai sebesar kelebihan).
 4. Tawarkan "Cetak nota" (S-09) atau "Kirim nota via WA".
@@ -204,10 +204,8 @@ flowchart TD
 flowchart TD
   A["Tekan Diambil"] --> B{"Sisa tagihan?"}
   B -- "0" --> C["Tahap berpindah"]
-  B -- "Kurang bayar" --> D["Minta izin Pemilik"]
-  D --> E{"Pemilik mengizinkan + alasan?"}
-  E -- "Ya" --> C
-  E -- "Tidak" --> F["Tetap di tahap sekarang, catat pembayaran dulu"]
+  B -- "Kurang bayar" --> D["Admin atau Pemilik isi alasan"]
+  D --> E["Tahap berpindah, Pemilik diberi tahu"]
   B -- "Kelebihan bayar" --> G["Kembalikan kelebihan dulu"]
   G --> A
 ```
@@ -215,9 +213,10 @@ flowchart TD
 **Alur alternatif / gagal:**
 - Nominal melebihi sisa (setelah tagihan ditetapkan) -> "Melebihi sisa tagihan Rp<sisa>."
 - Split tidak sama -> "Jumlah per akun kas (Rp<x>) belum sama dengan nominal (Rp<y>)."
-- Diskon melebihi biaya final -> "Diskon melebihi biaya final Rp<x>."
+- Diskon melebihi sisa tagihan -> "Diskon melebihi sisa tagihan Rp<x>." (sisa = biaya final dikurangi DP, P23.3).
+- Diskon (L-74, P23): tombol "Beri diskon" (Admin dan Pemilik; "Ubah diskon" bila sudah ada) di panel Biaya S-06, hanya selama tahap Selesai dan setelah biaya final ada. Dialog berjudul "Diskon servis" dengan isi "Biaya final Rp<x>, DP Rp<y>. Diskon maksimal Rp<z>.", kolom "Diskon (Rp)", pratinjau "Tagihan Rp<a> · sisa Rp<b>", tombol "Simpan diskon", "Hapus diskon" (bila sudah ada), dan "Batal". Panel Biaya menampilkan baris "Diskon" (− Rp<x>, di bawahnya "oleh <nama> · <tanggal>") dan baris "Tagihan" (biaya final dikurangi diskon) bila ada diskon; "Sisa" memakai tagihan itu. Notifikasi "Diskon disimpan" dan "Diskon dihapus". Riwayat internal: "Diskon Rp<x> oleh <nama>" dan "Diskon dihapus (Rp<x>)". Nota menambah baris "Diskon"; pesan WA memakai tagihan setelah diskon. Dikunci begitu tiket Lunas (koreksi lewat "Koreksi biaya"). Mundur dari Selesai menghapus diskon: dialog mundur menambah "Diskon dihapus; isi lagi bila perlu." Pesan server: "Diskon hanya bisa diisi saat tiket Selesai.", "Hanya Admin atau Pemilik yang bisa memberi diskon.", "Isi biaya final dulu sebelum memberi diskon.", "Diskon melebihi sisa tagihan Rp<x>.". Pesan di dialog: "Isi diskon dengan angka bulat, 0 atau lebih." dan, bila gagal menyimpan, "Gagal menyimpan diskon". Tanpa DP, baris "Tagihan" di nota ditebalkan; dengan DP, "Sisa" yang ditebalkan. Pesan WA dengan diskon: "Biaya servis", "Diskon: -Rp<x>", lalu "Total tagihan"
 - Pembayaran salah -> "Batalkan pembayaran" + alasan; saldo kembali; catat ulang.
-- Diambil saat kurang bayar -> "Sisa tagihan Rp<x>. Catat pembayaran atau minta izin Pemilik."
+- Diambil saat kurang bayar (L-74b, P23.4) -> dialog "Serahkan dengan sisa tagihan?" dengan isi "<nomor tiket> masih punya sisa tagihan Rp<x>.", kolom "Alasan (wajib)" (kosong ditolak: "Isi alasan serah dengan sisa tagihan."), tombol "Serahkan". Tanpa antre izin: Admin dan Pemilik langsung menyerahkan, alasannya tercatat di riwayat internal ("Diserahkan dengan sisa tagihan Rp<x>: <alasan>"), dan Pemilik diberi tahu lewat kartu Beranda (teks di bagian Kejadian). Tiket Dibatalkan tidak dikunci dan tidak perlu alasan (P18.4).
 - Diambil saat kelebihan bayar -> "Ada kelebihan bayar Rp<x>. Kembalikan dulu."
 - Pengembalian lebih besar dari kelebihan -> "Pengembalian melebihi kelebihan bayar Rp<x>."
 - Pengembalian melebihi saldo akun -> "Saldo <akun> tinggal Rp<x>." (pilih akun lain atau pindah saldo dulu).
@@ -392,6 +391,6 @@ flowchart TD
   - Estimasi diisi -> semua Admin + Pemilik: "Estimasi NS-0012 siap dikonfirmasi ke pelanggan."
   - Estimasi ditolak oleh Teknisi -> semua Admin + Pemilik: "Estimasi NS-0012 ditolak pelanggan. Batalkan tiket dan isi biaya cek."
   - Tiket Selesai -> semua Admin + Pemilik: "NS-0012 selesai. Kabari pelanggan."
-  - Minta izin serah belum lunas -> Pemilik: "NS-0012 diminta diambil, sisa tagihan Rp<x>." (tiket Dibatalkan: "NS-0012 diminta dikembalikan, sisa biaya cek Rp<x>.")
+  - Diserahkan dengan sisa tagihan (L-74b, P23.4) -> Pemilik: "NS-0012 diserahkan dengan sisa tagihan Rp<x>, alasan: <alasan>." Tidak ada antre izin dan tidak ada notifikasi untuk tiket Dibatalkan.
 - Nada teks: dashboard netral tanpa sapaan (tanpa "kamu", "Anda", "-mu"); hanya S-07 yang menyapa "kamu".
 - Pesan WA ke pelanggan (dikirim staf lewat wa.me): Diterima (nomor tiket + link tracking), Selesai (siap diambil), Diambil (permintaan ulasan + link ulasan). Teks dari Pengaturan (F-16).

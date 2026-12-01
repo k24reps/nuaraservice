@@ -34,6 +34,8 @@ import {
   STATUS_BADGE,
   outstandingBalance,
   settlementAmount,
+  discountOf,
+  discountLimit,
   normalizeSplits,
   validateSplit,
   settlementIncomeDescription,
@@ -224,11 +226,13 @@ export function StatusModal({
     .filter(({ part }) => part.kind !== 'manual' && part.itemId != null && part.deducted);
   const walletOptions = wallets.map((w) => ({ value: w.id, label: w.name }));
 
+  // Diskon (L-74) mengurangi tagihan; Ubah Status tidak mengubahnya, hanya memperhitungkannya.
+  const discount = discountOf(service);
   // Amount still owed at settlement given the (possibly edited) final cost.
-  const settleDue = settlementAmount(parseRpInput(finalCost) || service.finalCost, service.downPayment);
+  const settleDue = settlementAmount(parseRpInput(finalCost) || service.finalCost, service.downPayment, discount);
   // DP melebihi biaya final (mis. DP 300rb, biaya ternyata 250rb).
   const effectiveCost = parseRpInput(finalCost) || service.finalCost;
-  const lunasExcess = effectiveCost > 0 ? overpaidAmount(effectiveCost, service.downPayment) : 0;
+  const lunasExcess = effectiveCost > 0 ? overpaidAmount(effectiveCost, service.downPayment, discount) : 0;
   // Koreksi: + diterima ke wallet, − dikembalikan dari wallet.
   const correctDelta = correctAmount.trim() ? parseRpInput(correctAmount) - service.finalCost : 0;
 
@@ -236,9 +240,9 @@ export function StatusModal({
   // penuh bila DP melebihi biaya; bisa dipecah/dikurangi dari sana.
   const seedPayment = (costInput: string) => {
     const cost = parseRpInput(costInput) || service.finalCost;
-    const due = settlementAmount(cost, service.downPayment);
+    const due = settlementAmount(cost, service.downPayment, discount);
     setSplits([{ walletId: defaultWallet(), amount: due > 0 ? fmtRpInput(String(due)) : '' }]);
-    const excess = overpaidAmount(cost, service.downPayment);
+    const excess = overpaidAmount(cost, service.downPayment, discount);
     if (excess > 0) {
       setRefundAmount(fmtRpInput(String(excess)));
       setRefundWalletId((w) => w || defaultWallet());
@@ -306,7 +310,13 @@ export function StatusModal({
       setConfirmZeroCost(true);
       return;
     }
-    const settle = settlementAmount(cost, service.downPayment);
+    // Biaya final yang diubah di sini tak boleh membuat diskon yang sudah ada tak muat lagi.
+    if (paying && discount > discountLimit({ finalCost: cost, downPayment: service.downPayment })) {
+      return toast.warning(
+        interpolate(t('discount.tooBig'), { amount: fmtRp(discountLimit({ finalCost: cost, downPayment: service.downPayment })) }),
+      );
+    }
+    const settle = settlementAmount(cost, service.downPayment, discount);
     if (paying && settle > 0) {
       const err = validateSplit(splitsAsNumbers(), settle);
       if (err === 'empty') return toast.warning(t('serviceStatus.paymentRequired'));
@@ -314,7 +324,7 @@ export function StatusModal({
         return toast.warning(interpolate(t('serviceStatus.paymentMismatch'), { paid: fmtRp(splitPaid), due: fmtRp(settle) }));
     }
     // Kelebihan DP dikembalikan saat pelunasan, bukan hilang diam-diam.
-    const excess = paying ? overpaidAmount(cost, service.downPayment) : 0;
+    const excess = paying ? overpaidAmount(cost, service.downPayment, discount) : 0;
     const excessRefund = excess > 0 ? parseRpInput(refundAmount) : 0;
     if (excessRefund > excess) {
       return toast.warning(interpolate(t('serviceStatus.refundTooBig'), { amount: fmtRp(excess) }));
@@ -730,7 +740,7 @@ export function StatusModal({
   const changeCost = (next: string) => {
     setFinalCost(next);
     if (paying && splits.length === 1) {
-      const due = settlementAmount(parseRpInput(next), service.downPayment);
+      const due = settlementAmount(parseRpInput(next), service.downPayment, discount);
       setSplits([{ ...splits[0], amount: due > 0 ? fmtRpInput(String(due)) : '' }]);
     }
   };

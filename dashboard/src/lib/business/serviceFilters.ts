@@ -244,7 +244,8 @@ export function scopeCounts(
   return { open, stalled, closed: services.length - open };
 }
 
-type CostFields = Pick<Service, 'status' | 'finalCost' | 'estimateCost' | 'downPayment' | 'history'>;
+type CostFields = Pick<Service, 'status' | 'finalCost' | 'estimateCost' | 'downPayment' | 'history'> &
+  Partial<Pick<Service, 'discount'>>;
 
 /**
  * Isi kolom Biaya Daftar Servis. `renderCost` dan urutan Biaya sama-sama
@@ -263,7 +264,8 @@ export function costReadout(s: CostFields): CostReadout {
     const kept = retainedDownPayment(s);
     return kept !== null && kept > 0 ? { kind: 'kept', amount: kept } : { kind: 'none', amount: 0 };
   }
-  if (s.finalCost > 0) return { kind: 'final', amount: s.finalCost };
+  // Tagihan setelah diskon (L-74): yang tampil di daftar adalah yang harus dibayar pelanggan.
+  if (s.finalCost > 0) return { kind: 'final', amount: Math.max(0, s.finalCost - (s.discount ?? 0)) };
   return s.estimateCost > 0 ? { kind: 'estimate', amount: s.estimateCost } : { kind: 'none', amount: 0 };
 }
 

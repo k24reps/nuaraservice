@@ -109,6 +109,36 @@ baru, Laporan ditunda ke L-80.
   terbaca "bersih". Klaim lolos pada L-71b, L-72, dan L-72b tak sah sampai diulang dengan tsconfig di dalam `dashboard/`
   (0 galat). Aturannya kini tertulis di `dashboard/AGENTS.md`.
 
+### Diskon servis (L-74, 1 Des 2026)
+Mekanisme di [[Data Layer]] (migrasi 0110). Keputusan Pemilik (P23): tombol di panel Biaya selama Selesai, paling besar sisa
+tagihan, "izin Pemilik" untuk serah diganti serah dengan alasan (L-74b).
+
+- **Diskon mengurangi tagihan, bukan biaya final.** Biaya final tetap angka yang disepakati dan dikoreksi lewat jalur yang
+  sudah ada; `netCost = finalCost - discount` dipakai di semua tempat yang bertanya "berapa yang ditagih atau diterima":
+  sisa, pelunasan, piutang, pendapatan dan laba, nilai tiket Lunas, papan teknisi, belanja pelanggan. Yang tetap memakai biaya
+  final mentah: perbandingan dengan estimasi (tiket "meleset"), karena itu soal ketepatan estimasi, bukan uang yang masuk.
+- **Batas diskon = sisa tagihan, lebih ketat dari PRD lama.** PRD menulis "tidak boleh melebihi biaya final"; itu mengizinkan
+  diskon yang membuat DP jadi kelebihan bayar dan butuh jalur refund baru di luar pelunasan. Pemilik memilih batas sisa
+  (Rp450.000, DP Rp430.000: maksimal Rp20.000), sehingga kelebihan bayar hanya bisa lahir dari jalur yang sudah ada.
+- **CREATE OR REPLACE membuang hasil ALTER FUNCTION.** `settle_service` mendapat zona waktu lewat `alter function ... set
+  timezone` di 0069; menulis ulang fungsinya di 0110 tanpa memasang ulang akan diam-diam mengubah tanggal pemasukan. Tes
+  bentuk-sumber mengunci baris `alter function` di migrasi.
+- **Fungsi ditulis ulang dari isi versi TERAKHIR, dihasilkan dari berkasnya.** `service_summary` dari 0109 (bukan 0063),
+  `category_profit` dari 0093 (bukan 0074): menyalin versi lama diam-diam membatalkan perbaikan yang sudah ada. Migrasi dibuat
+  dengan skrip yang mengambil tiap fungsi dari berkas terakhirnya lalu mengganti satu ekspresi, dengan pernyataan bahwa
+  ekspresi lama ada tepat sekali.
+- **Stempel dari server, tanpa palsu.** Sama dengan keputusan estimasi (0107): `discount_by_name` dan `discount_at` ditetapkan
+  trigger; simulasi menguji klien yang mengirim stempel palsu.
+- **Mundur dari Selesai menghapus diskon.** Biaya final bisa berubah lagi sesudahnya dan diskon lama bisa tak muat; seperti
+  garansi, diskon "ditetapkan saat Selesai". Dialog mundur memberi tahu (`stepBack.clearsDiscount`).
+- **Salah ukur di tes simulasi.** Pendapatan kategori "HP" ternyata menjumlah SEMUA tiket Selesai atau Lunas di kategori itu
+  (termasuk tiket uji lain); tes memeriksa `revenue >= 425000 and < 450000` gagal sampai jumlah yang benar dihitung
+  (425.000 + 450.000 + 450.000). Pelajaran: tes agregat harus menghitung seluruh isi himpunannya.
+- **Salah ukur di skrip browser.** `fmtMoney` di detail tiket memakai spasi tak terputus (U+00A0) dan `fmtRp` memakai spasi
+  biasa; pencocokan teks di Playwright harus menormalkannya, atau pemeriksaan gagal padahal tampilannya benar.
+- **Diskon tidak masuk Log Aktivitas.** Menambah jenis aksi berarti mengubah `ActivityAction`, peta label, dan (di cloud)
+  daftar `SERVER_LOGGED`. Catatan riwayat internal tiket dan stempel di baris sudah menjawab "siapa dan kapan" di S-06.
+
 ### Peran Teknisi ditegakkan di database (L-71b, 30 Nov 2026)
 Pasangan L-71. Mekanismenya di [[Data Layer]] (migrasi 0106); di sini keputusan dan pelajarannya.
 

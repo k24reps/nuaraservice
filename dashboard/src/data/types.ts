@@ -569,6 +569,14 @@ export interface Service extends BaseEntity {
   estimateDecidedAt?: ISODateTime | null;
   estimateDecidedBy?: ID | null;
   estimateDecidedByName?: string;
+  /**
+   * Diskon servis (0110): mengurangi tagihan, bukan biaya final. Hanya diisi Admin atau
+   * Pemilik selama tahap Selesai; stempel (siapa, kapan) dari server. Baris lama = 0.
+   */
+  discount?: number;
+  discountBy?: ID | null;
+  discountByName?: string;
+  discountAt?: ISODateTime | null;
   /** Tiket klaim: bagian tiket asli yang diklaim. Kosong untuk tiket biasa & klaim lama. */
   claimedItems?: ClaimItem[] | null;
   /**
@@ -594,7 +602,8 @@ export const SERVICE_LIST_COLUMNS: string =
   'estimate_cost,final_cost,' +
   'down_payment,spareparts,warranty_until,warranty_service_until,warranty_parts_until,' +
   'picked_up,picked_up_at,warranty_claim_of,claimed_items,archived,created_at,updated_at,deleted_at,' +
-  'is_express,estimate_decision,estimate_decided_at,estimate_decided_by,estimate_decided_by_name';
+  'is_express,estimate_decision,estimate_decided_at,estimate_decided_by,estimate_decided_by_name,' +
+  'discount,discount_by,discount_by_name,discount_at';
 
 /**
  * Nomor WA pelanggan tidak lagi tinggal di `services.customer_phone` (selalu

@@ -63,7 +63,13 @@ describe('Layar', () => {
   it('entri riwayat internal berisi alasan; keputusan dihapus hanya bila aturannya berlaku; garansi dihapus dari Selesai', () => {
     expect(modal).toMatch(/internal: true,\s*reason: why,/);
     expect(modal).toContain('stepBackClearsDecision(service, target)');
-    expect(modal).toContain('...(fromSelesai ? { warrantyServiceUntil: null, warrantyPartsUntil: null, spareparts: parts } : {})');
+    // Garansi dan diskon (L-74) sama-sama ditetapkan saat Selesai, jadi sama-sama dihapus saat mundur dari sana.
+    const fromSelesaiPatch = modal.slice(modal.indexOf('...(fromSelesai'), modal.indexOf('// Server menghapusnya juga'));
+    expect(fromSelesaiPatch).toContain('warrantyServiceUntil: null');
+    expect(fromSelesaiPatch).toContain('warrantyPartsUntil: null');
+    expect(fromSelesaiPatch).toContain('spareparts: parts');
+    expect(fromSelesaiPatch).toContain('discount: 0');
+    expect(fromSelesaiPatch).toContain("discountByName: ''");
   });
 
   it('"buka lagi" di Ubah Status sudah hilang: Selesai -> Pengerjaan hanya lewat mundur', () => {

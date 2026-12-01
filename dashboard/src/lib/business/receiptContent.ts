@@ -21,6 +21,8 @@ export type { ServiceDocKind };
 export type ServiceMoneyKey =
   | 'estimate'
   | 'cost'
+  | 'discount'
+  | 'bill'
   | 'dp'
   | 'remaining'
   | 'paidDp'
@@ -35,7 +37,8 @@ export interface ServiceMoneyLine {
   emphasis?: boolean;
 }
 
-type MoneySource = Pick<Service, 'status' | 'estimateCost' | 'finalCost' | 'downPayment' | 'history'>;
+type MoneySource = Pick<Service, 'status' | 'estimateCost' | 'finalCost' | 'downPayment' | 'history'> &
+  Partial<Pick<Service, 'discount'>>;
 
 /**
  * Baris uang nota servis.
@@ -76,11 +79,15 @@ export function serviceMoney(service: MoneySource): ServiceMoneyLine[] {
   }
 
   lines.push({ key: 'cost', amount: service.finalCost });
+  // Diskon (L-74): baris sendiri, lalu sisa dihitung dari tagihan setelah diskon.
+  const discount = service.discount ?? 0;
+  if (discount > 0) lines.push({ key: 'discount', amount: discount });
   if (dp > 0) {
     lines.push({ key: 'dp', amount: dp });
-    lines.push({ key: 'remaining', amount: Math.max(0, service.finalCost - dp), emphasis: true });
+    lines.push({ key: 'remaining', amount: Math.max(0, service.finalCost - discount - dp), emphasis: true });
   } else {
-    // Tanpa DP, total itu sendirilah yang harus dibayar.
+    // Tanpa DP, total itu sendirilah yang harus dibayar; dengan diskon, tagihannya yang ditebalkan.
+    if (discount > 0) lines.push({ key: 'bill', amount: Math.max(0, service.finalCost - discount) });
     lines[lines.length - 1].emphasis = true;
   }
   return lines;

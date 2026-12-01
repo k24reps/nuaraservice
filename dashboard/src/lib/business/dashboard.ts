@@ -5,7 +5,7 @@
  */
 import type { Service, Income, Expense, Wallet, InventoryItem } from '@/data/types';
 import { isInRange, localDateStr } from '@/lib/time';
-import { isUnfinished, isAwaitingPickup, isAwaitingReturn, visibleServices, followUpReason } from './services';
+import { isUnfinished, isAwaitingPickup, isAwaitingReturn, visibleServices, followUpReason, netCost } from './services';
 import { operatingIncomes, operatingExpenses } from './finance';
 import { stockSummary } from './stock';
 
@@ -78,7 +78,7 @@ export function technicianLeaderboard(services: Service[], fromISO: string, toIS
     // Nama terbaru menang bila teknisi berganti nama.
     if (at >= cur.at) Object.assign(cur, { name: s.technicianName, at });
     cur.completed += 1;
-    if (s.status === 'lunas') cur.revenue += s.finalCost;
+    if (s.status === 'lunas') cur.revenue += netCost(s);
     map.set(key, cur);
   }
   return [...map.values()]
@@ -122,7 +122,7 @@ export function serviceSummary(services: Service[], fromISO: string, toISO: stri
     awaitingPickup: count(isAwaitingPickup),
     cancelledUnreturned: count(isAwaitingReturn),
     done: count((s) => s.status === 'selesai' || s.status === 'lunas'),
-    lunasValue: visible.filter((s) => s.status === 'lunas').reduce((sum, s) => sum + s.finalCost, 0),
+    lunasValue: visible.filter((s) => s.status === 'lunas').reduce((sum, s) => sum + netCost(s), 0),
     unitsIn: count((s) => {
       const at = Date.parse(s.createdAt);
       return at >= from && at < to;

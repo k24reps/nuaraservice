@@ -37,6 +37,7 @@ const serviceCols: CsvColumn<Service>[] = [
   { label: 'Teknisi', value: (s) => s.technicianName },
   { label: 'Estimasi', value: (s) => s.estimateCost },
   { label: 'Biaya Akhir', value: (s) => s.finalCost },
+  { label: 'Diskon', value: (s) => s.discount ?? 0 },
   { label: 'DP', value: (s) => s.downPayment },
 ];
 

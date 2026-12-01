@@ -315,3 +315,11 @@ describe('judul kolom: nextSort dan sortDirectionOn', () => {
     }
   });
 });
+
+describe('kolom Biaya dengan diskon (L-74)', () => {
+  it('menampilkan tagihan setelah diskon, bukan biaya final', () => {
+    const base = { status: 'selesai' as const, estimateCost: 0, downPayment: 100, history: [] };
+    expect(costReadout({ ...base, finalCost: 450, discount: 25 })).toEqual({ kind: 'final', amount: 425 });
+    expect(costReadout({ ...base, finalCost: 450 })).toEqual({ kind: 'final', amount: 450 });
+  });
+});

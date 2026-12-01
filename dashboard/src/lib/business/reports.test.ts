@@ -817,3 +817,34 @@ describe('monthTargetPace', () => {
   });
 });
 
+describe('laporan dengan diskon servis (L-74)', () => {
+  it('pendapatan dan laba per kategori memakai tagihan setelah diskon', () => {
+    const rows = profitByDeviceCategory([
+      svc({ id: 'a', status: 'lunas', category: 'HP', finalCost: 450000, discount: 25000 }),
+      svc({ id: 'b', status: 'selesai', category: 'HP', finalCost: 100000 }),
+    ]);
+    expect(rows).toEqual([{ category: 'HP', count: 2, revenue: 525000, profit: 525000 }]);
+  });
+
+  it('piutang: sisa = biaya final - diskon - DP (Rp450.000 - 25.000 - 100.000 = 325.000)', () => {
+    const aging = receivablesAging(
+      [svc({ status: 'selesai', finalCost: 450000, downPayment: 100000, discount: 25000, completedAt: '2026-06-01T00:00:00.000Z' })],
+      new Date('2026-06-02T00:00:00.000Z'),
+    );
+    expect(aging.map((r) => r.outstanding)).toEqual([325000]);
+  });
+
+  it('piutang: diskon yang menutup seluruh sisa tak lagi tercatat sebagai piutang', () => {
+    const aging = receivablesAging(
+      [svc({ status: 'selesai', finalCost: 450000, downPayment: 100000, discount: 350000 })],
+      new Date('2026-06-02T00:00:00.000Z'),
+    );
+    expect(aging).toEqual([]);
+  });
+
+  it('laba dan pendapatan teknisi serta belanja pelanggan memakai tagihan setelah diskon', () => {
+    const done = [svc({ status: 'lunas', finalCost: 450000, discount: 25000, technicianName: 'Andi' })];
+    expect(technicianProfit(done)[0]).toMatchObject({ revenue: 425000, profit: 425000 });
+    expect(customerStats([], done, [], new Set(), '2026-06-01', '2026-06-30').top[0]?.spend).toBe(425000);
+  });
+});
