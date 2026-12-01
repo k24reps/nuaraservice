@@ -32,6 +32,7 @@ import { localDateStr, localDateOf, fmtDate, monthRange } from '@/lib/time';
 import {
   computeKpis,
   computeAlerts,
+  followUpCounts,
   serviceMargin,
   monthPace,
   dailyRevenueTarget,
@@ -66,8 +67,12 @@ const ALERT_COPY: Record<
   Alert['kind'],
   { message: TranslationKey; action: TranslationKey }
 > = {
-  confirmation: {
-    message: 'dashboard.alert.confirmation',
+  'estimate-undecided': {
+    message: 'dashboard.alert.estimateUndecided',
+    action: 'dashboard.alert.openServices',
+  },
+  'estimate-rejected': {
+    message: 'dashboard.alert.estimateRejected',
     action: 'dashboard.alert.openServices',
   },
   'out-of-stock': {
@@ -219,8 +224,14 @@ export function DashboardPage() {
   const open = openQuery.data;
   const ages = useMemo(() => alertAges(open), [open]);
   const alerts = useMemo(
-    () => computeAlerts(summary ?? { confirmation: 0, awaitingPickup: 0 }, isMgr ? inventory : []),
-    [summary, inventory, isMgr],
+    () =>
+      computeAlerts(
+        summary ?? { awaitingPickup: 0 },
+        isMgr ? inventory : [],
+        // Estimasi tanpa keputusan atau Ditolak: kartu untuk Admin dan Pemilik (P18.22).
+        isMgr ? followUpCounts(open) : undefined,
+      ),
+    [summary, inventory, isMgr, open],
   );
   // Sama dengan daftar yang ditautnya (/services?tech=me&open=1): tiket saya yang
   // belum tuntas. Dulu hanya "belum selesai" sementara tautannya membuka semua tiket saya.

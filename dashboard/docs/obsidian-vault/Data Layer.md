@@ -403,6 +403,35 @@ Matriks final tiga lapis (diperketat lebih lanjut oleh `0017`, lihat di bawah):
 
 **Cerminan UI** ada di `config/plans.ts`: `roleAllows` (kini `finance.view` untuk owner/admin saja), helper `isManager`/`isOwner`. Sidebar menyembunyikan **Keuangan** & **Laporan** dari karyawan (`navigation.managerOnly`), `ManagerRoute` mengalihkan akses-URL langsung, Dashboard menyembunyikan hero laba + metrik Pemasukan/Pengeluaran/Saldo + target pendapatan, InventoryPage menyembunyikan tombol tambah/edit/hapus item, dan tombol hapus (pelanggan, tugas-cepat) disembunyikan dari karyawan. Tab **Tim** & **Langganan** di Settings memang sudah `ownerOnly`. **Penegak sebenarnya tetap RLS server**; UI hanya mencegah kontrol yang pasti gagal. Detail: [[Decisions & Bug Fixes]] (role hardening 0016 & 0017).
 
+### Persetujuan estimasi, Express, dan urutan tahap (migration `0107`, Nuara L-72, 30 Nov 2026)
+Keputusan P18.5, P18.15, P18.41, P20. Dibuktikan di PostgreSQL 16 lokal (`scripts/simulasi/uji-0107.sql`).
+
+- **Kolom `services`**: `is_express` (boolean), `estimate_decision` (`'disetujui'|'ditolak'|null`, CHECK),
+  `estimate_decided_at`, `estimate_decided_by` (→ `memberships`), `estimate_decided_by_name`. Masuk
+  `SERVICE_LIST_COLUMNS` (tes tier3e menjaga daftarnya sama dengan kolom tabel). Tiket yang sudah di Tunggu part,
+  Pengerjaan, Selesai, atau Lunas saat migrasi diberi Disetujui oleh "Data lama".
+- **Tiket baru** (`services_estimate_defaults`, BEFORE INSERT): Express dan klaim garansi lahir Disetujui, tiket
+  Biasa dari klien selalu tanpa keputusan (klien tak bisa menyodorkan Disetujui); stempel pencatat dari
+  `memberships` milik `auth.uid()`. Klien (`current_user = 'authenticated'`) hanya boleh mulai di Diterima, atau
+  Pengerjaan bila Express; service_role dan RPC definer (impor, pulihkan) bebas.
+- **Keputusan dan estimasi** (`services_validate_estimate`, BEFORE UPDATE): jenis tiket tak bisa diubah; keputusan
+  hanya berubah selama tiket di Konfirmasi biaya (sebelum dan sesudah), tak bisa dihapus, dan stempelnya SELALU dari
+  server (stempel kiriman klien dibuang; bila keputusan tidak berubah stempel lama dipertahankan); estimasi tak bisa
+  diubah bila keputusan lama = Disetujui. Namanya sengaja berawalan `services_validate_` supaya jalan SESUDAH
+  `services_guard_staff` (urutan trigger = abjad): Teknisi di tiket orang lain mendapat pesan penugasan, bukan pesan
+  keputusan. Tanpa JWT (service_role, migrasi) tak dibatasi.
+- **Urutan tahap** (`services_guard_integrity`, versi 0107 dari 0089; hanya untuk update klien, RPC definer tetap
+  melewatinya): Diterima → Diagnosa | Konfirmasi; Diagnosa → Konfirmasi; Konfirmasi → Tunggu | Pengerjaan; Tunggu →
+  Pengerjaan; Pengerjaan → Tunggu | Selesai; Selesai → Pengerjaan (buka lagi); Express tambah Diterima | Diagnosa →
+  Pengerjaan. Selesai hanya dari Pengerjaan. Kunci persetujuan: dari Diterima, Diagnosa, atau Konfirmasi ke Tunggu
+  atau Pengerjaan butuh `estimate_decision = 'disetujui'` kecuali Express. Pesan penolakan menyebut syaratnya dan
+  sama persis dengan kamus (`estimateFlow.test.ts` membandingkan teks migrasi dengan `serviceFlow.*`).
+- **Klien**: `nextStatuses(from, express)`, `approvalBlocker`, `isEstimateLocked`, `canDecideEstimate`,
+  `followUpReason` (> 2 hari tanpa keputusan atau Ditolak di Konfirmasi biaya; umur dari `updatedAt`),
+  `estimateReadout` di `lib/business/services.ts`; `followUpCounts` dan `computeAlerts(summary, inventory, followUp)`
+  di `lib/business/dashboard.ts`. Adapter lokal tak punya trigger, jadi logika murni itulah penjaganya di mode lokal
+  dan demo.
+
 ### Peran Teknisi di database dan nomor WA di tabel khusus (migration `0106`, Nuara L-71b, 30 Nov 2026)
 Keputusan P18.3 dan P19. Tiga hal, semuanya dibuktikan di PostgreSQL 16 lokal (`scripts/simulasi/uji-0106.sql`):
 

@@ -205,6 +205,13 @@ export async function seedDemoWorkspace(shopName: string = DEMO_SHOP_NAME): Prom
       pickedUp,
       pickedUpAt: pickedUp ? now : null,
       warrantyClaimOf: null,
+      // Tiket yang sudah melewati Konfirmasi biaya membawa keputusan Disetujui (0107),
+      // seperti tiket nyata; tiket di Konfirmasi biaya sengaja belum diputuskan.
+      isExpress: false,
+      estimateDecision: ['tunggu', 'pengerjaan', 'selesai', 'lunas'].includes(status) ? ('disetujui' as const) : null,
+      estimateDecidedAt: ['tunggu', 'pengerjaan', 'selesai', 'lunas'].includes(status) ? createdAt : null,
+      estimateDecidedBy: ['tunggu', 'pengerjaan', 'selesai', 'lunas'].includes(status) ? owner.id : null,
+      estimateDecidedByName: ['tunggu', 'pengerjaan', 'selesai', 'lunas'].includes(status) ? owner.name : '',
       history: [
         // Tiket demo membawa S&K bawaan, seperti tiket yang dibuat lewat form servis.
         { ...entry('diterima', 'Unit diterima', createdAt), terms: currentTerms(undefined) },

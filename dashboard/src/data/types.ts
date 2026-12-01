@@ -502,6 +502,8 @@ export interface ServicePrintMeta {
   lastPrintedKind: ServiceDocKind | null;
 }
 
+export type EstimateDecision = 'disetujui' | 'ditolak';
+
 export interface Service extends BaseEntity {
   serviceNo: string;
   customerId: ID;
@@ -550,6 +552,18 @@ export interface Service extends BaseEntity {
   pickedUpAt: ISODateTime | null;
   /** If this ticket is a warranty claim, links to the original ticket ID. */
   warrantyClaimOf: ID | null;
+  /**
+   * Tiket Express (0107): pelanggan menunggu, persetujuan lisan tercatat otomatis,
+   * boleh langsung ke Pengerjaan. Dipilih saat tiket dibuat; tak bisa diubah.
+   * Opsional: baris lama belum membawanya (dibaca false).
+   */
+  isExpress?: boolean;
+  /** Keputusan pelanggan atas estimasi (0107). null = belum diputuskan. */
+  estimateDecision?: EstimateDecision | null;
+  /** Stempel SERVER saat keputusan terakhir dicatat, dan siapa pencatatnya. */
+  estimateDecidedAt?: ISODateTime | null;
+  estimateDecidedBy?: ID | null;
+  estimateDecidedByName?: string;
   /** Tiket klaim: bagian tiket asli yang diklaim. Kosong untuk tiket biasa & klaim lama. */
   claimedItems?: ClaimItem[] | null;
   /**
@@ -574,7 +588,8 @@ export const SERVICE_LIST_COLUMNS: string =
   'status,technician_id,technician_name,' +
   'estimate_cost,final_cost,' +
   'down_payment,spareparts,warranty_until,warranty_service_until,warranty_parts_until,' +
-  'picked_up,picked_up_at,warranty_claim_of,claimed_items,archived,created_at,updated_at,deleted_at';
+  'picked_up,picked_up_at,warranty_claim_of,claimed_items,archived,created_at,updated_at,deleted_at,' +
+  'is_express,estimate_decision,estimate_decided_at,estimate_decided_by,estimate_decided_by_name';
 
 /**
  * Nomor WA pelanggan tidak lagi tinggal di `services.customer_phone` (selalu

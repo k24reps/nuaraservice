@@ -1,6 +1,6 @@
 # AFD (App Flow Document) - Nuara Dashboard
 
-> Versi: 0.3 | Diperbarui: 2026-11-27 | Merujuk: PRD.md (F-xx, peran)
+> Versi: 0.3 | Diperbarui: 2026-11-30 | Merujuk: PRD.md (F-xx, peran)
 
 > [!note] Sejak 2026-11-21 (wawancara P13)
 > Layar S-xx di sini adalah target. Aplikasi sekarang memakai layar dan rute FixMaster (mis. `/services`, `/t/<kode>`); selisihnya dicatat di IPD "Daftar Selisih". Teks pesan baru tetap ditulis di sini lebih dulu.
@@ -68,8 +68,8 @@ Teks pesan persis yang tampil di layar hanya ditulis di bagian 3 sampai 5 dokume
 **Pemicu:** Admin menekan "Buat tiket" di S-04 atau S-03.
 **Alur utama:**
 1. Admin mengetik nomor WA di S-05; jika terdaftar, muncul "Nomor ini terdaftar atas nama <nama>. Pakai data ini?" dan nama terisi.
-2. Admin memilih jenis perangkat; daftar keluhan template berganti sesuai jenis. Mengisi merek + tipe, keluhan, kelengkapan, kondisi fisik, password/pola (opsional), DP + akun kas (opsional), teknisi (opsional), centang Express (opsional; jika dicentang, kolom estimasi biaya + lama pengerjaan wajib).
-3. Admin menekan "Simpan tiket"; sistem membuat nomor NS-xxxxx, kode tracking, pembayaran DP, riwayat "Diterima" (Express: lanjut "Pengerjaan").
+2. Admin memilih jenis perangkat; daftar keluhan template berganti sesuai jenis. Mengisi merek + tipe, keluhan, kelengkapan, kondisi fisik, password/pola (opsional), DP + akun kas (opsional), teknisi (opsional), dan jenis tiket lewat pemilih "Biasa" atau "Express" (bukan kotak centang, P18.15). Jenis tidak bisa diubah sesudah tiket dibuat (P20.2). Express: kolom estimasi biaya wajib ("Isi estimasi untuk tiket Express."; lama pengerjaan tidak dibuat di L-72) dan petunjuk di bawah pemilih: "Express: pelanggan menunggu. Persetujuan lisan dicatat otomatis dan tiket langsung ke Pengerjaan."
+3. Admin menekan "Simpan tiket"; sistem membuat nomor NS-xxxxx, kode tracking, pembayaran DP, riwayat "Diterima" (Express: lanjut "Pengerjaan" dengan catatan riwayat internal "Persetujuan lisan pelanggan (Express)").
 4. S-06 terbuka dengan notifikasi "Tiket NS-0012 dibuat." dan tombol "Kirim link tracking" (F-05).
 
 **Alur alternatif / gagal:**
@@ -109,6 +109,8 @@ flowchart TD
 ```
 
 **Alur alternatif / gagal:**
+- Urutan tahap (L-72, P18.5, P18.16): Diterima -> Diagnosa (boleh dilewati) -> Konfirmasi biaya (wajib untuk tiket Biasa) -> Tunggu part (boleh dilewati) -> Pengerjaan -> Selesai. Tiket Express boleh dari Diterima atau Diagnosa langsung ke Pengerjaan. Selesai hanya dari Pengerjaan. Pesan penolakan (layar dan server): ke Pengerjaan atau Tunggu part tanpa persetujuan -> "Estimasi belum disetujui pelanggan. Tandai persetujuan dulu."; tiket Biasa melompati Konfirmasi biaya -> "Tiket biasa harus melewati Konfirmasi biaya dan disetujui dulu."; Selesai dari tahap lain -> "Selesai hanya bisa dari tahap Pengerjaan."; pesan "Status tiket sudah berubah di perangkat lain (sekarang <tahap>). Muat ulang halaman lalu coba lagi." tetap untuk tabrakan dua perangkat.
+- Saklar "Bayar dan serahkan sekaligus" (Selesai sekaligus Lunas dan diambil) hanya tampil di tiket Express (P20.1); tiket Biasa melewati Selesai, Lunas, lalu Tandai diambil sebagai langkah terpisah. Pada tiket Selesai yang pelanggannya datang, "Serahkan unit" tetap ada untuk semua jenis tiket.
 - Teknisi membuka tiket orang lain -> detail terbaca, tombol ubah tidak tampil; permintaan paksa ditolak "Tiket ini ditugaskan ke <nama teknisi>." (tiket tanpa teknisi: "Tiket ini belum ditugaskan ke teknisi."). Teks yang sama tampil sebagai catatan di S-06 menggantikan deretan tombol, dan di S-04 label tahap serta tombol aksi per baris tidak tampil (P18.3, dikerjakan L-71).
 - Permintaan paksa Teknisi yang tak terjangkau dari layar ditolak server dengan pesan: "Hanya Admin atau Pemilik yang bisa membuat tiket", "Hanya Admin atau Pemilik yang bisa mengisi nomor WA pelanggan", "Hanya Admin atau Pemilik yang bisa menugaskan teknisi", "Hanya Admin atau Pemilik yang bisa mengubah data pelanggan" (L-71b).
 - Teknisi pada tiket yang ditugaskan kepadanya menekan "Ubah" -> formulir terbatas: tanpa nama dan nomor WA pelanggan, tanpa pilihan teknisi, tanpa pilihan cabang; yang bisa diubah jenis, perangkat, IMEI, kondisi fisik, kelengkapan, kunci layar, keluhan, dan estimasi. Menugaskan teknisi hanya Admin atau Pemilik. Tanpa teks baru (L-71).
@@ -128,6 +130,13 @@ flowchart TD
 1. Teknisi mengisi hasil diagnosa, estimasi biaya, perkiraan lama pengerjaan; tiket ke Konfirmasi biaya; estimasi siap tampil di kartu "perlu tindakan" Beranda Admin dan Pemilik (P18.22).
 2. Admin (atau Teknisi yang ditugaskan) mengabari pelanggan lewat chat WA biasa, lalu menekan "Disetujui" atau "Ditolak" di S-06.
 3. Disetujui -> tombol Pengerjaan/Tunggu part aktif. Ditolak oleh Admin/Pemilik -> dialog Batalkan terbuka (alasan terisi "Estimasi ditolak pelanggan", biaya cek diisi). Ditolak oleh Teknisi -> tiket tetap di Konfirmasi biaya dan tampil di kartu "perlu tindakan" Beranda Admin dan Pemilik untuk dibatalkan (P18.22).
+
+**Teks keputusan estimasi (L-72):**
+- Panel Biaya di S-06 menampilkan baris "Estimasi" dengan keterangan: "Menunggu keputusan pelanggan" (tiket di Konfirmasi biaya tanpa keputusan), "Disetujui oleh <nama>, <tanggal jam>", "Ditolak oleh <nama>, <tanggal jam>", "Persetujuan lisan pelanggan (Express), dicatat oleh <nama>", "Klaim garansi, disetujui otomatis", atau "Disetujui (tiket sebelum pencatatan keputusan)" untuk tiket yang sudah melewati Konfirmasi biaya sebelum fitur ini ada. Selama tiket di Konfirmasi biaya dan pemakainya boleh mengubah tiket itu, tersedia dua tombol: "Disetujui" dan "Ditolak"; keputusan boleh diganti selama masih di Konfirmasi biaya.
+- Riwayat internal: "Estimasi disetujui pelanggan" dan "Estimasi ditolak pelanggan" (tidak tampil di S-07).
+- Ditolak oleh Admin/Pemilik -> StatusModal terbuka di tujuan "Dibatalkan" dengan catatan terisi "Estimasi ditolak pelanggan". Ditolak oleh Teknisi -> tiket tetap di Konfirmasi biaya.
+- Label di S-04 dan kartu di S-03 (teks): "Perlu ditindaklanjuti"; kartu Beranda Admin dan Pemilik: "estimasi menunggu keputusan lebih dari 2 hari" dan "estimasi ditolak, tiket belum dibatalkan".
+- Badge "Express" di samping nomor tiket (S-04, S-06).
 
 **Alur alternatif / gagal:**
 - Pengerjaan sebelum disetujui -> "Estimasi belum disetujui pelanggan. Tandai persetujuan dulu."

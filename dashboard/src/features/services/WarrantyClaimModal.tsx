@@ -140,6 +140,12 @@ export function WarrantyClaimModal({ open, onClose, origin, services, onSaved }:
           pickedUp: false,
           pickedUpAt: null,
           warrantyClaimOf: origin.id,
+          // Klaim (estimasi Rp0) otomatis Disetujui (P18.30); di cloud trigger 0107 yang memaksanya.
+          isExpress: false,
+          estimateDecision: 'disetujui',
+          estimateDecidedAt: now,
+          estimateDecidedBy: me?.id ?? null,
+          estimateDecidedByName: me?.name ?? '',
           claimedItems: chosen,
           history: [
             {

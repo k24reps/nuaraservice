@@ -27,6 +27,7 @@ import { useT } from '@/i18n';
 import { interpolate } from '@/lib/business/notify';
 import { currentTerms } from '@/lib/business/serviceTerms';
 import { canEditServiceIdentity } from '@/lib/business/staffAccess';
+import { isEstimateLocked } from '@/lib/business/services';
 import { useListNav } from '@/hooks/useListNav';
 
 interface IntakeDraft {
@@ -43,6 +44,8 @@ interface IntakeDraft {
   deviceCondition: string;
   // Jenis saja — isi kunci layar sengaja TIDAK ikut draf.
   lockKind: ScreenLockKind | '';
+  /** Jenis tiket Express (L-72). Hanya tiket baru; tak bisa diubah sesudahnya. */
+  express: boolean;
 }
 
 /** Pilihan cepat kondisi fisik; teksnya ikut tersimpan di tiket (data, bukan label UI). */
@@ -82,6 +85,8 @@ export function ServiceModal({
   // Teknisi yang mengubah tiketnya mendapat formulir terbatas: tanpa nama dan nomor WA
   // pelanggan, tanpa pilihan teknisi (P18.3). Tiket tak lagi menyentuh tabel pelanggan.
   const identityLocked = !!editing && !canEditServiceIdentity(me?.role);
+  // Estimasi yang sudah Disetujui tak bisa diubah; selisih biaya masuk ke biaya final (F-03.1).
+  const estimateLocked = !!editing && isEstimateLocked(editing);
   const { data: outlets } = useCollection('outlets');
   // Pelanggan tidak lagi dimuat utuh. Di cloud, kotak saran dan pemeriksaan
   // duplikat memakai query bertarget; adapter lokal tetap memakai daftar penuh
@@ -108,7 +113,8 @@ export function ServiceModal({
   const [technicianId, setTechnicianId] = useState('');
   const [estimateCost, setEstimateCost] = useState('');
   const [outletId, setOutletId] = useState('');
-  const { error, setError, fail, invalid } = useFormFault<'name' | 'phone' | 'device' | 'category' | 'outlet' | 'lock'>();
+  const { error, setError, fail, invalid } = useFormFault<'name' | 'phone' | 'device' | 'category' | 'outlet' | 'lock' | 'estimate'>();
+  const [express, setExpress] = useState(false);
   const [busy, setBusy] = useState(false);
   const t = useT();
   const allowedOutletIds = useSessionStore((s) => s.allowedOutletIds);
@@ -133,6 +139,7 @@ export function ServiceModal({
     deviceSerial,
     deviceCondition,
     lockKind,
+    express,
   });
   const hasContent = [customerName, customerPhone, device, complaint, accessories, estimateCost].some((v) =>
     v.trim(),
@@ -150,6 +157,7 @@ export function ServiceModal({
     setDeviceSerial(d?.deviceSerial ?? '');
     setDeviceCondition(d?.deviceCondition ?? '');
     setLockKind(d?.lockKind ?? '');
+    setExpress(d?.express ?? false);
     setLockSecret('');
     setError('');
   };
@@ -182,6 +190,7 @@ export function ServiceModal({
       deviceSerial: editing.deviceSerial ?? '',
       deviceCondition: editing.deviceCondition ?? '',
       lockKind: editing.secretKind ?? '',
+      express: !!editing.isExpress,
     });
   });
 
@@ -286,6 +295,8 @@ export function ServiceModal({
     // OQ-C (same guard as PosPage/EntryModal): a multi-outlet user must pick a
     // branch first so the ticket isn't silently stamped to the primary outlet.
     if (needOutlet && !outletId) return fail('outlet', t('serviceForm.outletRequired'));
+    // Express: estimasi diisi saat tiket dibuat (F-01.7), karena persetujuan lisan atas angka itu.
+    if (!editing && express && !parseRpInput(estimateCost)) return fail('estimate', t('serviceForm.expressNeedsEstimate'));
     // Jenis dipilih tanpa isi = lupa mengetik. Saat edit, kosong berarti "tetap".
     if (lockKind && !lockSecret.trim() && !(editing?.secretKind === lockKind)) {
       return fail('lock', t('serviceForm.lockRequired'));
@@ -347,7 +358,7 @@ export function ServiceModal({
           deviceSerial: deviceSerial.trim(),
           deviceCondition: deviceCondition.trim(),
           ...(identityLocked ? {} : { technicianId: technicianId || null, technicianName: tech?.name ?? '' }),
-          estimateCost: parseRpInput(estimateCost),
+          ...(estimateLocked ? {} : { estimateCost: parseRpInput(estimateCost) }),
           updatedAt: now,
           history: [
             ...(editing.history ?? []),
@@ -388,7 +399,14 @@ export function ServiceModal({
           deviceSerial: deviceSerial.trim(),
           deviceCondition: deviceCondition.trim(),
           secretKind: null,
-          status: 'diterima',
+          // Express: persetujuan lisan atas estimasi, langsung Pengerjaan (F-01.7).
+          // Server memaksa hal yang sama (0107) dan menstempel pencatatnya.
+          status: express ? 'pengerjaan' : 'diterima',
+          isExpress: express,
+          estimateDecision: express ? 'disetujui' : null,
+          estimateDecidedAt: express ? now : null,
+          estimateDecidedBy: express ? (me?.id ?? null) : null,
+          estimateDecidedByName: express ? (me?.name ?? '') : '',
           technicianId: technicianId || null,
           technicianName: tech?.name ?? '',
           estimateCost: parseRpInput(estimateCost),
@@ -412,6 +430,19 @@ export function ServiceModal({
               // di server, jadi perubahan S&K toko sesudahnya tak menyentuh tiket ini.
               terms: currentTerms(org?.settings?.terms),
             },
+            ...(express
+              ? [
+                  { at: now, status: 'pengerjaan' as const, by: me?.id ?? '', byName: me?.name ?? '', note: 'Mulai dikerjakan', internal: false },
+                  {
+                    at: now,
+                    status: 'edit' as const,
+                    by: me?.id ?? '',
+                    byName: me?.name ?? '',
+                    note: t('estimateDecision.expressHistory'),
+                    internal: true,
+                  },
+                ]
+              : []),
           ],
           archived: false,
           createdAt: now,
@@ -660,19 +691,38 @@ export function ServiceModal({
             )}
           </div>
         )}
+        <Field
+          label={t('serviceForm.kind')}
+          hint={express && !editing ? t('serviceForm.kindExpressHint') : undefined}
+        >
+          <SelectBox
+            value={express ? 'express' : 'biasa'}
+            onValueChange={(v) => setExpress(v === 'express')}
+            disabled={!!editing}
+            options={[
+              { value: 'biasa', label: t('serviceForm.kindNormal') },
+              { value: 'express', label: t('serviceForm.kindExpress') },
+            ]}
+          />
+        </Field>
         <div className={row}>
           {!identityLocked && (
             <Field label={t('serviceForm.technician')}>
               <SelectBox value={technicianId} onValueChange={setTechnicianId} options={technicianOptions} />
             </Field>
           )}
-          <Field label={t('serviceForm.estimate')}>
+          <Field
+            label={t('serviceForm.estimate')}
+            invalid={invalid('estimate')}
+            hint={estimateLocked ? t('serviceFlow.estimateLocked') : undefined}
+          >
             <TextInput
               capitalize="none"
               inputMode="numeric"
               className="font-mono tabular-nums placeholder:font-sans"
               placeholder="150.000"
               value={estimateCost}
+              disabled={estimateLocked}
               onChange={(e) => setEstimateCost(fmtRpInput(e.target.value))}
             />
           </Field>

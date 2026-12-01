@@ -29,6 +29,11 @@ import {
   isUnderWarranty,
   canClaimWarranty,
   retainedDownPayment,
+  approvalBlocker,
+  estimateReadout,
+  canDecideEstimate,
+  followUpReason,
+  isEstimateLocked,
   cancelledProfit,
   canQuickAddParts,
   withPartAdded,
@@ -53,9 +58,9 @@ describe('status machine', () => {
     expect(canTransition('lunas', 'pengerjaan')).toBe(false);
   });
   it('lists next statuses', () => {
-    expect(nextStatuses('konfirmasi')).toEqual(['tunggu', 'pengerjaan', 'selesai', 'batal']);
-    // Servis ditunggu: langsung Selesai; part kurang saat dikerjakan: kembali Tunggu.
-    expect(canTransition('diterima', 'selesai')).toBe(true);
+    // L-72: Selesai hanya dari Pengerjaan (dulu juga dari Konfirmasi biaya dan Tunggu part).
+    expect(nextStatuses('konfirmasi')).toEqual(['tunggu', 'pengerjaan', 'batal']);
+    // Part kurang saat dikerjakan: kembali Tunggu.
     expect(canTransition('pengerjaan', 'tunggu')).toBe(true);
     expect(canTransition('diterima', 'pengerjaan')).toBe(false);
     expect(nextStatuses('lunas')).toEqual([]);
@@ -484,5 +489,136 @@ describe('serviceDeleteBlocker (hapus tiket, 0101)', () => {
       ),
     ).toBe('serviceDelete.blockedParts');
     expect(serviceDeleteBlocker(clean, true)).toBe('serviceDelete.blockedClaim');
+  });
+});
+
+describe('urutan tahap L-72 (P18.5, P18.16; cermin trigger 0107)', () => {
+  it('tiket Biasa: Konfirmasi biaya wajib dilalui; Diagnosa boleh dilewati', () => {
+    expect(nextStatuses('diterima')).toEqual(['diagnosa', 'konfirmasi', 'batal']);
+    expect(nextStatuses('diagnosa')).toEqual(['konfirmasi', 'batal']);
+    expect(canTransition('diterima', 'pengerjaan')).toBe(false);
+    expect(canTransition('diagnosa', 'pengerjaan')).toBe(false);
+    expect(canTransition('diterima', 'tunggu')).toBe(false);
+  });
+
+  it('Selesai hanya dari Pengerjaan, untuk semua jenis tiket', () => {
+    for (const from of ['diterima', 'diagnosa', 'konfirmasi', 'tunggu'] as const) {
+      expect(canTransition(from, 'selesai')).toBe(false);
+      expect(canTransition(from, 'selesai', true)).toBe(false);
+    }
+    expect(canTransition('pengerjaan', 'selesai')).toBe(true);
+  });
+
+  it('Tunggu part boleh dilewati; Tunggu part <-> Pengerjaan; Selesai bisa dibuka lagi', () => {
+    expect(canTransition('konfirmasi', 'pengerjaan')).toBe(true);
+    expect(canTransition('konfirmasi', 'tunggu')).toBe(true);
+    expect(canTransition('tunggu', 'pengerjaan')).toBe(true);
+    expect(canTransition('pengerjaan', 'tunggu')).toBe(true);
+    expect(canTransition('selesai', 'pengerjaan')).toBe(true);
+  });
+
+  it('tiket Express boleh langsung ke Pengerjaan dari Diterima atau Diagnosa, Batal tetap terakhir', () => {
+    expect(nextStatuses('diterima', true)).toEqual(['diagnosa', 'konfirmasi', 'pengerjaan', 'batal']);
+    expect(nextStatuses('diagnosa', true)).toEqual(['konfirmasi', 'pengerjaan', 'batal']);
+    expect(canTransition('diterima', 'pengerjaan', true)).toBe(true);
+    expect(canTransition('diterima', 'tunggu', true)).toBe(false);
+    expect(canTransition('diterima', 'selesai', true)).toBe(false);
+  });
+
+  it('Dibatalkan dari semua tahap kerja; Lunas dan Batal tetap final', () => {
+    for (const from of ['diterima', 'diagnosa', 'konfirmasi', 'tunggu', 'pengerjaan', 'selesai'] as const) {
+      expect(canTransition(from, 'batal')).toBe(true);
+    }
+    expect(nextStatuses('lunas')).toEqual([]);
+    expect(nextStatuses('batal')).toEqual([]);
+  });
+});
+
+describe('kunci persetujuan estimasi (F-03.3, F-03.7)', () => {
+  it('tiket Biasa di Konfirmasi biaya: Pengerjaan dan Tunggu part terkunci sampai Disetujui', () => {
+    for (const decision of [undefined, null, 'ditolak'] as const) {
+      const t = { status: 'konfirmasi' as const, estimateDecision: decision };
+      expect(approvalBlocker(t, 'pengerjaan')).toBe('serviceFlow.needApproval');
+      expect(approvalBlocker(t, 'tunggu')).toBe('serviceFlow.needApproval');
+    }
+    const ok = { status: 'konfirmasi' as const, estimateDecision: 'disetujui' as const };
+    expect(approvalBlocker(ok, 'pengerjaan')).toBeNull();
+    expect(approvalBlocker(ok, 'tunggu')).toBeNull();
+  });
+
+  it('tiket Express tidak terkunci; tahap lain tidak dikunci; Batal tak pernah dikunci', () => {
+    expect(approvalBlocker({ status: 'diterima', isExpress: true }, 'pengerjaan')).toBeNull();
+    expect(approvalBlocker({ status: 'konfirmasi' }, 'batal')).toBeNull();
+    expect(approvalBlocker({ status: 'pengerjaan' }, 'tunggu')).toBeNull();
+    expect(approvalBlocker({ status: 'selesai' }, 'pengerjaan')).toBeNull();
+  });
+
+  it('estimasi yang Disetujui terkunci; keputusan hanya diganti di Konfirmasi biaya', () => {
+    expect(isEstimateLocked({ estimateDecision: 'disetujui' })).toBe(true);
+    expect(isEstimateLocked({ estimateDecision: 'ditolak' })).toBe(false);
+    expect(isEstimateLocked({ estimateDecision: null })).toBe(false);
+    expect(isEstimateLocked({})).toBe(false);
+    expect(canDecideEstimate({ status: 'konfirmasi' })).toBe(true);
+    expect(canDecideEstimate({ status: 'pengerjaan' })).toBe(false);
+    expect(canDecideEstimate({ status: 'diagnosa' })).toBe(false);
+  });
+});
+
+describe('followUpReason (F-03.6)', () => {
+  const now = Date.parse('2026-11-30T12:00:00Z');
+  const t = (over: Record<string, unknown>) => ({
+    status: 'konfirmasi' as const,
+    updatedAt: '2026-11-30T08:00:00Z',
+    ...over,
+  });
+
+  it('tanpa keputusan lebih dari 2 hari', () => {
+    expect(followUpReason(t({ updatedAt: '2026-11-27T11:00:00Z' }), now)).toBe('undecided');
+    expect(followUpReason(t({ updatedAt: '2026-11-28T13:00:00Z' }), now)).toBeNull();
+  });
+
+  it('Ditolak selama masih di Konfirmasi biaya', () => {
+    expect(followUpReason(t({ estimateDecision: 'ditolak' }), now)).toBe('rejected');
+    expect(followUpReason(t({ estimateDecision: 'ditolak', status: 'batal' }), now)).toBeNull();
+  });
+
+  it('Disetujui dan tahap lain tidak pernah perlu ditindaklanjuti', () => {
+    expect(followUpReason(t({ estimateDecision: 'disetujui', updatedAt: '2026-01-01T00:00:00Z' }), now)).toBeNull();
+    expect(followUpReason(t({ status: 'pengerjaan', updatedAt: '2026-01-01T00:00:00Z' }), now)).toBeNull();
+  });
+});
+
+describe('estimateReadout (keterangan di panel Biaya)', () => {
+  const base = { status: 'konfirmasi' as const, warrantyClaimOf: null };
+
+  it('Konfirmasi biaya tanpa keputusan: menunggu pelanggan', () => {
+    expect(estimateReadout(base)).toMatchObject({ key: 'estimateDecision.pending', tone: 'pending' });
+  });
+
+  it('Disetujui dan Ditolak membawa pencatat dan waktu', () => {
+    const at = '2026-11-30T10:00:00Z';
+    expect(estimateReadout({ ...base, estimateDecision: 'disetujui', estimateDecidedAt: at, estimateDecidedByName: 'Sari Dewi' })).toEqual({
+      key: 'estimateDecision.approved',
+      name: 'Sari Dewi',
+      at,
+      tone: 'approved',
+    });
+    expect(estimateReadout({ ...base, estimateDecision: 'ditolak', estimateDecidedByName: 'Sari Dewi' })).toMatchObject({
+      key: 'estimateDecision.rejected',
+      tone: 'rejected',
+    });
+  });
+
+  it('Express, klaim garansi, dan tiket lama punya keterangan sendiri', () => {
+    const ok = { ...base, status: 'pengerjaan' as const, estimateDecision: 'disetujui' as const };
+    expect(estimateReadout({ ...ok, isExpress: true, estimateDecidedByName: 'Sari Dewi' })?.key).toBe('estimateDecision.express');
+    expect(estimateReadout({ ...ok, warrantyClaimOf: 't1' })?.key).toBe('estimateDecision.claim');
+    expect(estimateReadout({ ...ok, estimateDecidedByName: 'Data lama' })?.key).toBe('estimateDecision.legacy');
+  });
+
+  it('tanpa keputusan di luar Konfirmasi biaya: tidak ada keterangan', () => {
+    expect(estimateReadout({ ...base, status: 'diterima' })).toBeNull();
+    expect(estimateReadout({ ...base, status: 'diagnosa' })).toBeNull();
+    expect(estimateReadout({ ...base, status: 'batal' })).toBeNull();
   });
 });

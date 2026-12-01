@@ -15,28 +15,117 @@ import type { TranslationKey } from '@/i18n';
 
 /**
  * Allowed status transitions (state machine). Cermin trigger
- * services_guard_integrity (0089). Selesai bisa dicapai dari status kerja mana
- * pun: servis kilat yang ditunggu pelanggan tak perlu melewati Diagnosa &
- * Konfirmasi. Pengerjaan → Tunggu: kekurangan part baru ketahuan saat dikerjakan.
+ * services_guard_integrity (0107, AFD F-02):
+ *   Diterima -> Diagnosa (boleh dilewati) -> Konfirmasi biaya (wajib untuk
+ *   tiket Biasa) -> Tunggu part (boleh dilewati) -> Pengerjaan -> Selesai.
+ * Selesai hanya dari Pengerjaan. Pengerjaan <-> Tunggu: kekurangan part baru
+ * ketahuan saat dikerjakan. Selesai -> Pengerjaan = buka lagi (salah tandai).
+ * Tiket Express melompati Konfirmasi biaya (EXPRESS_SKIP). Mundur satu langkah
+ * oleh Admin/Pemilik (F-02.4) menyusul di L-72b.
  */
 const TRANSITIONS: Record<ServiceStatus, ServiceStatus[]> = {
-  diterima: ['diagnosa', 'selesai', 'batal'],
-  diagnosa: ['konfirmasi', 'selesai', 'batal'],
-  konfirmasi: ['tunggu', 'pengerjaan', 'selesai', 'batal'],
-  tunggu: ['pengerjaan', 'selesai', 'batal'],
+  diterima: ['diagnosa', 'konfirmasi', 'batal'],
+  diagnosa: ['konfirmasi', 'batal'],
+  konfirmasi: ['tunggu', 'pengerjaan', 'batal'],
+  tunggu: ['pengerjaan', 'batal'],
   pengerjaan: ['tunggu', 'selesai', 'batal'],
-  // Pengerjaan = buka lagi (salah tandai Selesai); batal = unit tak ditebus.
   selesai: ['lunas', 'pengerjaan', 'batal'],
   lunas: [],
   batal: [],
 };
 
-export function canTransition(from: ServiceStatus, to: ServiceStatus): boolean {
-  return TRANSITIONS[from]?.includes(to) ?? false;
+/** Tambahan khusus tiket Express: langsung ke Pengerjaan (persetujuan lisan). */
+const EXPRESS_SKIP: Partial<Record<ServiceStatus, ServiceStatus[]>> = {
+  diterima: ['pengerjaan'],
+  diagnosa: ['pengerjaan'],
+};
+
+export function canTransition(from: ServiceStatus, to: ServiceStatus, express = false): boolean {
+  return nextStatuses(from, express).includes(to);
 }
 
-export function nextStatuses(from: ServiceStatus): ServiceStatus[] {
-  return TRANSITIONS[from] ?? [];
+export function nextStatuses(from: ServiceStatus, express = false): ServiceStatus[] {
+  const base = TRANSITIONS[from] ?? [];
+  const extra = express ? (EXPRESS_SKIP[from] ?? []) : [];
+  if (extra.length === 0) return base;
+  // Batal tetap terakhir: ia dipisah dari langkah kerja di pemilih tahap.
+  return [...base.filter((s) => s !== 'batal'), ...extra, ...base.filter((s) => s === 'batal')];
+}
+
+type FlowTicket = Pick<Service, 'status'> & Partial<Pick<Service, 'isExpress' | 'estimateDecision'>>;
+
+/**
+ * Kunci persetujuan (F-03.3, F-03.7): Pengerjaan dan Tunggu part hanya setelah
+ * estimasi Disetujui, kecuali tiket Express. Mengembalikan kunci pesan bila
+ * terkunci, null bila boleh. Cermin services_guard_integrity (0107).
+ */
+export function approvalBlocker(ticket: FlowTicket, to: ServiceStatus): TranslationKey | null {
+  if (ticket.isExpress) return null;
+  if (!['diterima', 'diagnosa', 'konfirmasi'].includes(ticket.status)) return null;
+  if (to !== 'tunggu' && to !== 'pengerjaan') return null;
+  return ticket.estimateDecision === 'disetujui' ? null : 'serviceFlow.needApproval';
+}
+
+/** Estimasi yang sudah Disetujui tidak bisa diubah (F-03.1); selisih ke biaya final. */
+export function isEstimateLocked(ticket: Partial<Pick<Service, 'estimateDecision'>>): boolean {
+  return ticket.estimateDecision === 'disetujui';
+}
+
+/** Keputusan estimasi hanya dicatat dan diganti selama tiket di Konfirmasi biaya. */
+export function canDecideEstimate(ticket: Pick<Service, 'status'>): boolean {
+  return ticket.status === 'konfirmasi';
+}
+
+export interface EstimateReadout {
+  key: TranslationKey;
+  /** Nama pencatat dan waktunya, untuk kunci pesan yang memuat {name} dan {at}. */
+  name: string;
+  at: string | null;
+  tone: 'pending' | 'approved' | 'rejected';
+}
+
+/**
+ * Keterangan keputusan estimasi untuk panel Biaya (AFD F-03). null = tak ada
+ * yang ditampilkan: belum sampai Konfirmasi biaya, atau tiket sudah dibatalkan
+ * tanpa keputusan. Klaim garansi dan Express lahir Disetujui; tiket yang sudah
+ * lewat Konfirmasi sebelum 0107 dicatat "Data lama".
+ */
+export function estimateReadout(
+  s: Pick<Service, 'status' | 'warrantyClaimOf'> &
+    Partial<Pick<Service, 'isExpress' | 'estimateDecision' | 'estimateDecidedAt' | 'estimateDecidedByName'>>,
+): EstimateReadout | null {
+  const name = (s.estimateDecidedByName ?? '').trim();
+  const at = s.estimateDecidedAt ?? null;
+  if (s.estimateDecision === 'disetujui') {
+    if (s.warrantyClaimOf) return { key: 'estimateDecision.claim', name, at, tone: 'approved' };
+    if (s.isExpress) return { key: 'estimateDecision.express', name, at, tone: 'approved' };
+    if (name === 'Data lama') return { key: 'estimateDecision.legacy', name, at, tone: 'approved' };
+    return { key: 'estimateDecision.approved', name, at, tone: 'approved' };
+  }
+  if (s.estimateDecision === 'ditolak') return { key: 'estimateDecision.rejected', name, at, tone: 'rejected' };
+  if (s.status === 'konfirmasi') return { key: 'estimateDecision.pending', name: '', at: null, tone: 'pending' };
+  return null;
+}
+
+/** Konfirmasi biaya tanpa keputusan lebih dari ini = "Perlu ditindaklanjuti" (F-03.6). */
+export const ESTIMATE_FOLLOW_UP_DAYS = 2;
+
+export type FollowUpReason = 'undecided' | 'rejected';
+
+/**
+ * "Perlu ditindaklanjuti" (F-03.6): lebih dari 2 hari di Konfirmasi biaya tanpa
+ * keputusan, atau estimasi Ditolak tetapi tiket belum dibatalkan. Umur memakai
+ * `updatedAt` (daftar tidak memuat riwayat), sama dengan peringatan Beranda.
+ */
+export function followUpReason(
+  ticket: FlowTicket & Pick<Service, 'updatedAt'>,
+  now: number = Date.now(),
+): FollowUpReason | null {
+  if (ticket.status !== 'konfirmasi') return null;
+  if (ticket.estimateDecision === 'ditolak') return 'rejected';
+  if (ticket.estimateDecision === 'disetujui') return null;
+  const age = now - Date.parse(ticket.updatedAt);
+  return age > ESTIMATE_FOLLOW_UP_DAYS * 86_400_000 ? 'undecided' : null;
 }
 
 /**

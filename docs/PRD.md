@@ -100,7 +100,7 @@ Prioritas: P0 = wajib rilis, P1 = sebaiknya ada, P2 = jika sempat. Karena rilis 
 - F-01.4 Nomor WA yang sudah terdaftar menawarkan pemakaian data pelanggan lama (teks di AFD F-01); admin bisa memakai atau memperbarui nama. Satu nomor WA = satu pelanggan.
 - F-01.5 Nomor tiket dibuat otomatis NS-0001, NS-0002, dst. (empat digit; digit bertambah bila lewat 9.999, P18.13) tanpa reset dan tanpa lompatan; setiap tiket mendapat kode tracking acak 10 karakter.
 - F-01.6 DP dicatat sebagai pembayaran pertama (BSD `payments`) ke akun kas yang dipilih.
-- F-01.7 Tiket Express: admin mengisi estimasi saat buat tiket; persetujuan lisan tercatat otomatis; tiket langsung ke tahap Pengerjaan setelah Diterima. Express dipilih lewat pemilih jenis tiket, bukan kotak centang (P18.15).
+- F-01.7 Tiket Express: admin mengisi estimasi saat buat tiket; persetujuan lisan tercatat otomatis; tiket langsung ke tahap Pengerjaan setelah Diterima. Express dipilih lewat pemilih jenis tiket, bukan kotak centang (P18.15), dan jenisnya tidak bisa diubah sesudah tiket dibuat (P20.2). Saklar "bayar dan serahkan sekaligus" saat Selesai hanya ada di tiket Express (P20.1).
 - F-01.8 Setelah tersimpan, halaman detail tiket terbuka dengan tombol kirim link tracking (F-05).
 - F-01.9 Admin & Pemilik bisa mengubah data tiket, termasuk nama dan nomor WA pelanggan (aturan nomor sama dengan F-01.3; nomor yang sudah dipakai pelanggan lain ditolak); tiket yang sudah memegang uang, sparepart, atau klaim garansi tidak bisa dihapus, hanya Dibatalkan (F-02.6); tiket bersih boleh dihapus permanen oleh Pemilik dan tercatat di Log Aktivitas (P18.17).
 - F-01.10 Daftar keluhan bawaan diambil dari nota landing page (index.html) per jenis perangkat.

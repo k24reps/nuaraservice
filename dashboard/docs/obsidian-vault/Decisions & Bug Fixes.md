@@ -13,6 +13,39 @@ Catatan keputusan desain penting + bug nyata yang ditemukan saat verifikasi.
 
 ## Keputusan desain
 
+### Persetujuan estimasi, Express, dan urutan tahap (L-72, 30 Nov 2026)
+Mekanisme di [[Data Layer]] (migrasi 0107). Keputusan Pemilik (P20): saklar "Bayar dan serahkan sekaligus" hanya untuk
+tiket Express, jenis tiket tak bisa diubah sesudah dibuat, langkah dipecah (mundur tahap = L-72b).
+
+- **Express = jenis tiket, bukan saklar pembayaran.** FixMaster sudah punya kata "Express" untuk jalan pintas
+  Selesai + Lunas + diambil sekaligus di Ubah Status (nama variabelnya `express`); PRD memaksudkan hal lain (jenis
+  tiket: persetujuan lisan, langsung Pengerjaan). Keduanya kini hidup berdampingan dengan syarat: jenis tiket di kolom
+  `is_express`, dan saklar lama hanya menyala bila `service.isExpress` (serah dari Lunas tetap untuk semua jenis).
+  Nama variabel `express` di `StatusModal` tetap karena artinya "bayar sekaligus"; jangan disatukan.
+- **Servis kilat lama ditutup, bukan dibiarkan.** Dulu Selesai bisa dicapai dari tahap mana pun (0089). Sekarang
+  Selesai hanya dari Pengerjaan, jadi kilat = tiket Express. Tes `services.test.ts` yang mengunci aturan lama diganti
+  dengan tabel baru; ini perubahan perilaku yang diputuskan (G-19, G-22), bukan tes yang dilemahkan.
+- **Pesan di server dan di layar satu sumber.** Pesan penolakan (AFD F-02, F-03) ditulis sama persis di kamus dan di
+  SQL; `estimateFlow.test.ts` membaca migrasi sebagai teks dan membandingkannya dengan kamus, supaya keduanya tak
+  menyimpang diam-diam.
+- **Pengerjaan terkunci tetap tampil.** Tombol tahap yang terkunci persetujuan memakai `aria-disabled` dan toast
+  syarat, bukan disembunyikan: Teknisi harus bisa membaca KENAPA belum bisa. (Catatan harness: Playwright menganggap
+  `aria-disabled` tak bisa diklik; uji memakai `click({ force: true })`, pengguna sungguhan mengetuknya biasa.)
+- **Urutan trigger = abjad.** Trigger keputusan pertama saya bernama `services_guard_estimate` dan berjalan SEBELUM
+  `services_guard_staff`: Teknisi di tiket orang lain menerima pesan keputusan, bukan pesan penugasan. Diganti nama
+  `services_validate_estimate`. Pelajaran: bila pesan dua penjaga bisa tumpang tindih, namanya menentukan mana yang
+  muncul; uji urutannya.
+- **Kartu Beranda tidak lagi menghitung semua tiket Konfirmasi.** `dashboard.alert.confirmation` diganti dua kartu
+  khusus Admin dan Pemilik (P18.22): estimasi menunggu keputusan > 2 hari, dan estimasi ditolak belum dibatalkan.
+  Dihitung dari daftar tiket terbuka di klien (`followUpCounts`), tanpa mengubah RPC `service_summary`.
+- **Temuan yang tidak diselesaikan di sini**: harga yang disepakati masih ditetapkan sebagai biaya final saat masuk
+  Konfirmasi (warisan FixMaster) sementara PRD memakai estimasi; umur memakai `updatedAt`; F-03.1 (diagnosa, lama
+  pengerjaan, "Isi estimasi") belum ada. Semuanya di Catatan IPD.
+- **Catatan pengujian**: skrip uji dibuat dengan mencoba pesan yang diharapkan di tiap langkah (61 pemeriksaan), lalu
+  kunci persetujuan dibuang sengaja dan ujinya runtuh tepat di "Konfirmasi -> Pengerjaan tanpa keputusan: ditolak".
+  Dua kali uji gagal karena kesalahan skrip sendiri (klaim JWT terakhir masih terpasang saat menguji jalur tanpa JWT,
+  dan urutan trigger di atas); keduanya diperbaiki di sumber, bukan dilonggarkan.
+
 ### Peran Teknisi ditegakkan di database (L-71b, 30 Nov 2026)
 Pasangan L-71. Mekanismenya di [[Data Layer]] (migrasi 0106); di sini keputusan dan pelajarannya.
 

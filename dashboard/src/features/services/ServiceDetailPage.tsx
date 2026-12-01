@@ -50,6 +50,8 @@ import {
   isTerminal,
   nextStatuses,
   canSetStatus,
+  canDecideEstimate,
+  estimateReadout,
   canClaimWarranty,
   isAwaitingPickup,
   warrantyDecided,
@@ -140,6 +142,9 @@ export function ServiceDetailPage() {
   // Baris BOM yang akan dihapus — menghapus memindahkan kas/stok, jadi dikonfirmasi dulu.
   const [toRemove, setToRemove] = useState<number | null>(null);
   const [statusOpen, setStatusOpen] = useState(false);
+  // Estimasi Ditolak oleh Admin/Pemilik: Ubah Status terbuka langsung di Dibatalkan (AFD F-03).
+  const [statusPreset, setStatusPreset] = useState<{ target: ServiceStatus; note: string } | null>(null);
+  const [deciding, setDeciding] = useState(false);
   const [notifyOpen, setNotifyOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [claimOpen, setClaimOpen] = useState(false);
@@ -255,7 +260,47 @@ export function ServiceDetailPage() {
   // When the only thing this role can do is take a DP (no allowed status
   // transitions, but the ticket isn't terminal), label the action accordingly
   // instead of the misleading "Update Status" — e.g. staff on a finished unit.
-  const allowedNext = nextStatuses(service.status).filter((s) => canSetStatus(role, s));
+  const readout = estimateReadout(service);
+  // Teknisi yang ditugaskan, Admin, dan Pemilik mencatat keputusan pelanggan; hanya di Konfirmasi biaya (F-03.2).
+  const showDecide = canWork && canDecideEstimate(service);
+  const decideEstimate = async (decision: 'disetujui' | 'ditolak') => {
+    if (deciding) return;
+    setDeciding(true);
+    try {
+      const now = new Date().toISOString();
+      const fresh = (await repository.get('services', service.id)) ?? service;
+      if (!canDecideEstimate(fresh)) throw new Error(t('serviceStatus.staleTicket'));
+      await repository.patch('services', service.id, {
+        estimateDecision: decision,
+        estimateDecidedAt: now,
+        estimateDecidedBy: me?.id ?? null,
+        estimateDecidedByName: me?.name ?? '',
+        updatedAt: now,
+        history: [
+          ...(fresh.history ?? []),
+          {
+            at: now,
+            status: 'edit' as const,
+            by: me?.id ?? '',
+            byName: me?.name ?? '',
+            note: t(decision === 'disetujui' ? 'estimateDecision.historyApproved' : 'estimateDecision.historyRejected'),
+            internal: true,
+          },
+        ],
+      });
+      toast.success(t('estimateDecision.saved'));
+      // Ditolak oleh Admin/Pemilik: dialog Batalkan langsung terbuka (alasan terisi).
+      if (decision === 'ditolak' && isManager) {
+        setStatusPreset({ target: 'batal', note: t('estimateDecision.cancelNote') });
+        openStatus();
+      }
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : t('estimateDecision.failed'));
+    } finally {
+      setDeciding(false);
+    }
+  };
+  const allowedNext = nextStatuses(service.status, !!service.isExpress).filter((s) => canSetStatus(role, s));
   const onlyDp = allowedNext.length === 0 && !isTerminal(service.status);
   const originTicket = service.warrantyClaimOf
     ? services.find((s) => s.id === service.warrantyClaimOf) ?? null
@@ -737,7 +782,10 @@ export function ServiceDetailPage() {
       {/* ---------- Kepala tiket ---------- */}
       <header className={cn(panel, 'flex flex-col gap-2')}>
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-          <span className="font-mono text-lg font-semibold tracking-tight">{service.serviceNo}</span>
+          <span className="inline-flex items-center gap-2">
+            <span className="font-mono text-lg font-semibold tracking-tight">{service.serviceNo}</span>
+            {service.isExpress && <Badge variant="highlight">{t('serviceFlow.express')}</Badge>}
+          </span>
           <Badge variant={STATUS_BADGE[service.status]} className="px-3 py-1 text-sm">
             {t(`statusLabel.${service.status}`)}
           </Badge>
@@ -1077,6 +1125,44 @@ export function ServiceDetailPage() {
         {/* ---------- Biaya ---------- */}
         <section className={panel}>
           <h3 className={panelTitle}>{t('serviceDetail.costLabel')}</h3>
+          {readout && (
+            <div className="mb-3 grid gap-2.5 rounded-xl bg-surface p-3 text-sm ring-1 ring-border/60" data-estimate-decision={readout.tone}>
+              <p className="m-0 flex items-start gap-2">
+                <span
+                  aria-hidden
+                  className={cn(
+                    'mt-1.5 size-2 shrink-0 rounded-full',
+                    readout.tone === 'approved' && 'bg-success-foreground',
+                    readout.tone === 'rejected' && 'bg-destructive',
+                    readout.tone === 'pending' && 'bg-warning-foreground',
+                  )}
+                />
+                <span className="[overflow-wrap:anywhere]">
+                  {interpolate(t(readout.key), {
+                    name: readout.name || '-',
+                    at: readout.at ? fmtDateTime(readout.at) : '-',
+                  })}
+                </span>
+              </p>
+              {showDecide && (
+                <div className="flex flex-wrap gap-2" role="group" aria-label={t('estimateDecision.groupAria')}>
+                  {(['disetujui', 'ditolak'] as const).map((d) => (
+                    <Button
+                      key={d}
+                      type="button"
+                      size="sm"
+                      variant={service.estimateDecision === d ? 'default' : 'outline'}
+                      aria-pressed={service.estimateDecision === d}
+                      disabled={deciding}
+                      onClick={() => void decideEstimate(d)}
+                    >
+                      {t(d === 'disetujui' ? 'estimateDecision.approve' : 'estimateDecision.reject')}
+                    </Button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
           <dl className="m-0 grid gap-2">
             <div className={costRow}>
               <dt className="text-muted-foreground">{t('serviceDetail.estimate')}</dt>
@@ -1227,8 +1313,13 @@ export function ServiceDetailPage() {
       />
       <StatusModal
         open={statusOpen}
-        onClose={() => setStatusOpen(false)}
+        onClose={() => {
+          setStatusOpen(false);
+          setStatusPreset(null);
+        }}
         service={service}
+        initialTarget={statusPreset?.target}
+        initialNote={statusPreset?.note}
         onSaved={() => setCostStale(false)}
         handover={statusHandover}
         onHandedOver={() => setDoneOpen(true)}

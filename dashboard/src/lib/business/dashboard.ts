@@ -5,7 +5,7 @@
  */
 import type { Service, Income, Expense, Wallet, InventoryItem } from '@/data/types';
 import { isInRange, localDateStr } from '@/lib/time';
-import { isUnfinished, isAwaitingPickup, visibleServices } from './services';
+import { isUnfinished, isAwaitingPickup, visibleServices, followUpReason } from './services';
 import { operatingIncomes, operatingExpenses } from './finance';
 import { stockSummary } from './stock';
 
@@ -128,25 +128,54 @@ export function serviceSummary(services: Service[], fromISO: string, toISO: stri
 }
 
 export interface Alert {
-  kind: 'confirmation' | 'out-of-stock' | 'low-stock' | 'awaiting-pickup';
+  kind: 'estimate-undecided' | 'estimate-rejected' | 'out-of-stock' | 'low-stock' | 'awaiting-pickup';
   tone: 'warning' | 'danger' | 'info' | 'accent';
   icon: string;
   count: number;
   href: string;
 }
 
+/** Jumlah tiket "perlu ditindaklanjuti" (F-03.6): estimasi tanpa keputusan > 2 hari, dan yang Ditolak. */
+export interface FollowUpCounts {
+  undecided: number;
+  rejected: number;
+}
+
+export function followUpCounts(
+  open: readonly (Pick<Service, 'status' | 'updatedAt'> & Partial<Pick<Service, 'isExpress' | 'estimateDecision'>>)[],
+  now: number = Date.now(),
+): FollowUpCounts {
+  const out: FollowUpCounts = { undecided: 0, rejected: 0 };
+  for (const s of open) {
+    const reason = followUpReason(s, now);
+    if (reason === 'undecided') out.undecided += 1;
+    if (reason === 'rejected') out.rejected += 1;
+  }
+  return out;
+}
+
 export function computeAlerts(
-  summary: Pick<ServiceSummary, 'confirmation' | 'awaitingPickup'>,
+  summary: Pick<ServiceSummary, 'awaitingPickup'>,
   inventory: InventoryItem[],
+  followUp: FollowUpCounts = { undecided: 0, rejected: 0 },
 ): Alert[] {
   const alerts: Alert[] = [];
 
-  if (summary.confirmation > 0) {
+  if (followUp.undecided > 0) {
     alerts.push({
-      kind: 'confirmation',
+      kind: 'estimate-undecided',
       tone: 'warning',
       icon: 'circle-question',
-      count: summary.confirmation,
+      count: followUp.undecided,
+      href: '/services?status=konfirmasi',
+    });
+  }
+  if (followUp.rejected > 0) {
+    alerts.push({
+      kind: 'estimate-rejected',
+      tone: 'danger',
+      icon: 'circle-xmark',
+      count: followUp.rejected,
       href: '/services?status=konfirmasi',
     });
   }
@@ -238,13 +267,14 @@ export function targetState(pct: number, pace: number): 'ok' | 'on' | 'behind' {
  */
 export function alertAges(
   open: readonly (Pick<Service, 'status' | 'pickedUp' | 'updatedAt' | 'completedAt'> &
-    Partial<Pick<Service, 'history'>>)[],
+    Partial<Pick<Service, 'history' | 'isExpress' | 'estimateDecision'>>)[],
   now: Date = new Date(),
 ): Partial<Record<Alert['kind'], number>> {
   const days = (iso: string) => Math.max(0, Math.floor((now.getTime() - Date.parse(iso)) / 86_400_000));
   const oldest = (dates: string[]) => (dates.length ? Math.max(...dates.map(days)) : undefined);
   const out: Partial<Record<Alert['kind'], number>> = {};
-  const conf = oldest(open.filter((s) => s.status === 'konfirmasi').map((s) => s.updatedAt));
+  const undecided = oldest(open.filter((s) => followUpReason(s, now.getTime()) === 'undecided').map((s) => s.updatedAt));
+  const rejected = oldest(open.filter((s) => followUpReason(s, now.getTime()) === 'rejected').map((s) => s.updatedAt));
   // completedAt kosong di baris lama/lokal: pakai entri riwayat Selesai, baru updatedAt
   // (dulu tiket yang selesai hari ini terbaca "tertua 9 hari").
   const doneAt = (s: (typeof open)[number]) =>
@@ -252,7 +282,8 @@ export function alertAges(
     s.history?.find((h) => h.status === 'selesai' || h.status === 'lunas')?.at ??
     s.updatedAt;
   const pick = oldest(open.filter(isAwaitingPickup).map(doneAt));
-  if (conf !== undefined) out.confirmation = conf;
+  if (undecided !== undefined) out['estimate-undecided'] = undecided;
+  if (rejected !== undefined) out['estimate-rejected'] = rejected;
   if (pick !== undefined) out['awaiting-pickup'] = pick;
   return out;
 }

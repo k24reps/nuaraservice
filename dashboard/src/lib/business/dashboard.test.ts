@@ -10,6 +10,7 @@ import {
   dailyRevenueTarget,
   targetState,
   alertAges,
+  followUpCounts,
 } from './dashboard';
 import type { Service, Income, Expense, Wallet, InventoryItem, ServiceHistoryEntry } from '@/data/types';
 
@@ -169,7 +170,7 @@ describe('technicianLeaderboard', () => {
 });
 
 describe('computeAlerts', () => {
-  it('flags confirmation, stock, and ready units', () => {
+  it('flags follow-up estimates, stock, and ready units', () => {
     const inv: InventoryItem[] = [
       {
         id: 'a',
@@ -215,10 +216,16 @@ describe('computeAlerts', () => {
         ...JUNE,
       ),
       inv,
+      { undecided: 2, rejected: 1 },
     );
     expect(alerts).toEqual([
       expect.objectContaining({
-        kind: 'confirmation',
+        kind: 'estimate-undecided',
+        count: 2,
+        href: '/services?status=konfirmasi',
+      }),
+      expect.objectContaining({
+        kind: 'estimate-rejected',
         count: 1,
         href: '/services?status=konfirmasi',
       }),
@@ -241,7 +248,7 @@ describe('computeAlerts', () => {
   });
 
   it('returns no alerts when all clear', () => {
-    expect(computeAlerts({ confirmation: 0, awaitingPickup: 0 }, [])).toHaveLength(0);
+    expect(computeAlerts({ awaitingPickup: 0 }, [])).toHaveLength(0);
   });
 });
 
@@ -326,7 +333,45 @@ describe('alertAges', () => {
       ],
       now,
     );
-    expect(ages).toEqual({ confirmation: 3, 'awaiting-pickup': 7 });
+    expect(ages).toEqual({ 'estimate-undecided': 3, 'awaiting-pickup': 7 });
+  });
+
+  it('estimasi Ditolak dan Disetujui: Ditolak punya umur sendiri, Disetujui tidak tampil', () => {
+    const ages = alertAges(
+      [
+        { status: 'konfirmasi', pickedUp: false, updatedAt: '2026-09-25T12:00:00Z', estimateDecision: 'ditolak' },
+        { status: 'konfirmasi', pickedUp: false, updatedAt: '2026-09-01T12:00:00Z', estimateDecision: 'disetujui' },
+      ],
+      now,
+    );
+    expect(ages).toEqual({ 'estimate-rejected': 2 });
+  });
+});
+
+describe('followUpCounts (F-03.6)', () => {
+  const now = Date.parse('2026-09-27T12:00:00Z');
+  const t = (over: Record<string, unknown>) => ({ status: 'konfirmasi' as const, updatedAt: '2026-09-27T08:00:00Z', ...over });
+
+  it('tanpa keputusan: baru lewat 2 hari yang dihitung', () => {
+    expect(followUpCounts([t({ updatedAt: '2026-09-25T13:00:00Z' })], now)).toEqual({ undecided: 0, rejected: 0 }); // 47 jam
+    expect(followUpCounts([t({ updatedAt: '2026-09-25T11:00:00Z' })], now)).toEqual({ undecided: 1, rejected: 0 }); // 49 jam
+  });
+
+  it('Ditolak dihitung berapa pun umurnya selama tiket masih di Konfirmasi biaya', () => {
+    expect(followUpCounts([t({ estimateDecision: 'ditolak' })], now)).toEqual({ undecided: 0, rejected: 1 });
+  });
+
+  it('Disetujui, tahap lain, dan tiket yang sudah dibatalkan tidak dihitung', () => {
+    expect(
+      followUpCounts(
+        [
+          t({ estimateDecision: 'disetujui', updatedAt: '2026-09-01T00:00:00Z' }),
+          t({ status: 'pengerjaan', updatedAt: '2026-09-01T00:00:00Z' }),
+          t({ status: 'batal', estimateDecision: 'ditolak' }),
+        ],
+        now,
+      ),
+    ).toEqual({ undecided: 0, rejected: 0 });
   });
 });
 

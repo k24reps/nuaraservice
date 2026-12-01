@@ -90,7 +90,7 @@ import { SparepartPickerModal } from './SparepartPickerModal';
 import type { Service, ServiceSparepart, ServiceStatus } from '@/data/types';
 import { useT, type TranslationKey } from '@/i18n';
 import { interpolate } from '@/lib/business/notify';
-import { PICKUP_NOTE, UNPICK_NOTE } from '@/lib/business/services';
+import { PICKUP_NOTE, UNPICK_NOTE, followUpReason } from '@/lib/business/services';
 
 /**
  * Kartu di <=1024px, daftar baris di layar yang lebih lebar (DBD bagian 4,
@@ -722,6 +722,21 @@ export function ServicesPage() {
     );
   };
 
+  // "Perlu ditindaklanjuti" (F-03.6): estimasi menunggu keputusan > 2 hari, atau Ditolak tetapi belum dibatalkan.
+  const renderFollowUp = (s: Service) => {
+    const reason = followUpReason(s);
+    if (!reason) return null;
+    return (
+      <span
+        className="mt-1 flex items-center gap-1.5 whitespace-nowrap text-xs font-semibold leading-snug text-warning-foreground"
+        data-follow-up={reason}
+      >
+        <span aria-hidden className="size-2 shrink-0 rounded-full bg-warning-foreground" />
+        {t('serviceFlow.followUp')}
+      </span>
+    );
+  };
+
   // Lencana status yang bisa diklik untuk mengubah status; sama di kedua tampilan.
   // Margin negatif = padding, jadi lencananya sejajar tepi lajur; pensil hanya
   // tampil saat hover atau fokus keyboard.
@@ -1340,6 +1355,11 @@ export function ServicesPage() {
                         {s.serviceNo}
                       </Link>
                       <small className="block text-xs text-muted-foreground">{fmtDate(localDateOf(s.createdAt))}</small>
+                      {s.isExpress && (
+                        <Badge variant="highlight" className="mt-1">
+                          {t('serviceFlow.express')}
+                        </Badge>
+                      )}
                     </div>
                     {cols.has('customer') && (
                       <div
@@ -1430,6 +1450,7 @@ export function ServicesPage() {
                     {renderStatus(s)}
                     {renderPickup(s)}
                     {renderStall(s)}
+                    {renderFollowUp(s)}
                   </div>
                   {cols.has('cost') && (
                     <div className="whitespace-nowrap text-right text-sm [grid-area:cost] @max-[861px]/svc:text-left">
@@ -1462,6 +1483,7 @@ export function ServicesPage() {
                   >
                     {s.serviceNo}
                   </Link>
+                  {s.isExpress && <Badge variant="highlight">{t('serviceFlow.express')}</Badge>}
                   {renderStatus(s)}
                 </div>
                 <div className="min-w-0 [overflow-wrap:anywhere]">
@@ -1481,6 +1503,7 @@ export function ServicesPage() {
                     </small>
                   )}
                   {renderStall(s)}
+                  {renderFollowUp(s)}
                 </div>
                 <div className="flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground [overflow-wrap:anywhere] [&_svg]:size-3.5 [&_svg]:shrink-0">
                   <span className="inline-flex min-w-0 items-center gap-1.5 font-semibold text-foreground">

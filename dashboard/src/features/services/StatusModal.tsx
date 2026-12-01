@@ -55,7 +55,7 @@ import { isCloudMode } from '@/stores/demo';
 import type { Service, ServiceStatus } from '@/data/types';
 import { interpolate } from '@/lib/business/notify';
 import type { TranslationKey } from '@/i18n';
-import { PICKUP_NOTE } from '@/lib/business/services';
+import { PICKUP_NOTE, approvalBlocker } from '@/lib/business/services';
 import { historyKind } from '@/lib/business/services';
 
 /** Sub-actions this modal hosts. It is the single hub for all financial input. */
@@ -75,6 +75,13 @@ interface StatusModalProps {
   handover?: boolean;
   /** Dipanggil setelah unit dilunasi SEKALIGUS ditandai diambil (panel serah). */
   onHandedOver?: () => void;
+  /**
+   * Buka langsung dengan tahap tujuan terpilih, dan catatan terisi. Dipakai saat
+   * estimasi Ditolak oleh Admin/Pemilik: dialog Batalkan terbuka dengan alasan
+   * "Estimasi ditolak pelanggan" (AFD F-03). Hanya berlaku bila tahapnya diizinkan.
+   */
+  initialTarget?: ServiceStatus;
+  initialNote?: string;
 }
 
 const MODE_LABELS: Record<Mode, TranslationKey> = {
@@ -91,6 +98,8 @@ export function StatusModal({
   initialMode = 'status',
   handover = false,
   onHandedOver,
+  initialTarget,
+  initialNote,
 }: StatusModalProps) {
   const me = useSessionStore((s) => s.currentEmployee);
   const role = me?.role ?? 'karyawan';
@@ -131,6 +140,8 @@ export function StatusModal({
   const [express, setExpress] = useState(false);
   // Diterapkan setelah helper di bawah terdefinisi (render berikutnya).
   const [pendingHandover, setPendingHandover] = useState(false);
+  // Tahap tujuan yang dipilih otomatis saat dibuka (Ditolak -> Batalkan), lewat onTargetChange.
+  const [pendingTarget, setPendingTarget] = useState<ServiceStatus | ''>('');
   // Batal: indeks part stok yang terpakai (tidak dikembalikan ke rak).
   const [consumedParts, setConsumedParts] = useState<ReadonlySet<number>>(new Set());
   // Koreksi sub-action
@@ -140,7 +151,7 @@ export function StatusModal({
   const [busy, setBusy] = useState(false);
 
   // Available sub-actions depend on status + role.
-  const allowed = service ? nextStatuses(service.status).filter((s) => canSetStatus(role, s)) : [];
+  const allowed = service ? nextStatuses(service.status, !!service.isExpress).filter((s) => canSetStatus(role, s)) : [];
   const canDp = service ? !isTerminal(service.status) : false;
   const canKoreksi = service ? service.status === 'lunas' && isManager : false;
   const modes: Mode[] = [];
@@ -166,7 +177,7 @@ export function StatusModal({
       setMode(startMode);
       setTarget('');
       setFinalCost(service.finalCost ? fmtRpInput(String(service.finalCost)) : '');
-      setNote('');
+      setNote(initialNote ?? '');
       setHandling('');
       setWarrantyService('');
       setPartDays(service.spareparts.map((p) => (p.warrantyDays != null ? String(p.warrantyDays) : '')));
@@ -183,6 +194,7 @@ export function StatusModal({
       setConsumedParts(new Set());
       setExpress(false);
       setPendingHandover(handover && service.status === 'selesai' && canSetStatus(role, 'lunas'));
+      setPendingTarget(initialTarget && allowed.includes(initialTarget) ? initialTarget : '');
       setCorrectAmount(service.finalCost ? fmtRpInput(String(service.finalCost)) : '');
       setCorrectWalletId(defaultWallet());
     }
@@ -202,8 +214,10 @@ export function StatusModal({
   // Pelunasan terjadi di modal ini: Lunas biasa, atau Selesai + "langsung lunas".
   // "Langsung lunas & diambil": dari Selesai (servis ditunggu), atau saat
   // melunasi unit yang belum diambil — keduanya berakhir di panel serah unit.
+  // Saklar di tahap Selesai hanya untuk tiket Express (P20.1); serah unit dari Lunas semua jenis.
   const canExpress =
-    (target === 'selesai' && canSetStatus(role, 'lunas')) || (target === 'lunas' && !service.pickedUp);
+    (target === 'selesai' && !!service.isExpress && canSetStatus(role, 'lunas')) ||
+    (target === 'lunas' && !service.pickedUp);
   const paying = target === 'lunas' || (target === 'selesai' && canExpress && express);
   const warrantyPresets = getWarrantyPresets();
   // Part stok yang masih dipegang tiket — yang bisa dipilih nasibnya saat Batal.
@@ -255,6 +269,10 @@ export function StatusModal({
     setPendingHandover(false);
     onTargetChange('lunas');
     setExpress(true);
+  }
+  if (pendingTarget) {
+    setPendingTarget('');
+    onTargetChange(pendingTarget);
   }
 
   // --- Split payment editing helpers (UI-local) ---
@@ -313,6 +331,7 @@ export function StatusModal({
       if (
         fresh &&
         (fresh.status !== service.status ||
+          (fresh.estimateDecision ?? null) !== (service.estimateDecision ?? null) ||
           fresh.downPayment !== service.downPayment ||
           JSON.stringify(fresh.spareparts) !== JSON.stringify(service.spareparts))
       ) {
@@ -895,19 +914,25 @@ export function StatusModal({
               <span className={label}>{t('serviceStatus.target')}</span>
               {workTargets.length > 0 && (
                 <div className="grid grid-cols-[repeat(auto-fill,minmax(min(11rem,100%),1fr))] gap-2">
-                  {workTargets.map((s) => (
+                  {workTargets.map((s) => {
+                    // Terkunci sampai estimasi Disetujui (F-03.3): tombol tetap tampil agar
+                    // alasannya terbaca, tetapi ketukan menjelaskan syaratnya (F-03.7).
+                    const lock = approvalBlocker(service, s);
+                    return (
                     <button
                       key={s}
                       type="button"
                       role="radio"
                       aria-checked={target === s}
-                      className={channel(s, target === s)}
-                      onClick={() => onTargetChange(s)}
+                      aria-disabled={lock ? true : undefined}
+                      className={cn(channel(s, target === s), lock && 'opacity-60')}
+                      onClick={() => (lock ? toast.warning(t(lock)) : onTargetChange(s))}
                     >
                       <span aria-hidden className={cn('size-2 shrink-0 rounded-full', DOT[STATUS_BADGE[s]])} />
                       {t(`statusLabel.${s}`)}
                     </button>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
               {allowed.includes('batal') && (
