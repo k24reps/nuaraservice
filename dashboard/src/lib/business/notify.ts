@@ -7,6 +7,7 @@ import type { Service, Organization } from '@/data/types';
 import { fmtRp } from '@/lib/format';
 import { fmtDate, localDateOf } from '@/lib/time';
 import { validateReviewUrl } from './settingsFields';
+import { displayIdPhone } from './phone';
 import { STATUS_LABELS, discountOf, netCost, partWarranties, warrantyDecided } from './services';
 import { serviceMoney, type ServiceMoneyKey } from './receiptContent';
 
@@ -297,6 +298,7 @@ export type ReceiptLineKey =
   | 'date'
   | 'serviceNo'
   | 'customer'
+  | 'customerPhone'
   | 'device'
   | 'imei'
   | 'condition'
@@ -352,8 +354,17 @@ export function serviceReceiptLines(service: Service): ReceiptLine[] {
   lines.push(
     { key: 'serviceNo', label: 'No. Servis', value: service.serviceNo, group: 'identitas' },
     { key: 'customer', label: 'Pelanggan', value: service.customerName, group: 'unit' },
-    { key: 'device', label: 'Perangkat', value: service.device, group: 'unit' },
   );
+  // Nomor WA pelanggan (L-78, P18.10): bukti nomor mana yang dihubungi toko. Teknisi tak membaca
+  // nomor (L-71b), jadi untuk mereka baris ini kosong dan tak tercetak.
+  if (service.customerPhone?.trim())
+    lines.push({
+      key: 'customerPhone',
+      label: 'No. WA',
+      value: displayIdPhone(service.customerPhone),
+      group: 'unit',
+    });
+  lines.push({ key: 'device', label: 'Perangkat', value: service.device, group: 'unit' });
   // Bukti "unit seperti apa yang saya titipkan" — nomor seri & kondisi fisik.
   if (service.deviceSerial)
     lines.push({ key: 'imei', label: 'IMEI/SN', value: service.deviceSerial, group: 'unit' });

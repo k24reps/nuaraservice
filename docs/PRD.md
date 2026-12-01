@@ -148,7 +148,7 @@ Prioritas: P0 = wajib rilis, P1 = sebaiknya ada, P2 = jika sempat. Karena rilis 
 
 **F-06 Cetak tanda terima**
 - F-06.1 Format thermal 58 mm dan 80 mm; ukuran dipilih Pemilik di Pengaturan.
-- F-06.2 Isi: logo, nama, alamat workshop, WA workshop, nomor tiket, tanggal, nama + WA pelanggan, perangkat, keluhan, kelengkapan, kondisi fisik, QR link tracking, S&K dan teks pemberitahuan privasi dari Pengaturan (dikosongkan jika belum diisi). Tanpa password/pola, tanpa kolom tanda tangan.
+- F-06.2 Isi: logo, nama, alamat workshop, WA workshop, nomor tiket, tanggal, nama + WA pelanggan (berbentuk lokal, 0812 3456 7890; P28.1), perangkat, keluhan, kelengkapan, kondisi fisik, QR link tracking, S&K dan teks pemberitahuan privasi dari Pengaturan (blok berjudul "PRIVASI" di bawah S&K; judul dan blok tidak dicetak jika belum diisi; P28.2), baris uang dengan diskon, tanpa rincian pembayaran per tanggal dan akun kas. Tanpa password/pola, tanpa kolom tanda tangan.
 - F-06.3 Bisa dicetak dari laptop/PC (printer USB) dan HP Android (printer Bluetooth lewat aplikasi perantara RawBT).
 - F-06.4 Cetak ulang bebas dari detail tiket.
 - F-06.5 Kasus gagal: printer tidak merespons -> tanda terima tetap bisa dicetak ulang kapan saja; link tetap bisa dikirim lewat WA.

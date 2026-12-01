@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canonicalIdPhone } from './phone';
+import { canonicalIdPhone, displayIdPhone } from './phone';
 import { normalizePhone } from './customers';
 
 describe('canonicalIdPhone (F-01.3, L-75)', () => {
@@ -56,5 +56,21 @@ describe('canonicalIdPhone (F-01.3, L-75)', () => {
 
   it('pencocokan pelanggan tetap menyamakan nomor lama 08xx dengan bentuk simpan baru', () => {
     expect(normalizePhone(canonicalIdPhone('0812 3456 7890') as string)).toBe(normalizePhone('081234567890'));
+  });
+});
+
+describe('displayIdPhone (nota, L-78, P28.1)', () => {
+  it('nomor seragam dicetak berbentuk lokal, empat digit per kelompok', () => {
+    expect(displayIdPhone('6281234567890')).toBe('0812 3456 7890');
+    expect(displayIdPhone('628123456789')).toBe('0812 3456 789');
+    expect(displayIdPhone('62812345678')).toBe('0812 3456 78');
+  });
+  it('nomor lama 08xx dan +62 dibaca sama', () => {
+    expect(displayIdPhone('081234567890')).toBe('0812 3456 7890');
+    expect(displayIdPhone('+62 812-3456-7890')).toBe('0812 3456 7890');
+  });
+  it('nomor yang tak bisa diseragamkan dicetak apa adanya (dipangkas)', () => {
+    expect(displayIdPhone('  12345 ')).toBe('12345');
+    expect(displayIdPhone('021-555')).toBe('021-555');
   });
 });

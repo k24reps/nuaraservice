@@ -22,3 +22,14 @@ export function canonicalIdPhone(input: string): string | null {
   }
   return null;
 }
+
+/**
+ * Nomor untuk dibaca orang di kertas (nota, L-78, P28.1): 0812 3456 7890. Nomor yang bisa
+ * diseragamkan dicetak berbentuk lokal, empat digit per kelompok; yang tidak (data lama yang
+ * aneh) dicetak apa adanya, dipangkas, supaya nota tak pernah mengubah nomor jadi sesuatu yang lain.
+ */
+export function displayIdPhone(input: string): string {
+  const canon = canonicalIdPhone(input);
+  if (!canon) return input.trim();
+  return ('0' + canon.slice(2)).replace(/(\d{4})(?=\d)/g, '$1 ');
+}

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { openReceiptWindow, receiptPreviewHtml, serviceReceiptDoc } from './printReceipt';
+import { receiptStyle } from './receiptStyle';
 import {
   BASE_FONT_DOTS,
   MONO_ADVANCE_EM,
@@ -606,5 +607,96 @@ describe('serviceReceiptDoc: Syarat & Ketentuan', () => {
   it('bahasa Inggris memakai kamus sendiri', () => {
     useSettingsStore.setState({ language: 'en' });
     expect(text(body(svc({}), { terms }))).toContain('By leaving the device, you agree to the Terms version');
+  });
+});
+
+// L-78 (P18.10, P28): nomor WA pelanggan, blok privasi, dan baris diskon pada nota 58 dan 80 mm.
+describe('serviceReceiptDoc: nomor WA, privasi, diskon (L-78)', () => {
+  const orgPaper = (paperWidth: number, privacyNotice?: string) =>
+    ({ ...org, settings: { receipt: { paperWidth }, ...(privacyNotice !== undefined ? { privacyNotice } : {}) } }) as unknown as Organization;
+  // Pak Budi: biaya 450.000, DP 100.000, diskon 25.000 -> tagihan 425.000, sisa 325.000.
+  const budi = (over: Partial<Service> = {}) =>
+    svc({ customerName: 'Pak Budi', customerPhone: '6281234567890', status: 'selesai', finalCost: 450000, downPayment: 100000, discount: 25000, ...over } as Partial<Service>);
+  const rows = (s: Service, o: Organization) => {
+    const el = document.createElement('div');
+    el.innerHTML = serviceReceiptDoc(s, o, 'https://app.test').body;
+    return [...el.querySelectorAll('tr')].map((tr) => ({
+      k: ((tr.querySelector('.k') ?? tr.querySelector('td'))?.textContent ?? '').trim(),
+      v: ((tr.querySelector('.v') ?? tr.querySelector('td:last-child'))?.textContent ?? '').replace(/\u00a0/g, ' ').trim(),
+      stacked: tr.classList.contains('stack'),
+      strong: tr.classList.contains('strong'),
+    }));
+  };
+
+  for (const width of [58, 80]) {
+    it(`simulasi Pak Budi di ${width} mm: nomor lokal, Biaya, Diskon, DP, Sisa ditebalkan`, () => {
+      const r = rows(budi(), orgPaper(width));
+      const at = (k: string) => r.find((x) => x.k === k);
+      expect(at('No. WA')?.v).toBe('0812 3456 7890');
+      expect(at('No. WA')?.stacked).toBe(false);
+      expect(at('Biaya')?.v).toMatch(/450\.000/);
+      expect(at('Diskon')?.v).toMatch(/25\.000/);
+      expect(at('DP')?.v).toMatch(/100\.000/);
+      expect(at('Sisa')?.v).toMatch(/325\.000/);
+      expect(at('Sisa')?.strong).toBe(true);
+      // Urutan uang: Biaya, Diskon, DP, Sisa.
+      const money = r.map((x) => x.k).filter((k) => ['Biaya', 'Diskon', 'DP', 'Sisa'].includes(k));
+      expect(money).toEqual(['Biaya', 'Diskon', 'DP', 'Sisa']);
+    });
+  }
+
+  it('rincian pembayaran per tanggal dan akun kas tidak dicetak', () => {
+    const t = text(serviceReceiptDoc(budi({ history: [{ status: 'selesai', note: 'Dibayar tunai ke Kas Toko 3 Des' } as never] }), org, 'https://app.test').body);
+    expect(t).not.toMatch(/Kas Toko|tunai|BCA|Dibayar/i);
+  });
+
+  it('nomor WA kosong (Teknisi tak membaca nomor) tidak mencetak baris', () => {
+    const t = text(serviceReceiptDoc(budi({ customerPhone: '' }), org, 'https://app.test').body);
+    expect(t).not.toContain('No. WA');
+  });
+
+  it('nomor lama bergaya 08xx dicetak sama; nomor aneh dicetak apa adanya', () => {
+    const at = (p: string) => rows(budi({ customerPhone: p }), org).find((x) => x.k === 'No. WA')?.v;
+    expect(at('081234567890')).toBe('0812 3456 7890');
+    expect(at('  12345  ')).toBe('12345');
+  });
+
+  it('teks privasi: blok berjudul PRIVASI di bawah S&K, hanya bila diisi', () => {
+    const withTerms = (o: Organization) =>
+      serviceReceiptDoc(svc({}), o, 'https://app.test', [], {
+        terms: { version: '2026-01-01' } as never,
+      }).body;
+    const filled = withTerms(orgPaper(58, 'Data dipakai untuk servis saja.'));
+    const el = document.createElement('div');
+    el.innerHTML = filled;
+    const label = [...el.querySelectorAll('.block-label')].find((e) => e.textContent === 'PRIVASI');
+    expect(label).toBeTruthy();
+    expect(label!.nextElementSibling?.textContent).toBe('Data dipakai untuk servis saja.');
+    expect(filled.indexOf('class="fine"')).toBeLessThan(filled.indexOf('PRIVASI'));
+    for (const blank of [undefined, '', '   ']) {
+      const body = withTerms(orgPaper(58, blank));
+      expect(body).not.toContain('PRIVASI');
+      expect(body).not.toContain('block-label">' + '</p>');
+    }
+  });
+
+  it('teks privasi dipecah per baris dan di-escape; tiket batal tetap memuatnya', () => {
+    const o = orgPaper(80, 'Baris satu\n<b>dua</b>');
+    const body = serviceReceiptDoc(svc({ status: 'batal', downPayment: 0 } as Partial<Service>), o, 'https://app.test').body;
+    expect(body).toContain('Baris satu\n&lt;b&gt;dua&lt;/b&gt;');
+    expect(body).toContain('PRIVASI');
+  });
+
+  it('tanpa warna: blok privasi dan baris baru tak membawa warna atau latar', () => {
+    const body = serviceReceiptDoc(budi(), orgPaper(58, 'Teks privasi'), 'https://app.test').body;
+    // SVG QR memakai #000000 (hitam murni, sah); sisanya tak boleh membawa warna sama sekali.
+    const withoutQr = body.replace(/<svg[\s\S]*?<\/svg>/g, '');
+    expect(withoutQr).not.toMatch(/color|background|#[0-9a-f]{3,6}|rgb\(|gray|grey/i);
+    // Gaya cetak: semua warna hanya #000 atau #fff, tanpa abu (head termal hanya dua keadaan).
+    const css = receiptStyle(paperSpec(58));
+    const colors = css.match(/#[0-9a-fA-F]{3,8}\b/g) ?? [];
+    expect(colors.length).toBeGreaterThan(0);
+    expect(colors.every((c) => c === '#000' || c === '#fff')).toBe(true);
+    expect(css).not.toMatch(/rgba?\(|\bgr[ae]y\b/i);
   });
 });

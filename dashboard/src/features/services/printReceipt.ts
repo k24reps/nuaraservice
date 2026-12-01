@@ -6,6 +6,7 @@ import {
   type ReceiptLine,
 } from '@/lib/business/notify';
 import { qrMatrix, qrSvg } from '@/lib/qr';
+import { cleanPrivacyNotice } from '@/lib/business/settingsFields';
 import { fmtDate, localDateOf } from '@/lib/time';
 import { openPrintWindow, buildPrintDocument, escapeHtml } from '@/lib/print';
 import {
@@ -86,6 +87,7 @@ const LINE_LABEL: Partial<Record<ReceiptLine['key'], TranslationKey>> = {
   date: 'receipt.line.date',
   serviceNo: 'receipt.line.serviceNo',
   customer: 'receipt.line.customer',
+  customerPhone: 'receipt.line.customerPhone',
   device: 'receipt.line.device',
   imei: 'receipt.line.imei',
   condition: 'receipt.line.condition',
@@ -349,6 +351,8 @@ export function serviceReceiptDoc(
   // Kertas batal sudah berkotak BATAL; salinannya tak perlu penanda kedua.
   const reprint = opts.reprint && !cancelled ? reprintMarkHtml(reprintStamp(opts.now ?? new Date())) : '';
   const note = (org.settings?.publicNote ?? '').trim();
+  // Teks privasi dari Pengaturan (L-70). Kosong = tanpa judul dan tanpa blok (L-78, P28.2).
+  const privacy = cleanPrivacyNotice(org.settings?.privacyNotice);
   const paper = paperSpec(paperWidthOf(org));
   const garansi = rowsFor(lines, 'garansi', paper);
   // Kertas yang sama dicetak saat unit diterima, siap, dan diserahkan: judul
@@ -383,6 +387,9 @@ export function serviceReceiptDoc(
     note ? `<div class="note">${escapeHtml(note)}</div>` : '',
     plan.signature ? signBoxHtml() : '',
     cancelled ? '' : `<div class="fine">${fine}${terms ? termsLineHtml(terms) : ''}</div>`,
+    privacy
+      ? `<div class="block"><p class="block-label">${escapeHtml(receiptText('receipt.block.privacy'))}</p><div class="note">${escapeHtml(privacy)}</div></div>`
+      : '',
   ])}`,
   };
 }

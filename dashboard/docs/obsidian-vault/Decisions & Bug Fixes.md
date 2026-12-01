@@ -220,6 +220,16 @@ tab terpisah yang bersyarat link.
 - **Ingatan daftar mengembalikan saringan.** Sesudah membuka kartu "link belum dikirim" lalu mengirim pesan, kembali ke menu
   Servis menampilkan daftar tersaring (kosong) karena ingatan sesi; skrip uji kini melepas chip saringan sebelum membuka tiket.
 
+### Nota: nomor WA dan privasi tanpa migrasi (L-78, 1 Des 2026)
+Keputusan Pemilik (P28): nomor berbentuk lokal; teks privasi blok berjudul di bawah S&K.
+
+- **Nota dirakit di klien, jadi tidak ada migrasi.** Nomor memakai `customerPhone` yang sudah ada; untuk Teknisi nilainya kosong sejak L-71b,
+  sehingga barisnya otomatis tak tercetak tanpa aturan peran tambahan di nota.
+- **`displayIdPhone` mencetak, tidak mengubah data.** Nomor yang bisa diseragamkan dicetak 0812 3456 7890; yang tidak dicetak apa adanya,
+  supaya kertas tak pernah memuat nomor yang berbeda dari yang tersimpan.
+- **Pemeriksaan "tanpa abu" harus tahu kekecualiannya**: SVG QR berisi `#000000` (hitam murni) dan `<hr>` punya `color` bawaan browser (abu) yang
+  tak menggambar apa pun; garis nota `#000`. Asersi memeriksa CSS cetak (hanya #000/#fff) dan warna terhitung elemen yang menggambar.
+
 ### Halaman lacak: yang tak boleh dibaca pelanggan tidak dikirim (L-77, 1 Des 2026)
 Mekanisme di [[Data Layer]] (migrasi 0114). Keputusan Pemilik (P27): riwayat hanya tahap + waktu; Rute memakai alamat bila titik
 kosong; link mati 30 hari sesudah yang lebih akhir antara garansi terpanjang dan hari Diambil.
