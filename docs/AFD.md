@@ -171,13 +171,14 @@ flowchart TD
 **Pemicu:** Admin/Pemilik menekan tombol "Kirim link tracking" (Diterima), "Kabari siap diambil" (Selesai), atau "Minta ulasan" (Diambil); Teknisi tidak melihat tombol ini.
 **Alur utama:**
 1. Sistem menyusun pesan dari template + nomor tiket + link tracking (atau link ulasan).
-2. Sistem mencatat jenis pesan, staf, waktu; lalu membuka `wa.me/<62xx>?text=...` di tab baru.
-3. Staf menekan kirim di WhatsApp; penanda "Link belum dikirim" hilang dari S-04.
+2. Sistem mencatat jenis pesan, staf, waktu (riwayat internal tiket: "Pesan <jenis> dikirim", mis. "Pesan Selesai dikirim" oleh Admin Sari); lalu membuka `wa.me/<62xx>?text=...` di tab baru. Pencatatan mendahului pembukaan WhatsApp (L-76).
+3. Staf menekan kirim di WhatsApp; penanda "Link belum dikirim" hilang dari S-06 dan kartu S-03 begitu pesan Diterima tercatat. Penanda hanya hilang lewat pengiriman dari aplikasi (P26.1), dan hanya tiket yang belum diambil dan belum dibatalkan yang ditandai; tiket dari sebelum fitur ini dianggap sudah dikabari.
+4. Kartu S-03 "tiket, link tracking belum dikirim" (hitungan, dengan umur tertua) membuka S-04 dengan saringan "Link belum dikirim" (chip yang bisa dilepas). Penanda "Link belum dikirim" tampil di detail tiket S-06 untuk Admin dan Pemilik.
 
 **Alur alternatif / gagal:**
-- Link ulasan belum diisi -> tombol "Minta ulasan" tidak tampil; Pemilik melihat "Isi link ulasan Google di Pengaturan."
-- WhatsApp tidak terbuka -> tombol "Salin pesan" menyalin teks lengkap.
-- Koneksi putus -> pencatatan gagal: "Belum tercatat. Cek koneksi, lalu tekan lagi."
+- Link ulasan belum diisi -> tab "Minta ulasan" tidak tampil; Pemilik melihat "Isi link ulasan Google di Pengaturan." di dialog WhatsApp (L-76, P26.2). "Minta ulasan" adalah tab terpisah; pesan "Diambil" tetap ucapan terima kasih dan garansi.
+- WhatsApp tidak terbuka -> tombol "Salin pesan" menyalin teks lengkap (notifikasi "Pesan disalin"; bila gagal "Gagal menyalin pesan"). Menyalin tidak dihitung sebagai terkirim.
+- Koneksi putus -> pencatatan gagal: "Belum tercatat. Cek koneksi, lalu tekan lagi." (WhatsApp tidak dibuka).
 
 ### F-06 Cetak tanda terima
 **Layar:** S-06, S-08

@@ -190,6 +190,36 @@ Mekanisme di [[Data Layer]] (migrasi 0112). Keputusan Pemilik (P25): draf 24 jam
 - **Sesi habis tidak menghapus draf.** Draf sengaja dibiarkan saat keluar, karena PRD meminta pulih sesudah masuk lagi; batasnya
   24 jam, Kosongkan, atau tiket tersimpan. Konsekuensinya nama dan nomor WA pelanggan ada di browser komputer konter.
 
+### Kabar WA: catat dulu, penanda dari keadaan tiket (L-76, 1 Des 2026)
+Mekanisme di [[Data Layer]] (migrasi 0113). Keputusan Pemilik (P26): penanda hanya hilang lewat kirim dari aplikasi; "Minta ulasan"
+tab terpisah yang bersyarat link.
+
+- **Catat sebelum membuka WhatsApp.** AFD meminta pencatatan mendahului `wa.me`. Bila pencatatan gagal (koneksi putus), WhatsApp
+  tidak dibuka dan staf diberi tahu; kebalikannya (buka dulu, catat sesudahnya) membuat penanda tetap "belum dikirim" untuk
+  pesan yang sebenarnya sudah dikirim. Harganya: pengiriman kini butuh koneksi, dan `window.open` terjadi sesudah await, yang
+  bisa dihalangi penghalang pop-up Safari; "Salin pesan" adalah jalan keluarnya (PRD F-05.6).
+- **Penanda dari kolom, bukan dari riwayat.** Daftar tiket tidak memuat riwayat (menghemat egress), jadi "Link belum dikirim"
+  tak bisa dihitung dari entri riwayat untuk kartu Beranda. Kolom `link_sent_at` menjawabnya; riwayat tetap menyimpan siapa dan
+  kapan untuk tiap pesan, termasuk yang bukan Diterima.
+- **Data lama dianggap sudah dikabari, sekali saja.** Tanpa pengisian awal, kartu Beranda memuat seluruh tiket lama. Pengisian
+  itu semula `update ... where link_sent_at is null` tanpa syarat, yang kalau migrasi dijalankan ulang kelak akan menandai tiket
+  BARU yang belum dikirimi link sebagai terkirim. Kini dibungkus pemeriksaan "kolom baru dibuat"; uji simulasi menjalankan
+  migrasi ulang di tengah uji, dan kontrol negatif (pengisian tak bersyarat) gagal sesuai harapan.
+- **Pesan ulasan terpisah.** Menambahkan baris ulasan ke template `diambil` tidak menjangkau Pemilik yang sudah menyunting pesan
+  itu (override disimpan per kunci), dan memaksa semua pelanggan yang mengambil unit menerima ajakan ulasan. Template sendiri
+  yang bersyarat link menjaga pesan Diambil utuh. Konsekuensi: delapan template di editor Pengaturan.
+- **Tanpa tombol "tandai sudah dikabari".** Pilihan Pemilik: penanda hanya hilang lewat pengiriman dari aplikasi. Tiket yang
+  pelanggannya dikabari langsung tetap ditandai sampai diambil atau dibatalkan (`isLinkUnsent` berhenti menghitungnya).
+- **Uji yang lulus karena alasan lain.** "Teknisi tak bisa mencatat pengiriman" pertama kali memakai tiket yang belum
+  ditugaskan, jadi ditolak penjaga penugasan (`services_guard_staff`) dan lulus walau aturan baru dibuang. Kontrol negatif
+  menangkapnya; ujinya diganti tiket milik Rizal sendiri dengan pesan aturan baru. Pelajaran yang sama dengan L-72b: bila dua
+  penjaga bisa menolak hal yang sama, uji harus memilih kasus yang hanya bisa ditolak oleh yang diuji.
+- **Mode demo memblokir kirim WhatsApp.** `/demo` menyalakan `demoGuard` yang menampilkan toast bawaan FixMaster dan berhenti
+  sebelum apa pun; skrip browser mematikan bendera itu dan menangkap URL lewat `window.open`. Popup sungguhan tak bisa dipakai
+  karena rute luar sengaja diblokir (halamannya menjadi `chrome-error://`).
+- **Ingatan daftar mengembalikan saringan.** Sesudah membuka kartu "link belum dikirim" lalu mengirim pesan, kembali ke menu
+  Servis menampilkan daftar tersaring (kosong) karena ingatan sesi; skrip uji kini melepas chip saringan sebelum membuka tiket.
+
 ### Peran Teknisi ditegakkan di database (L-71b, 30 Nov 2026)
 Pasangan L-71. Mekanismenya di [[Data Layer]] (migrasi 0106); di sini keputusan dan pelajarannya.
 

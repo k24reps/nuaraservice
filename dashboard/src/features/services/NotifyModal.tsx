@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Link2, Printer } from 'lucide-react';
+import { Copy, Link2, Printer } from 'lucide-react';
 import { Button } from '@/components/dens/button';
-import { Field } from '@/components/dens/field';
+import { Field, FormMessage } from '@/components/dens/field';
 import { FormDialog } from '@/components/dens/form-dialog';
 import { Textarea } from '@/components/dens/textarea';
 import { WhatsAppIcon } from '@/components/dens/whatsapp-icon';
@@ -13,8 +13,11 @@ import {
   WA_TEMPLATE_LABELS,
   type WaTemplateKey,
 } from '@/lib/business/notify';
+import { visibleWaTemplateKeys } from '@/lib/business/waLog';
+import { repository } from '@/data';
+import { recordWaSend } from '@/data/waSend';
 import { useServicePrint } from './useServicePrint';
-import { getWaTemplateOverrides } from '@/config/orgConfig';
+import { getReviewUrl, getWaTemplateOverrides } from '@/config/orgConfig';
 import { toast } from '@/stores/toast';
 import { demoGuard } from '@/stores/demo';
 import { useSessionStore } from '@/stores/session';
@@ -35,6 +38,7 @@ type TemplateKey = WaTemplateKey;
 export function NotifyModal({ open, onClose, service, initialTemplate }: NotifyModalProps) {
   const t = useT();
   const org = useSessionStore((s) => s.org);
+  const me = useSessionStore((s) => s.currentEmployee);
   const { trackCode, trackLink, print: printReceipt } = useServicePrint(service);
   const [templateKey, setTemplateKey] = useState<TemplateKey>(initialTemplate ?? 'selesai');
   // Dibuka dari panel tiket baru / serah unit: mulai di template momen itu.
@@ -44,8 +48,13 @@ export function NotifyModal({ open, onClose, service, initialTemplate }: NotifyM
     if (open && initialTemplate) setTemplateKey(initialTemplate);
   }
   const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const [sending, setSending] = useState(false);
 
   const templates = resolveWaTemplates(getWaTemplateOverrides());
+  // "Minta ulasan" hanya bila link ulasan Google sudah diisi Pemilik (PRD F-05.3).
+  const hasReviewLink = getReviewUrl() !== '';
+  const templateKeys = visibleWaTemplateKeys(Object.keys(templates) as TemplateKey[], hasReviewLink);
 
   // Include finalCost + updatedAt in the memo key so the message regenerates
   // when the cost (or any field) changes after the modal was first opened.
@@ -66,10 +75,32 @@ export function NotifyModal({ open, onClose, service, initialTemplate }: NotifyM
 
   if (!service || !org) return null;
 
-  const sendWa = () => {
+  // Pencatatan mendahului pembukaan WhatsApp (AFD F-05): bila gagal, WhatsApp tidak dibuka dan staf
+  // diberi tahu, supaya penanda "Link belum dikirim" tak hilang tanpa pesan yang benar-benar dikirim.
+  const sendWa = async () => {
     if (demoGuard('demo.whatsapp')) return;
+    setSending(true);
+    setError('');
+    try {
+      await recordWaSend(repository, service, templateKey, me);
+    } catch {
+      setError(t('notify.notRecorded'));
+      return;
+    } finally {
+      setSending(false);
+    }
     window.open(waLink(service.customerPhone, message), '_blank');
     toast.success(t('notify.waOpening'));
+  };
+
+  // WhatsApp tak terbuka: teks lengkap bisa ditempel manual. Menyalin tidak dihitung terkirim.
+  const copyMessage = async () => {
+    try {
+      await navigator.clipboard.writeText(message);
+      toast.success(t('notify.messageCopied'));
+    } catch {
+      toast.error(t('notify.messageCopyFailed'));
+    }
   };
 
   const copyTracking = async () => {
@@ -92,7 +123,11 @@ export function NotifyModal({ open, onClose, service, initialTemplate }: NotifyM
             <Printer aria-hidden />
             {t('notify.print')}
           </Button>
-          <Button onClick={sendWa}>
+          <Button variant="outline" onClick={() => void copyMessage()}>
+            <Copy aria-hidden />
+            {t('notify.copyMessage')}
+          </Button>
+          <Button onClick={() => void sendWa()} disabled={sending}>
             <WhatsAppIcon className="size-4" />
             {t('notify.sendWa')}
           </Button>
@@ -101,7 +136,7 @@ export function NotifyModal({ open, onClose, service, initialTemplate }: NotifyM
     >
       <div className="grid gap-4">
         <div className="flex flex-wrap gap-2" role="group" aria-label={t('notify.message')}>
-          {(Object.keys(templates) as TemplateKey[]).map((k) => (
+          {templateKeys.map((k) => (
             <button
               key={k}
               type="button"
@@ -113,6 +148,11 @@ export function NotifyModal({ open, onClose, service, initialTemplate }: NotifyM
             </button>
           ))}
         </div>
+
+        {me?.role === 'owner' && !hasReviewLink && (
+          <p className="m-0 text-xs text-muted-foreground">{t('notify.reviewMissing')}</p>
+        )}
+        <FormMessage>{error}</FormMessage>
 
         <Field label={t('notify.message')}>
           <Textarea

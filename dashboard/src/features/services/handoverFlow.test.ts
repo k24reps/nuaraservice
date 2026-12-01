@@ -91,7 +91,7 @@ describe('layar', () => {
     expect(dashboardPage).toContain("'handed-unpaid': {");
     expect(dashboardPage).toContain('isOwner ? handedUnpaidCount(open) : 0');
     expect(list).toContain("handed: { label: 'services.awaitingHanded', aria: 'services.awaitingHandedOffAria' }");
-    expect(list).toContain(': isHandedUnpaid(s)');
+    expect(list).toContain('? isHandedUnpaid(s)');
   });
 
   it('Express (Lunas + diambil sekaligus) tak melewati kunci: tanda ambil dipasang sesudah Lunas', () => {

@@ -362,10 +362,11 @@ describe('alertAges', () => {
   it('umur tertua per jenis peringatan', () => {
     const ages = alertAges(
       [
-        { status: 'konfirmasi', pickedUp: false, updatedAt: '2026-09-24T12:00:00Z' },
-        { status: 'konfirmasi', pickedUp: false, updatedAt: '2026-09-26T12:00:00Z' },
-        { status: 'selesai', pickedUp: false, updatedAt: '2026-09-27T08:00:00Z', completedAt: '2026-09-20T12:00:00Z' },
-        { status: 'lunas', pickedUp: true, updatedAt: '2026-09-01T12:00:00Z' },
+        // Tiket yang link-nya sudah dikirim: kartu "link belum dikirim" tidak ikut (L-76).
+        { status: 'konfirmasi', pickedUp: false, updatedAt: '2026-09-24T12:00:00Z', linkSentAt: '2026-09-01T00:00:00Z' },
+        { status: 'konfirmasi', pickedUp: false, updatedAt: '2026-09-26T12:00:00Z', linkSentAt: '2026-09-01T00:00:00Z' },
+        { status: 'selesai', pickedUp: false, updatedAt: '2026-09-27T08:00:00Z', completedAt: '2026-09-20T12:00:00Z', linkSentAt: '2026-09-01T00:00:00Z' },
+        { status: 'lunas', pickedUp: true, updatedAt: '2026-09-01T12:00:00Z', linkSentAt: '2026-09-01T00:00:00Z' },
       ],
       now,
     );
@@ -394,8 +395,8 @@ describe('alertAges', () => {
   it('estimasi Ditolak dan Disetujui: Ditolak punya umur sendiri, Disetujui tidak tampil', () => {
     const ages = alertAges(
       [
-        { status: 'konfirmasi', pickedUp: false, updatedAt: '2026-09-25T12:00:00Z', estimateDecision: 'ditolak' },
-        { status: 'konfirmasi', pickedUp: false, updatedAt: '2026-09-01T12:00:00Z', estimateDecision: 'disetujui' },
+        { status: 'konfirmasi', pickedUp: false, updatedAt: '2026-09-25T12:00:00Z', estimateDecision: 'ditolak', linkSentAt: '2026-09-01T00:00:00Z' },
+        { status: 'konfirmasi', pickedUp: false, updatedAt: '2026-09-01T12:00:00Z', estimateDecision: 'disetujui', linkSentAt: '2026-09-01T00:00:00Z' },
       ],
       now,
     );
@@ -495,5 +496,31 @@ describe('diskon servis di ringkasan dan papan teknisi (L-74)', () => {
       ...JUNE,
     );
     expect(summary.lunasValue).toBe(725000);
+  });
+});
+
+describe('link tracking belum dikirim (L-76)', () => {
+  const open = (over: Record<string, unknown> = {}) => ({ status: 'diterima' as const, pickedUp: false, updatedAt: '2026-09-27T08:00:00Z', ...over });
+
+  it('kartu muncul bila ada hitungannya dan menaut ke saringan link', () => {
+    expect(computeAlerts({ awaitingPickup: 0 }, [], undefined, 0, 0)).toEqual([]);
+    expect(computeAlerts({ awaitingPickup: 0 }, [], undefined, 0, 3)).toEqual([
+      expect.objectContaining({ kind: 'link-unsent', count: 3, href: '/services?pickup=link' }),
+    ]);
+  });
+
+  it('umur kartu dihitung sejak tiket dibuat; tiket yang link-nya terkirim, diambil, atau batal tak ikut', () => {
+    const now = new Date('2026-09-27T12:00:00Z');
+    const ages = alertAges(
+      [
+        open({ createdAt: '2026-09-24T12:00:00Z' }),
+        open({ createdAt: '2026-09-26T12:00:00Z' }),
+        open({ createdAt: '2026-09-01T12:00:00Z', linkSentAt: '2026-09-01T13:00:00Z' }),
+        open({ createdAt: '2026-09-02T12:00:00Z', pickedUp: true }),
+        open({ createdAt: '2026-09-03T12:00:00Z', status: 'batal' as const }),
+      ],
+      now,
+    );
+    expect(ages['link-unsent']).toBe(3);
   });
 });

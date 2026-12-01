@@ -6,6 +6,7 @@
 import type { Service, Organization } from '@/data/types';
 import { fmtRp } from '@/lib/format';
 import { fmtDate, localDateOf } from '@/lib/time';
+import { validateReviewUrl } from './settingsFields';
 import { STATUS_LABELS, discountOf, netCost, partWarranties, warrantyDecided } from './services';
 import { serviceMoney, type ServiceMoneyKey } from './receiptContent';
 
@@ -117,6 +118,8 @@ export function serviceVars(service: Service, org: Organization): Record<string,
     alamat: optionalLine('Alamat', org.address),
     garansi: warrantyBlock(service),
     rincian_bayar: paymentBlock(service),
+    // Link ulasan Google dari Pengaturan (L-70); kosong bila belum diisi atau tak sah.
+    link_ulasan: validateReviewUrl(org.settings?.reviewUrl ?? '').ok ? (org.settings?.reviewUrl ?? '').trim() : '',
   };
 }
 
@@ -190,6 +193,15 @@ Riwayat servis dan masa garansi dapat dilihat kapan saja di:
 
 Simpan pesan ini sebagai bukti garansi. Salam, {toko}`,
 
+  // Pesan sendiri, bukan bagian dari "Diambil": tab-nya hanya tampil bila link ulasan Google diisi
+  // Pemilik (L-76, P26.2), dan Pemilik yang sudah menyunting "Diambil" tak perlu mengubah apa pun.
+  ulasan: `Halo {nama}, terima kasih sudah mempercayakan unit *{perangkat}* (No. Servis *{no_servis}*) kepada {toko}.
+
+Bila berkenan, mohon bantu kami dengan ulasan singkat di Google. Ulasan Anda sangat berarti bagi kami:
+{link_ulasan}
+
+Salam, {toko}`,
+
   batal: `Halo {nama}, mohon maaf, pengerjaan unit *{perangkat}* (No. Servis *{no_servis}*) kami hentikan.
 
 Setelah diperiksa, perbaikan tidak dapat kami lanjutkan. Alasannya kami jelaskan selengkapnya saat pengambilan unit.
@@ -209,6 +221,7 @@ export const WA_TEMPLATE_LABELS: Record<WaTemplateKey, string> = {
   selesai: 'Selesai',
   pengingat_ambil: 'Ingatkan Ambil',
   diambil: 'Diambil',
+  ulasan: 'Minta ulasan',
   batal: 'Batal',
 };
 
@@ -226,6 +239,7 @@ export const WA_TEMPLATE_VARS = [
   'estimasi',
   'toko',
   'tautan',
+  'link_ulasan',
   'keluhan',
   'kelengkapan',
   'imei',

@@ -84,10 +84,11 @@ describe('layar staf', () => {
   });
 
   it('daftar Servis: saringan return, penanda, petunjuk, dan notifikasi menurut jenis tiket', () => {
-    expect(list).toContain("useState<'all' | 'awaiting' | 'return' | 'handed'>(start.pickup)");
+    expect(list).toContain("useState<'all' | 'awaiting' | 'return' | 'handed' | 'link'>(start.pickup)");
     expect(list).toContain('? isAwaitingPickup(s)');
     expect(list).toContain('? isAwaitingReturn(s)');
-    expect(list).toContain(': isHandedUnpaid(s)');
+    expect(list).toContain('? isHandedUnpaid(s)');
+    expect(list).toContain(': isLinkUnsent(s)');
     expect(list).toContain("if (!s.pickedUp && !isUncollected(s)) return null;");
     expect(list).toContain("const ret = handoverKind(s) === 'return';");
     expect(list).toContain('t(PICKUP_CHIP[pickupFilter].label)');

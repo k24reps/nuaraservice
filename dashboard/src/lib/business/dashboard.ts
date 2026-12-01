@@ -14,6 +14,7 @@ import {
   followUpReason,
   netCost,
 } from './services';
+import { isLinkUnsent } from './waLog';
 import { operatingIncomes, operatingExpenses } from './finance';
 import { stockSummary } from './stock';
 
@@ -147,7 +148,8 @@ export interface Alert {
     | 'low-stock'
     | 'awaiting-pickup'
     | 'cancelled-unreturned'
-    | 'handed-unpaid';
+    | 'handed-unpaid'
+    | 'link-unsent';
   tone: 'warning' | 'danger' | 'info' | 'accent';
   icon: string;
   count: number;
@@ -186,6 +188,7 @@ export function computeAlerts(
   inventory: InventoryItem[],
   followUp: FollowUpCounts = { undecided: 0, rejected: 0 },
   handedUnpaid = 0,
+  linkUnsent = 0,
 ): Alert[] {
   const alerts: Alert[] = [];
 
@@ -255,6 +258,16 @@ export function computeAlerts(
       href: '/services?pickup=handed',
     });
   }
+  // Tiket yang pesan Diterima-nya belum dikirim lewat aplikasi (L-76, P26.1).
+  if (linkUnsent > 0) {
+    alerts.push({
+      kind: 'link-unsent',
+      tone: 'warning',
+      icon: 'box',
+      count: linkUnsent,
+      href: '/services?pickup=link',
+    });
+  }
 
   return alerts;
 }
@@ -314,7 +327,10 @@ export function targetState(pct: number, pace: number): 'ok' | 'on' | 'behind' {
 export function alertAges(
   open: readonly (Pick<Service, 'status' | 'pickedUp' | 'updatedAt' | 'completedAt'> &
     Partial<
-      Pick<Service, 'history' | 'isExpress' | 'estimateDecision' | 'finalCost' | 'downPayment' | 'discount' | 'pickedUpAt'>
+      Pick<
+        Service,
+        'history' | 'isExpress' | 'estimateDecision' | 'finalCost' | 'downPayment' | 'discount' | 'pickedUpAt' | 'linkSentAt' | 'createdAt'
+      >
     >)[],
   now: Date = new Date(),
 ): Partial<Record<Alert['kind'], number>> {
@@ -339,11 +355,14 @@ export function alertAges(
       .filter((s) => isHandedUnpaid({ finalCost: 0, downPayment: 0, ...s }))
       .map((s) => s.pickedUpAt ?? s.updatedAt),
   );
+  // Umur kartu "link belum dikirim": sejak tiket dibuat.
+  const unsent = oldest(open.filter(isLinkUnsent).map((s) => s.createdAt ?? s.updatedAt));
   if (undecided !== undefined) out['estimate-undecided'] = undecided;
   if (rejected !== undefined) out['estimate-rejected'] = rejected;
   if (pick !== undefined) out['awaiting-pickup'] = pick;
   if (unreturned !== undefined) out['cancelled-unreturned'] = unreturned;
   if (handed !== undefined) out['handed-unpaid'] = handed;
+  if (unsent !== undefined) out['link-unsent'] = unsent;
   return out;
 }
 

@@ -60,6 +60,7 @@ import { interpolate } from '@/lib/business/notify';
 import { useSessionStore } from '@/stores/session';
 import { useSettingsStore } from '@/stores/settings';
 import { isManager } from '@/config/plans';
+import { linkUnsentCount } from '@/lib/business/waLog';
 import { canCreateService } from '@/lib/business/staffAccess';
 import { useT, type TranslationKey } from '@/i18n';
 import type { Service, ServiceStatus } from '@/data/types';
@@ -94,6 +95,10 @@ const ALERT_COPY: Record<
   },
   'handed-unpaid': {
     message: 'dashboard.alert.handedUnpaid',
+    action: 'dashboard.alert.openServices',
+  },
+  'link-unsent': {
+    message: 'dashboard.alert.linkUnsent',
     action: 'dashboard.alert.openServices',
   },
 };
@@ -241,6 +246,8 @@ export function DashboardPage() {
         isMgr ? followUpCounts(open) : undefined,
         // Unit diserahkan dengan sisa tagihan: kartu khusus Pemilik (P23.4, P24.1).
         isOwner ? handedUnpaidCount(open) : 0,
+        // Link tracking belum dikirim: Admin dan Pemilik yang mengirimnya (Teknisi tak melihat nomor).
+        isMgr ? linkUnsentCount(open) : 0,
       ),
     [summary, inventory, isMgr, isOwner, open],
   );

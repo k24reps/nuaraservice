@@ -208,6 +208,9 @@ export async function seedDemoWorkspace(shopName: string = DEMO_SHOP_NAME): Prom
       // Tiket yang sudah melewati Konfirmasi biaya membawa keputusan Disetujui (0107),
       // seperti tiket nyata; tiket di Konfirmasi biaya sengaja belum diputuskan.
       isExpress: false,
+      // Tiket demo dianggap sudah dikabari (seperti data lama saat 0113): kartu "link belum dikirim"
+      // hanya muncul untuk tiket yang dibuat lewat form.
+      linkSentAt: createdAt,
       estimateDecision: ['tunggu', 'pengerjaan', 'selesai', 'lunas'].includes(status) ? ('disetujui' as const) : null,
       estimateDecidedAt: ['tunggu', 'pengerjaan', 'selesai', 'lunas'].includes(status) ? createdAt : null,
       estimateDecidedBy: ['tunggu', 'pengerjaan', 'selesai', 'lunas'].includes(status) ? owner.id : null,

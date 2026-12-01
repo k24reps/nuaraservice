@@ -464,6 +464,11 @@ export interface ServiceHistoryEntry {
    */
   reason?: string;
   /**
+   * Hanya entri catatan pengiriman WhatsApp (L-76): kunci template yang dikirim (`diterima`, `selesai`,
+   * `ulasan`, ...). Entri ini internal; jenis, staf, dan waktunya ada di entri itu sendiri.
+   */
+  waKind?: string;
+  /**
    * Hanya entri pertama ("Unit diterima"): S&K yang disetujui pelanggan saat
    * menitipkan unit. Disimpan di riwayat, bukan kolom sendiri, karena riwayat
    * append-only di server (0058) sehingga salinannya tak bisa diubah belakangan,
@@ -582,6 +587,11 @@ export interface Service extends BaseEntity {
    * yang kembar, jadi "Coba lagi" tak membuat tiket ganda. Hanya diisi saat tiket dibuat.
    */
   clientKey?: string | null;
+  /**
+   * Kapan pesan Diterima (link tracking) tercatat terkirim lewat aplikasi (0113). Kosong = penanda
+   * "Link belum dikirim". Waktu dari server, diisi sekali; tiket dari sebelum 0113 dianggap sudah dikabari.
+   */
+  linkSentAt?: ISODateTime | null;
   /** Tiket klaim: bagian tiket asli yang diklaim. Kosong untuk tiket biasa & klaim lama. */
   claimedItems?: ClaimItem[] | null;
   /**
@@ -608,7 +618,7 @@ export const SERVICE_LIST_COLUMNS: string =
   'down_payment,spareparts,warranty_until,warranty_service_until,warranty_parts_until,' +
   'picked_up,picked_up_at,warranty_claim_of,claimed_items,archived,created_at,updated_at,deleted_at,' +
   'is_express,estimate_decision,estimate_decided_at,estimate_decided_by,estimate_decided_by_name,' +
-  'discount,discount_by,discount_by_name,discount_at,client_key';
+  'discount,discount_by,discount_by_name,discount_at,client_key,link_sent_at';
 
 /**
  * Nomor WA pelanggan tidak lagi tinggal di `services.customer_phone` (selalu

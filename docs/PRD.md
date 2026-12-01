@@ -140,9 +140,9 @@ Prioritas: P0 = wajib rilis, P1 = sebaiknya ada, P2 = jika sempat. Karena rilis 
 
 **F-05 Kabar status ke WA**
 - F-05.1 Admin/Pemilik menekan tombol yang membuka WhatsApp (wa.me) ke nomor pelanggan dengan pesan terisi dari template, lalu menekan kirim di WhatsApp workshop. Tanpa API berbayar. Teknisi tidak melihat nomor WA pelanggan.
-- F-05.2 Pesan tersedia untuk: Diterima (berisi nomor tiket + link tracking), Selesai (siap diambil), Diambil (permintaan ulasan + link ulasan Google). Berlaku juga untuk tiket Express. Template bawaan untuk konfirmasi biaya, tunggu part, pengingat ambil, dan batal tetap tersedia (P18.9).
+- F-05.2 Pesan tersedia untuk: Diterima (berisi nomor tiket + link tracking), Selesai (siap diambil), Diambil (ucapan terima kasih dan garansi), dan pesan terpisah "Minta ulasan" (permintaan ulasan + link ulasan Google, P26.2). Berlaku juga untuk tiket Express. Template bawaan untuk konfirmasi biaya, tunggu part, pengingat ambil, dan batal tetap tersedia (P18.9).
 - F-05.3 Pesan ulasan hanya ditawarkan jika link ulasan Google sudah diisi Pemilik.
-- F-05.4 Saat tombol ditekan, tercatat jenis pesan, nama staf, dan waktu; tiket yang pesan "Diterima"-nya belum tercatat diberi penanda "Link belum dikirim".
+- F-05.4 Saat tombol ditekan, tercatat jenis pesan, nama staf, dan waktu; tiket yang pesan "Diterima"-nya belum tercatat diberi penanda "Link belum dikirim" (di detail tiket dan kartu Beranda). Penanda hanya hilang lewat pengiriman dari aplikasi (P26.1) dan hanya untuk tiket yang belum diambil dan belum dibatalkan; tiket dari sebelum fitur ini dianggap sudah dikabari.
 - F-05.5 Template awal disusun AI dan disetujui Pemilik sebelum dipakai; tanpa harga, jam buka, atau durasi garansi karangan.
 - F-05.6 Kasus gagal: WhatsApp tidak terbuka -> tombol "Salin pesan" menyalin teks lengkap untuk ditempel manual.
 

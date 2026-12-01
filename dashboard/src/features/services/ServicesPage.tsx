@@ -88,6 +88,7 @@ import { getCategories, getLastExpenseWallet, setLastExpenseWallet } from '@/con
 import { ServiceModal } from './ServiceModal';
 import { StatusModal } from './StatusModal';
 import { HandoverModal } from './HandoverModal';
+import { isLinkUnsent } from '@/lib/business/waLog';
 import { NotifyModal } from './NotifyModal';
 import { TicketDoneModal } from './TicketDoneModal';
 import { SparepartPickerModal } from './SparepartPickerModal';
@@ -110,6 +111,7 @@ const PICKUP_CHIP = {
   awaiting: { label: 'services.awaiting', aria: 'services.awaitingOffAria' },
   return: { label: 'services.awaitingReturn', aria: 'services.awaitingReturnOffAria' },
   handed: { label: 'services.awaitingHanded', aria: 'services.awaitingHandedOffAria' },
+  link: { label: 'services.awaitingLink', aria: 'services.awaitingLinkOffAria' },
 } as const;
 
 /**
@@ -235,7 +237,7 @@ export function ServicesPage() {
   const [query, setQuery] = useState(start.query);
   const [statusFilter, setStatusFilter] = useState<ServiceStatus | 'all'>(start.status);
   const [categoryFilter, setCategoryFilter] = useState(start.category);
-  const [pickupFilter, setPickupFilter] = useState<'all' | 'awaiting' | 'return' | 'handed'>(start.pickup);
+  const [pickupFilter, setPickupFilter] = useState<'all' | 'awaiting' | 'return' | 'handed' | 'link'>(start.pickup);
   const [moreOpen, setMoreOpen] = useState(false);
   // Tampilan ditentukan perangkat, bukan dipilih (keputusan pemilik FixMaster,
   // 7 Nov 2026): kartu di ponsel dan tablet, daftar di layar yang lebih lebar
@@ -329,7 +331,9 @@ export function ServicesPage() {
             ? isAwaitingPickup(s)
             : pickupFilter === 'return'
               ? isAwaitingReturn(s)
-              : isHandedUnpaid(s)),
+              : pickupFilter === 'handed'
+                ? isHandedUnpaid(s)
+                : isLinkUnsent(s)),
       )
       .filter((s) => matchesTechnician(s, techFilter, techs, me))
       .filter((s) => matchesPayment(s, paymentFilter))

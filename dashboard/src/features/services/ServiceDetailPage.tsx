@@ -87,6 +87,7 @@ import { ServiceModal } from './ServiceModal';
 import { StepBackModal } from './StepBackModal';
 import { DiscountModal } from './DiscountModal';
 import { HandoverModal } from './HandoverModal';
+import { isLinkUnsent } from '@/lib/business/waLog';
 import { StatusModal } from './StatusModal';
 import { NotifyModal } from './NotifyModal';
 import { TicketDoneModal } from './TicketDoneModal';
@@ -875,6 +876,16 @@ export function ServiceDetailPage() {
               {isUncollected(service) && <span aria-hidden className="size-2 shrink-0 rounded-full bg-highlight" />}
               <Package aria-hidden /> {t(returning ? 'serviceDetail.notReturned' : 'serviceDetail.notPickedUp')}
             </span>
+          )}
+          {/* Pesan Diterima belum dikirim lewat aplikasi (L-76): hanya Admin dan Pemilik, yang bisa mengirimnya. */}
+          {isManager && isLinkUnsent(service) && (
+            <>
+              {metaDot}
+              <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
+                <span aria-hidden className="size-2 shrink-0 rounded-full bg-highlight" />
+                {t('serviceDetail.linkUnsent')}
+              </span>
+            </>
           )}
         </p>
       </header>

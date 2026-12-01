@@ -39,7 +39,7 @@ export interface ServiceListView {
   status: ServiceStatus | 'all';
   category: string;
   /** Semua / Menunggu diambil (Selesai, Lunas) / Belum dikembalikan (Batal) / Diserahkan belum lunas. */
-  pickup: 'all' | 'awaiting' | 'return' | 'handed';
+  pickup: 'all' | 'awaiting' | 'return' | 'handed' | 'link';
   tech: string;
   payment: PaymentFilter;
   date: DateFilter;
@@ -92,11 +92,11 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_QUERY = 200;
 
 function pickupParam(value: string | null): ServiceListView['pickup'] {
-  return value === 'awaiting' || value === 'return' || value === 'handed' ? value : 'all';
+  return value === 'awaiting' || value === 'return' || value === 'handed' || value === 'link' ? value : 'all';
 }
 
 /**
- * Tampilan yang diminta tautan (`?status=`, `?pickup=awaiting|return|handed`, `?tech=me`,
+ * Tampilan yang diminta tautan (`?status=`, `?pickup=awaiting|return|handed|link`, `?tech=me`,
  * `?date=month`, `?open=1`), atau null bila URL tak membawa saringan. `?new=1`
  * sengaja bukan saringan: ia hanya membuka modal Servis Baru.
  */
@@ -163,7 +163,7 @@ export function parseListSnapshot(raw: string | null): ServiceListSnapshot | nul
       query: str(v.query, '', MAX_QUERY),
       status: pick<ServiceStatus | 'all'>(v.status, ['all', ...STATUSES], 'all'),
       category: str(v.category, 'all'),
-      pickup: pick(v.pickup, ['all', 'awaiting', 'return', 'handed'], 'all'),
+      pickup: pick(v.pickup, ['all', 'awaiting', 'return', 'handed', 'link'], 'all'),
       tech: str(v.tech, 'all'),
       payment: pick(v.payment, PAYMENTS, 'all'),
       date: pick(v.date, DATES, 'all'),

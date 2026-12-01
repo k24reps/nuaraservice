@@ -432,6 +432,26 @@ Keputusan P18.5, P18.15, P18.41, P20. Dibuktikan di PostgreSQL 16 lokal (`script
   di `lib/business/dashboard.ts`. Adapter lokal tak punya trigger, jadi logika murni itulah penjaganya di mode lokal
   dan demo.
 
+### Penanda link tracking terkirim (migration `0113`, Nuara L-76, 1 Des 2026)
+Keputusan P18.9 dan P26. Dibuktikan di PostgreSQL 16 lokal (`scripts/simulasi/uji-0113.sql`, 18 pemeriksaan).
+
+- **Kolom `services.link_sent_at`** (boleh kosong), masuk `SERVICE_LIST_COLUMNS` (tier3e): server yang belum menerapkan 0113
+  membuat DAFTAR tiket gagal dimuat. Hanya menjawab "pesan Diterima sudah tercatat terkirim?" tanpa memuat riwayat di daftar;
+  catatan lengkapnya (jenis, staf, waktu) ada di riwayat internal tiket.
+- **Isi data lama hanya saat kolom dibuat.** Blok `do $$` memeriksa `information_schema.columns`; bila kolom belum ada, ia
+  menambahkannya dan mengisi semua tiket yang sudah ada dengan `created_at` (dianggap sudah dikabari). Menjalankan ulang migrasi
+  tak menyentuh apa pun, sehingga tiket baru yang belum dikirimi link tak berubah menjadi "terkirim" (diuji: migrasi diterapkan
+  ulang di tengah uji).
+- **Trigger `services_validate_link_sent`** (BEFORE INSERT OR UPDATE; tanpa JWT tak dibatasi): INSERT dari klien selalu null;
+  UPDATE dari null ke nilai hanya oleh `is_org_manager`, dan nilainya SELALU `now()` dari server; sekali terisi tak berubah dan
+  tak bisa dikosongkan.
+- **Klien**: `data/waSend.ts` `recordWaSend` menambahkan entri riwayat internal `{ note: "Pesan <jenis> dikirim", waKind }`
+  ke riwayat TERBARU dan, untuk pesan Diterima pertama, mengirim `linkSentAt`; tidak mengirim `updatedAt`. `NotifyModal` memanggilnya
+  SEBELUM `window.open`. `isLinkUnsent` = tanpa `linkSentAt`, belum dibatalkan, belum diambil. Kartu Beranda `link-unsent` dihitung
+  dari daftar tiket terbuka (batas `OPEN_LIMIT` 60) untuk Admin dan Pemilik, menaut ke `/services?pickup=link`.
+- **Template `ulasan`** (`DEFAULT_WA_TEMPLATES`, kunci kedelapan, setelah `diambil`) dengan variabel `{link_ulasan}` dari
+  `org.settings.reviewUrl` yang lolos `validateReviewUrl` (https saja); `visibleWaTemplateKeys` menyembunyikannya bila link kosong.
+
 ### Penanda form tiket baru (migration `0112`, Nuara L-75, 1 Des 2026)
 Keputusan P18.40 dan P25. Dibuktikan di PostgreSQL 16 lokal (`scripts/simulasi/uji-0112.sql`, 15 pemeriksaan).
 
