@@ -260,15 +260,17 @@ flowchart TD
 **Layar:** S-16, S-03
 **Pemicu:** Staf menekan "Absen masuk"/"Absen pulang".
 **Alur utama:**
-1. Browser meminta lokasi; server menghitung jarak ke titik workshop dan menyimpan absen beserta jaraknya jika dalam radius 100 m.
-2. Tampil "Masuk 08.02, lokasi terverifikasi" (atau "Terlambat 12 menit").
-3. Staf melihat riwayat bulan ini; Pemilik melihat rekap semua staf, mengisi jam pulang yang lupa, atau mencatat absensi manual (wajib alasan).
+1. Browser meminta lokasi; server menghitung jarak ke titik workshop dan menyimpan absen beserta jaraknya jika dalam radius 100 m. Koordinat tidak disimpan, hanya jarak dalam meter (L-79, P29.1).
+2. Tampil notifikasi "Masuk 08.02, lokasi terverifikasi", ditambah " · Terlambat 12 menit" bila jam masuk melewati jadwal hari itu + toleransi. Menit terlambat dihitung dari jam masuk jadwal, bukan dari batas toleransi: jadwal 09.00, toleransi 10 menit, absen 09.20 = "Terlambat 20 menit"; absen 09.10 tidak terlambat. Dihitung server (WIB), tidak bisa dipalsukan klien, dan ikut dihitung ulang bila Pemilik mengoreksi jam masuk.
+3. Jadwal kerja (L-79, F-08.2): Pemilik mengisinya per staf di Pengaturan > Tim, tombol "Jadwal", satu baris per hari Senin sampai Minggu dengan "Masuk" dan "Pulang"; hari tanpa jam = libur. Hari libur atau staf tanpa jadwal: absen tetap tercatat hadir dan tidak pernah terlambat (P29.2). Toleransi dari Pengaturan > Operasional (boleh 0).
+4. Staf melihat riwayat bulan ini; Pemilik melihat rekap semua staf, mengisi jam pulang yang lupa, atau mencatat absensi manual (wajib alasan). Di riwayat, baris terlambat memakai tanda "Terlambat 20 mnt" dan baris tanpa verifikasi lokasi memakai tanda "Lokasi tidak terverifikasi"; Pemilik juga melihat "<jarak> m dari workshop". Di rekap, di bawah angka hadir tiap staf tampil "<n> terlambat" dan "<n> lokasi tidak terverifikasi" bila ada.
 
 **Alur alternatif / gagal:**
-- Izin lokasi ditolak/GPS gagal -> absen tetap tersimpan, label "Lokasi tidak terverifikasi".
-- Di luar radius -> absen ditolak "Posisi <jarak> m dari workshop. Absen hanya bisa dalam radius 100 m."
+- Izin lokasi ditolak/GPS gagal -> absen tetap tersimpan, notifikasi "Masuk 08.02, lokasi tidak terverifikasi" dan tanda "Lokasi tidak terverifikasi" di riwayat (tanpa pesan galat). Berlaku juga untuk absen pulang.
+- Di luar radius -> absen ditolak "Posisi <jarak> m dari workshop. Absen hanya bisa dalam radius 100 m." (masuk dan pulang). Radius tetap 100 m, tidak bisa diubah di Pengaturan > Outlet.
 - Sudah absen masuk -> "Sudah absen masuk pukul <jam>."
-- Titik workshop belum diset -> "Titik lokasi workshop belum diatur Pemilik." (absen tersimpan tanpa verifikasi).
+- Titik workshop belum diset -> absen tersimpan tanpa verifikasi (tanda "Lokasi tidak terverifikasi"); di Pengaturan > Outlet kartu titik lokasi memuat "Titik lokasi workshop belum diatur. Absen tersimpan tanpa verifikasi lokasi."
+- Jadwal salah isi di Pengaturan > Tim -> "Isi jam masuk dan pulang, atau kosongkan keduanya." dan "Jam pulang harus sesudah jam masuk."; tersimpan -> "Jadwal kerja disimpan".
 - Koneksi putus / sesi habis -> sama dengan F-02.
 
 ### F-11 Catat pengeluaran

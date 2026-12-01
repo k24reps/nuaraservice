@@ -8,7 +8,7 @@
  * melarang karyawan menulis ulang jamnya sendiri lewat REST. Tanpa trigger
  * itu, geofence hanya menentukan di mana baris LAHIR, bukan apa isinya.
  */
-import type { Attendance, AttendanceStatus, Outlet } from '@/data/types';
+import type { Attendance, AttendanceStatus, DaySchedule, Outlet, WeekDay, WeeklySchedule, WorkSchedules } from '@/data/types';
 import type { TranslationKey } from '@/i18n';
 
 const EARTH_RADIUS_M = 6_371_000;
@@ -34,13 +34,16 @@ export function distanceMeters(
   return EARTH_RADIUS_M * c;
 }
 
-/** Whether an outlet has an active geofence configured. */
-export function hasGeofence(outlet: Pick<Outlet, 'lat' | 'lng' | 'geofenceRadiusM'>): boolean {
+/** Radius absen, tetap (PRD F-10.2, P18.7): tidak bisa diubah di Pengaturan. Cermin konstanta di RPC `clock_in`. */
+export const ATTENDANCE_RADIUS_M = 100;
+
+/** Apakah outlet punya titik workshop untuk memverifikasi lokasi absen. */
+export function hasGeofence(outlet: Pick<Outlet, 'lat' | 'lng'>): boolean {
   return (
     typeof outlet.lat === 'number' &&
     typeof outlet.lng === 'number' &&
-    typeof outlet.geofenceRadiusM === 'number' &&
-    outlet.geofenceRadiusM > 0
+    Number.isFinite(outlet.lat) &&
+    Number.isFinite(outlet.lng)
   );
 }
 
@@ -84,6 +87,10 @@ export interface EmployeeHours {
   sakit: number;
   alpha: number;
   totalHours: number;
+  /** Hari hadir yang jam masuknya melewati jadwal + toleransi (L-79). */
+  lateDays: number;
+  /** Hari hadir yang lokasinya tak bisa diverifikasi (L-79). */
+  unverifiedDays: number;
   /**
    * Hari hadir yang jam keluarnya tidak pernah tercatat. Hari itu terhitung
    * hadir dengan NOL jam, jadi tanpa angka ini kekurangan upah hanya ketahuan
@@ -143,7 +150,7 @@ export function hoursByEmployee(
     Attendance,
     'employeeId' | 'employeeName' | 'date' | 'status' | 'checkIn' | 'totalHours'
   > &
-    Partial<Pick<Attendance, 'checkOut'>>)[],
+    Partial<Pick<Attendance, 'checkOut' | 'lateMinutes' | 'locationUnverified'>>)[],
   from: string,
   to: string,
 ): EmployeeHours[] {
@@ -162,6 +169,8 @@ export function hoursByEmployee(
       sakit: 0,
       alpha: 0,
       totalHours: 0,
+      lateDays: 0,
+      unverifiedDays: 0,
       openShifts: 0,
     };
     cur.employeeName = r.employeeName; // baris terbaru menang saat ganti nama
@@ -169,6 +178,8 @@ export function hoursByEmployee(
       cur.days += 1;
       cur.totalHours += r.totalHours || 0;
       if (!r.checkOut) cur.openShifts += 1;
+      if ((r.lateMinutes ?? 0) > 0) cur.lateDays += 1;
+      if (r.locationUnverified) cur.unverifiedDays += 1;
     } else if (r.status === 'izin') cur.izin += 1;
     else if (r.status === 'sakit') cur.sakit += 1;
     else if (r.status === 'alpha') cur.alpha += 1;
@@ -188,21 +199,99 @@ export interface GeofenceCheck {
 }
 
 /**
- * Validate a clock-in position against an outlet's geofence.
- * - No geofence configured → always ok (legacy/unrestricted behavior).
- * - Geofence set → ok only when within radius.
+ * Validate a clock-in position against the workshop point.
+ * - No point configured → ok, but unverifiable (the server saves it with the "tidak terverifikasi" mark).
+ * - Point set → ok only within the fixed {@link ATTENDANCE_RADIUS_M}.
  */
 export function checkWithinGeofence(
-  outlet: Pick<Outlet, 'lat' | 'lng' | 'geofenceRadiusM'>,
+  outlet: Pick<Outlet, 'lat' | 'lng'>,
   pos: { lat: number; lng: number },
 ): GeofenceCheck {
   if (!hasGeofence(outlet)) return { ok: true, distanceM: null };
   const dist = distanceMeters(outlet.lat!, outlet.lng!, pos.lat, pos.lng);
-  const radius = outlet.geofenceRadiusM!;
-  if (dist <= radius) return { ok: true, distanceM: dist };
+  if (dist <= ATTENDANCE_RADIUS_M) return { ok: true, distanceM: dist };
   return {
     ok: false,
     distanceM: dist,
-    reason: `Di luar radius absensi (${Math.round(dist)}m dari ${radius}m)`,
+    reason: `Posisi ${Math.round(dist)} m dari workshop. Absen hanya bisa dalam radius ${ATTENDANCE_RADIUS_M} m.`,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Jadwal kerja dan terlambat (L-79, F-08.2, F-10.4). Cermin `attendance_late_minutes` (0115).
+
+/** Urutan hari di layar: Senin sampai Minggu. */
+export const WEEK_DAYS: readonly { key: WeekDay; label: TranslationKey }[] = [
+  { key: '1', label: 'attendance.day.1' },
+  { key: '2', label: 'attendance.day.2' },
+  { key: '3', label: 'attendance.day.3' },
+  { key: '4', label: 'attendance.day.4' },
+  { key: '5', label: 'attendance.day.5' },
+  { key: '6', label: 'attendance.day.6' },
+  { key: '7', label: 'attendance.day.7' },
+];
+
+const TIME_RE = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
+const toMinutes = (hhmm: string): number => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
+
+/** Nomor hari ISO dari tanggal YYYY-MM-DD: "1" Senin ... "7" Minggu (tanpa zona waktu perangkat). */
+export function isoWeekday(date: string): WeekDay {
+  const d = new Date(`${date}T00:00:00Z`).getUTCDay(); // 0 = Minggu
+  return String(d === 0 ? 7 : d) as WeekDay;
+}
+
+/**
+ * Menit terlambat: jam masuk dikurangi jam masuk jadwal hari itu, hanya bila melewati jadwal + toleransi
+ * (jadwal 09.00, toleransi 10: 09.10 = 0, 09.20 = 20). Tanpa jadwal atau hari libur = 0.
+ */
+export function lateMinutesFor(
+  schedule: WeeklySchedule | undefined,
+  date: string,
+  checkIn: string | null | undefined,
+  toleranceMinutes: number,
+): number {
+  if (!checkIn || !TIME_RE.test(checkIn)) return 0;
+  const slot = schedule?.[isoWeekday(date)];
+  if (!slot || !TIME_RE.test(slot.in)) return 0;
+  const delay = toMinutes(checkIn) - toMinutes(slot.in);
+  return delay > Math.max(0, toleranceMinutes) ? delay : 0;
+}
+
+/** Jadwal dari pengaturan toko; entri yang bukan jam HH:MM dibuang (jsonb bisa ditulis tangan). */
+export function readWorkSchedules(raw: unknown): WorkSchedules {
+  const out: WorkSchedules = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const [empId, week] of Object.entries(raw as Record<string, unknown>)) {
+    if (!week || typeof week !== 'object') continue;
+    const clean: WeeklySchedule = {};
+    for (const { key } of WEEK_DAYS) {
+      const slot = (week as Record<string, unknown>)[key] as Partial<DaySchedule> | undefined;
+      if (slot && typeof slot.in === 'string' && typeof slot.out === 'string' && TIME_RE.test(slot.in) && TIME_RE.test(slot.out))
+        clean[key] = { in: slot.in, out: slot.out };
+    }
+    if (Object.keys(clean).length > 0) out[empId] = clean;
+  }
+  return out;
+}
+
+export type ScheduleResult =
+  | { ok: true; value: WeeklySchedule }
+  | { ok: false; reason: 'incomplete' | 'order' | 'format'; day: WeekDay };
+
+/**
+ * Isian jadwal satu staf (tujuh hari, jam boleh kosong). Hari dengan kedua jam kosong = libur; hanya satu
+ * jam terisi ditolak; jam pulang harus sesudah jam masuk.
+ */
+export function validateSchedule(rows: Record<WeekDay, { in: string; out: string }>): ScheduleResult {
+  const value: WeeklySchedule = {};
+  for (const { key } of WEEK_DAYS) {
+    const inn = rows[key].in.trim();
+    const out = rows[key].out.trim();
+    if (!inn && !out) continue;
+    if (!inn || !out) return { ok: false, reason: 'incomplete', day: key };
+    if (!TIME_RE.test(inn) || !TIME_RE.test(out)) return { ok: false, reason: 'format', day: key };
+    if (toMinutes(out) <= toMinutes(inn)) return { ok: false, reason: 'order', day: key };
+    value[key] = { in: inn, out };
+  }
+  return { ok: true, value };
 }

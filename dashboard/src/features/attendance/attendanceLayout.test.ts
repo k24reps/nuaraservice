@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import pageTsx from './AttendancePage.tsx?raw';
 import appCss from '@/styles/app.css?raw';
+import teamTsx from '@/features/settings/TeamSettings.tsx?raw';
+import migration from '../../../supabase/migrations/0115_attendance_schedule_and_distance.sql?raw';
+import { id } from '@/i18n/id';
 
 const cssModules = Object.keys(import.meta.glob('./*.module.css'));
 
@@ -60,3 +63,59 @@ describe('halaman Absensi', () => {
     expect(pageTsx).toContain("alpha: 'destructive-soft',");
   });
 });
+
+/** L-79 (P18.7, P29): jadwal, terlambat, lokasi tidak terverifikasi, hanya jarak. */
+describe('Absensi: jadwal, terlambat, lokasi (L-79)', () => {
+  it('GPS gagal bukan galat: absen jalan dengan lokasi kosong dan berpesan "tidak terverifikasi"', () => {
+    expect(pageTsx).toContain('await getCurrentPosition().catch(');
+    expect(pageTsx).toContain("'attendance.checkedInUnverified'");
+    expect(pageTsx).toContain("'attendance.checkedInVerified'");
+    expect(pageTsx).toContain("'attendance.lateNote'");
+    expect(pageTsx).toContain("'attendance.checkedOutUnverified'");
+  });
+
+  it('koordinat tak dipakai lagi di klien; hanya jarak, terlambat, dan penanda lokasi', () => {
+    expect(pageTsx).not.toMatch(/checkInLat|checkInLng|google\.com\/maps/);
+    expect(pageTsx).toContain('a.checkInDistanceM');
+    expect(pageTsx).toContain('a.locationUnverified');
+    expect(pageTsx).toContain('a.lateMinutes');
+    expect(pageTsx).toContain('r.lateDays');
+    expect(pageTsx).toContain('r.unverifiedDays');
+  });
+
+  it('tanda terlambat dan lokasi di papan hari ini hanya untuk Pemilik dan yang bersangkutan', () => {
+    expect(pageTsx).toContain("(owner || a.employeeId === me?.id) && <AttendanceFlags");
+  });
+
+  it('jadwal kerja: tombol dan pengedit di Pengaturan > Tim, tujuh hari, disimpan lewat pengaturan toko', () => {
+    expect(teamTsx).toContain('MemberScheduleEditor');
+    expect(teamTsx).toContain('WEEK_DAYS.map');
+    expect(teamTsx).toContain('setMemberSchedule(employeeId, r.value)');
+    expect(teamTsx).toContain("t('attendance.schedule.button')");
+    expect(teamTsx.match(/type="time"/g)).toHaveLength(2);
+  });
+
+  it('teks sama dengan AFD F-10 dan netral tanpa sapaan', () => {
+    expect(id['attendance.checkedInVerified']).toBe('Masuk {time}, lokasi terverifikasi');
+    expect(id['attendance.checkedInUnverified']).toBe('Masuk {time}, lokasi tidak terverifikasi');
+    expect(id['attendance.lateNote']).toBe('{base} · Terlambat {n} menit');
+    expect(id['attendance.alreadyIn']).toBe('Sudah absen masuk pukul {time}.');
+    expect(id['attendance.schedule.incomplete']).toBe('Isi jam masuk dan pulang, atau kosongkan keduanya.');
+    expect(id['attendance.schedule.order']).toBe('Jam pulang harus sesudah jam masuk.');
+    expect(id['attendance.schedule.saved']).toBe('Jadwal kerja disimpan');
+    for (const [k, v] of Object.entries(id).filter(([k]) => k.startsWith('attendance.')))
+      expect(v, k).not.toMatch(/\b(Anda|kamu)\b|-mu\b/);
+  });
+
+  it('migrasi 0115: radius tetap 100, bukti hanya dari RPC, koordinat dibuang setelah dikonversi, jadwal dari pengaturan toko', () => {
+    expect(migration).toContain('c_radius_m constant integer := 100;');
+    expect(migration.match(/c_radius_m constant integer := 100;/g)).toHaveLength(2);
+    expect(migration).toContain("current_setting('nuara.clock_rpc', true)");
+    expect(migration).toContain("'workSchedules' -> p_employee_id::text");
+    expect(migration).toContain("'lateToleranceMinutes'");
+    expect(migration.indexOf('check_in_distance_m = (')).toBeLessThan(migration.indexOf('drop column check_in_lat'));
+    expect(migration).toContain('Posisi % m dari workshop. Absen hanya bisa dalam radius % m.');
+    expect(migration).toContain('Sudah absen masuk pukul %.');
+  });
+});
+

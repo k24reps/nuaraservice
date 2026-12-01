@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Boxes, Check, LoaderCircle, Mail, Send, Store, Trash2, UserMinus, UserPlus, Users, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Boxes, CalendarClock, Check, LoaderCircle, Mail, Send, Store, Trash2, UserMinus, UserPlus, Users, X } from 'lucide-react';
 import { Badge } from '@/components/dens/badge';
 import { Button } from '@/components/dens/button';
+import { Input } from '@/components/dens/input';
 import { ConfirmDialog } from '@/components/dens/confirm-dialog';
 import { SelectBox } from '@/components/dens/select-box';
 import { TextInput } from '@/components/dens/text-input';
@@ -25,7 +26,10 @@ import {
   deleteMember,
   type PendingInvite,
 } from '@/data/supabase-client';
-import type { Outlet, Role } from '@/data/types';
+import { setMemberSchedule } from '@/config/orgConfig';
+import { WEEK_DAYS, readWorkSchedules, validateSchedule } from '@/lib/business/attendance';
+import { readLateTolerance } from '@/lib/business/settingsFields';
+import type { Outlet, Role, WeekDay, WeeklySchedule } from '@/data/types';
 import { SettingsCard, SettingsHint, SettingsSection, ToggleChip } from './settingsUi';
 
 const Spinner = () => <LoaderCircle aria-hidden className="animate-spin motion-reduce:animate-none" />;
@@ -122,6 +126,107 @@ function MemberOutletsEditor({
   );
 }
 
+type ScheduleRows = Record<WeekDay, { in: string; out: string }>;
+
+const rowsOf = (schedule: WeeklySchedule | undefined): ScheduleRows =>
+  Object.fromEntries(WEEK_DAYS.map(({ key }) => [key, { in: schedule?.[key]?.in ?? '', out: schedule?.[key]?.out ?? '' }])) as ScheduleRows;
+
+/**
+ * Jadwal kerja satu staf (L-79, F-08.2): jam masuk dan pulang per hari, Senin sampai Minggu. Hari tanpa
+ * jam = libur. Disimpan di pengaturan toko (hanya Pemilik); server menghitung terlambat dari jam masuk.
+ */
+function MemberScheduleEditor({
+  employeeId,
+  name,
+  schedule,
+  tolerance,
+  onClose,
+}: {
+  employeeId: string;
+  name: string;
+  schedule: WeeklySchedule | undefined;
+  tolerance: number;
+  onClose: () => void;
+}) {
+  const t = useT();
+  const [rows, setRows] = useState<ScheduleRows>(() => rowsOf(schedule));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  const set = (day: WeekDay, field: 'in' | 'out', value: string) => {
+    setError('');
+    setRows((prev) => ({ ...prev, [day]: { ...prev[day], [field]: value } }));
+  };
+
+  const save = async () => {
+    const r = validateSchedule(rows);
+    if (!r.ok) {
+      const day = t(WEEK_DAYS.find((d) => d.key === r.day)!.label);
+      setError(`${day}: ${t(r.reason === 'order' ? 'attendance.schedule.order' : 'attendance.schedule.incomplete')}`);
+      return;
+    }
+    setBusy(true);
+    try {
+      await setMemberSchedule(employeeId, r.value);
+      logActivity({ action: 'member.schedule', entityType: 'member', entityId: employeeId, entityLabel: name });
+      toast.success(t('attendance.schedule.saved'));
+      onClose();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : t('attendance.schedule.saveFailed'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-3 border-t border-border bg-surface px-5 py-4 @max-[561px]/settings:px-4">
+      <div className="flex flex-col gap-0.5">
+        <strong className="text-sm font-semibold [overflow-wrap:anywhere]">{interpolate(t('attendance.schedule.title'), { name })}</strong>
+        <small className="text-sm text-muted-foreground">{interpolate(t('attendance.schedule.hint'), { n: String(tolerance) })}</small>
+      </div>
+      <ul className="grid gap-2">
+        {WEEK_DAYS.map(({ key, label }) => {
+          const off = !rows[key].in && !rows[key].out;
+          return (
+            <li key={key} className="grid grid-cols-[5.5rem_1fr_1fr] items-center gap-2 @max-[561px]/settings:grid-cols-[4.5rem_1fr_1fr]">
+              <span className="text-sm font-medium">{t(label)}</span>
+              <Input
+                type="time"
+                className="font-mono"
+                aria-label={`${t(label)}, ${t('attendance.schedule.in')}`}
+                value={rows[key].in}
+                onChange={(e) => set(key, 'in', e.target.value)}
+              />
+              <Input
+                type="time"
+                className="font-mono"
+                aria-label={`${t(label)}, ${t('attendance.schedule.out')}`}
+                value={rows[key].out}
+                onChange={(e) => set(key, 'out', e.target.value)}
+              />
+              {off && <span className="col-span-full -mt-1 pl-[5.5rem] text-xs text-muted-foreground @max-[561px]/settings:pl-[4.5rem]">{t('attendance.schedule.off')}</span>}
+            </li>
+          );
+        })}
+      </ul>
+      {error && (
+        <p role="alert" className="text-sm font-medium text-destructive">
+          {error}
+        </p>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button variant="outline" size="sm" onClick={onClose}>
+          {t('settingsPage.tutup')}
+        </Button>
+        <Button size="sm" onClick={save} disabled={busy} aria-busy={busy || undefined}>
+          {busy && <Spinner />}
+          {t('settingsPage.simpan')}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 /** Tab Tim (L-66): undang anggota, daftar anggota, peran, dan penugasan cabang. */
 export function TeamSettings({
   employees,
@@ -133,6 +238,11 @@ export function TeamSettings({
   const t = useT();
   const orgId = useSessionStore((s) => s.org?.id ?? '');
   const me = useSessionStore((s) => s.currentEmployee);
+  const orgSettings = useSessionStore((s) => s.org?.settings);
+  const schedules = useMemo(() => readWorkSchedules(orgSettings?.workSchedules), [orgSettings?.workSchedules]);
+  const tolerance = readLateTolerance(orgSettings?.lateToleranceMinutes);
+  // Pengedit jadwal yang sedang dibuka (id anggota).
+  const [editScheduleFor, setEditScheduleFor] = useState<string | null>(null);
 
   const { refetch } = useCollection('employees');
 
@@ -403,6 +513,16 @@ export function TeamSettings({
                 <div className="min-w-0 flex-1">
                   <strong className="block text-sm font-semibold [overflow-wrap:anywhere]">{e.name}</strong>
                   <small className="text-xs text-muted-foreground">{t(ROLE_LABEL[e.role])}</small>
+                  {e.active && (
+                    <small className="mt-0.5 flex max-w-full items-center gap-1.5 text-xs text-muted-foreground [&>svg]:size-3 [&>svg]:shrink-0">
+                      <CalendarClock aria-hidden />
+                      <span className="truncate">
+                        {Object.keys(schedules[e.id] ?? {}).length === 0
+                          ? t('attendance.schedule.none')
+                          : interpolate(t('attendance.schedule.summary'), { days: String(Object.keys(schedules[e.id] ?? {}).length) })}
+                      </span>
+                    </small>
+                  )}
                   {isSupabaseConfigured && e.role !== 'owner' && outlets.length > 0 && (
                     <small className="mt-0.5 flex max-w-full items-center gap-1.5 font-mono text-xs text-muted-foreground [&>svg]:size-3 [&>svg]:shrink-0">
                       <Store aria-hidden />
@@ -440,6 +560,10 @@ export function TeamSettings({
                         ]}
                       />
                     </span>
+                    <Button variant="ghost" size="sm" onClick={() => setEditScheduleFor(editScheduleFor === e.id ? null : e.id)} aria-expanded={editScheduleFor === e.id}>
+                      <CalendarClock aria-hidden />
+                      {t('attendance.schedule.button')}
+                    </Button>
                     {e.role !== 'owner' && outlets.length > 0 ? (
                       <Button variant="ghost" size="sm" onClick={() => setEditOutletsFor(editOutletsFor === e.id ? null : e.id)}>
                         <Store aria-hidden />
@@ -467,6 +591,12 @@ export function TeamSettings({
                   </span>
                 ) : (
                   <span className={ACTIONS}>
+                    {e.active && (
+                      <Button variant="ghost" size="sm" onClick={() => setEditScheduleFor(editScheduleFor === e.id ? null : e.id)} aria-expanded={editScheduleFor === e.id}>
+                        <CalendarClock aria-hidden />
+                        {t('attendance.schedule.button')}
+                      </Button>
+                    )}
                     <Badge variant={e.active ? 'success' : 'secondary'}>
                       {e.active ? t('settingsPage.active') : t('settingsPage.inactive')}
                     </Badge>
@@ -482,6 +612,16 @@ export function TeamSettings({
             );
           })}
         </ul>
+        {editScheduleFor && employees.some((x) => x.id === editScheduleFor) && (
+          <MemberScheduleEditor
+            key={editScheduleFor}
+            employeeId={editScheduleFor}
+            name={employees.find((x) => x.id === editScheduleFor)?.name ?? ''}
+            schedule={schedules[editScheduleFor]}
+            tolerance={tolerance}
+            onClose={() => setEditScheduleFor(null)}
+          />
+        )}
         {editOutletsFor && (
           <MemberOutletsEditor
             key={editOutletsFor}

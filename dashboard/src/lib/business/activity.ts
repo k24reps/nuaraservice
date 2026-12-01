@@ -42,6 +42,7 @@ export const ACTION_META: Record<ActivityAction, ActionMeta> = {
   // dulu tak satu pun tercatat.
   'member.invite': { label: 'Undang anggota', icon: 'users', tone: 'success' },
   'member.role': { label: 'Ubah peran anggota', icon: 'pen', tone: 'warning' },
+  'member.schedule': { label: 'Ubah jadwal kerja anggota', icon: 'pen', tone: 'warning' },
   'member.deactivate': { label: 'Nonaktifkan anggota', icon: 'users', tone: 'warning' },
   'member.delete': { label: 'Hapus anggota', icon: 'trash', tone: 'danger' },
   'settings.update': { label: 'Ubah profil usaha', icon: 'pen', tone: 'neutral' },

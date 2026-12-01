@@ -1,6 +1,6 @@
 # Log Wawancara - Dashboard Nuara Service
 
-> Status: selesai | Putaran terakhir selesai: P28 (2026-12-01, nota L-78; P19 sampai P27 per langkah L-71 sampai L-77) | Pertanyaan dijawab: 314 (222 sampai 2026-11-04 + 8 di P13 + 5 di P14 + 4 di P15 + 2 di P16 + 3 di P17 + 44 di P18 + 3 di P19 + 3 di P20 + 3 di P21 + 3 di P22 + 4 di P23 + 1 di P24 + 2 di P25 + 2 di P26 + 3 di P27 + 2 di P28) | Sumber terserah: 16, semuanya sudah disetujui atau diubah user; [ASUMSI] tersisa: 0 | Diperbarui: 2026-12-01
+> Status: selesai | Putaran terakhir selesai: P29 (2026-12-01, absensi L-79; P19 sampai P28 per langkah L-71 sampai L-78) | Pertanyaan dijawab: 317 (222 sampai 2026-11-04 + 8 di P13 + 5 di P14 + 4 di P15 + 2 di P16 + 3 di P17 + 44 di P18 + 3 di P19 + 3 di P20 + 3 di P21 + 3 di P22 + 4 di P23 + 1 di P24 + 2 di P25 + 2 di P26 + 3 di P27 + 2 di P28 + 3 di P29) | Sumber terserah: 16, semuanya sudah disetujui atau diubah user; [ASUMSI] tersisa: 0 | Diperbarui: 2026-12-01
 <!-- Status: berjalan -> siap-tulis (P12 dikonfirmasi) -> selesai (dokumen ditulis).
 Sumber: user = dipilih atau diketik user (termasuk memilih opsi Rekomendasi);
 terserah = user menyerahkan, AI memakai rekomendasi -> [ASUMSI];
@@ -279,6 +279,9 @@ Konteks repo (Fase 1): landing page statis di root (index.html, style.css, scrip
 | P27.3 | L-77 masa aktif link bila garansi habis sebelum Diambil | Setelah simulasi (NS-0050 Selesai 1 Nov, garansi 30 hari habis 1 Des, diambil 10 Des) Pemilik balik bertanya: "Opsi yg mana agar konsumen selalu bisa lihat masa garansi lebih lama di link tracking?". Dijelaskan bahwa "30 hari dari Diambil" tidak pernah membuat link lebih pendek daripada opsi lain (link mati 30 hari sesudah yang lebih akhir antara garansi terpanjang dan hari Diambil: NS-0050 sampai 9 Jan 2027, bukan 31 Des 2026) dan itu yang dipakai. Garansi itu sendiri tetap dihitung dari Selesai (G-36, P18.11); yang diperpanjang hanya umur link | user (kriteria: link paling lama) | PRD F-04.4; AFD F-04; IPD L-77, G-24 |
 | P28.1 | L-78 format nomor WA pelanggan di nota | Setelah simulasi (Pak Budi, tersimpan 6281234567890): bentuk lokal "0812 3456 7890", empat digit per kelompok; tersimpan tetap 628... | user | PRD F-06.2; AFD F-06; IPD L-78 |
 | P28.2 | L-78 posisi teks privasi di nota | Blok sendiri berjudul "PRIVASI" di bawah S&K; teks kosong = judul dan blok tidak dicetak | user | PRD F-06.2; AFD F-06; IPD L-78 |
+| P29.1 | L-79 koordinat absen lama | Setelah simulasi (absen Rizal 28 Nov, masuk 08.55, tersimpan -6.9175, 107.5321): dikosongkan saat migrasi, jaraknya dihitung dulu dari titik workshop sehingga bukti "di workshop" tak hilang; tidak bisa dikembalikan | user | PRD F-10.2; AFD F-10; IPD L-79 |
+| P29.2 | L-79 hari libur dan staf tanpa jadwal | Setelah simulasi (jadwal Rizal Senin sampai Sabtu 09.00, Minggu libur; Dimas tanpa jadwal): tetap tercatat hadir dan tidak pernah terlambat; terlambat hanya dihitung bila hari itu ada jadwal | user | PRD F-10.4; AFD F-10; IPD L-79 |
+| P29.3 | L-79 pemecahan langkah | Satu langkah: database, jadwal di Pengaturan > Tim, tombol absen, dan rekap Pemilik | user | IPD L-79 |
 
 ## Perubahan (mode update)
 | Tanggal | Kode | Perubahan | Jawaban | Dokumen terdampak |
@@ -315,3 +318,4 @@ Konteks repo (Fase 1): landing page statis di root (index.html, style.css, scrip
 | 2026-12-01 | A30 (P26) | L-76: penanda "Link belum dikirim" hanya hilang lewat pengiriman dari aplikasi; "Minta ulasan" menjadi tab terpisah yang hanya tampil bila link ulasan diisi | wawancara P26 | IPD L-76; AFD F-05; PRD F-05.2, F-05.4 |
 | 2026-12-01 | A31 (P27) | L-77: riwayat lacak hanya tahap + waktu; Rute memakai alamat bila titik kosong; link mati 30 hari sesudah yang lebih akhir antara garansi terpanjang dan hari Diambil (garansi habis sebelum Diambil = 30 hari dari Diambil) | wawancara P27 | IPD L-77, G-23, G-24; AFD F-04; PRD F-04.2, F-04.4, F-04.8 |
 | 2026-12-01 | A32 (P28) | L-78: nomor WA di nota berbentuk lokal; teks privasi blok berjudul PRIVASI di bawah S&K | wawancara P28 | IPD L-78; AFD F-06; PRD F-06.2 |
+| 2026-12-01 | A33 (P29) | L-79: koordinat absen lama dihapus setelah dikonversi jadi jarak; hari libur atau tanpa jadwal tak pernah terlambat; satu langkah | wawancara P29 | IPD L-79; AFD F-10; PRD F-10.2, F-10.4 |

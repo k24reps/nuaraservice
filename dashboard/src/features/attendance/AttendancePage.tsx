@@ -33,13 +33,15 @@ import { clockIn, clockOut } from '@/data/supabase-client';
 import { isCloudMode } from '@/stores/demo';
 import { isOwner } from '@/config/plans';
 import { logActivity } from '@/lib/activity';
-import { getCurrentPosition } from '@/lib/geo';
+import { getCurrentPosition, type DevicePosition } from '@/lib/geo';
+import { getLateToleranceMinutes, getWorkSchedules } from '@/config/orgConfig';
 import {
   hasGeofence,
   hoursByEmployee,
   withinRange,
   visibleAttendance,
   isWorkedDay,
+  lateMinutesFor,
   STATUS_LABEL,
   IMPLAUSIBLE_HOURS,
 } from '@/lib/business/attendance';
@@ -222,6 +224,7 @@ export function AttendancePage() {
           checkOut,
           totalHours,
           note: editNote.trim(),
+          lateMinutes: editStatus === 'hadir' ? lateMinutesFor(getWorkSchedules()[emp.id], editDate, checkIn, getLateToleranceMinutes()) : 0,
           createdAt: now,
           updatedAt: now,
           deletedAt: null,
@@ -241,6 +244,10 @@ export function AttendancePage() {
           status: editStatus as Attendance['status'],
           note: editNote.trim(),
           totalHours,
+          lateMinutes:
+            editStatus === 'hadir'
+              ? lateMinutesFor(getWorkSchedules()[editRow!.employeeId], editRow!.date, checkIn, getLateToleranceMinutes())
+              : 0,
         });
         toast.success(t('attendance.updated'));
         logActivity({
@@ -360,8 +367,11 @@ export function AttendancePage() {
     // atau satu yang belum sempat refetch, menghasilkan dua baris dan rekap
     // yang menggelembung. Server menolaknya juga (migrasi 0053); ini hanya
     // supaya pesannya ramah, bukan lemparan RPC.
-    if (todayRows.some((a) => a.employeeId === me.id && a.date === today)) {
-      toast.error(t('attendance.alreadyToday'));
+    const already = todayRows.find((a) => a.employeeId === me.id && a.date === today);
+    if (already) {
+      toast.error(
+        already.checkIn ? interpolate(t('attendance.alreadyIn'), { time: already.checkIn }) : t('attendance.alreadyToday'),
+      );
       return;
     }
     setBusy(true);
@@ -370,9 +380,12 @@ export function AttendancePage() {
       // tulis langsung memakai jam PERANGKAT — dan jam kerja adalah upah, jadi
       // mengubah jam HP tidak boleh mengubah absensi. GPS hanya diminta kalau
       // outletnya memang punya radius; servernya yang memvalidasi ulang.
+      let done: { time: string; late: number; unverified: boolean | null } | null = null;
       if (isCloudMode() && targetOutlet) {
-        const pos = hasGeofence(targetOutlet) ? await getCurrentPosition() : null;
-        await clockIn({
+        // Izin lokasi ditolak atau GPS gagal BUKAN galat (L-79, F-10.3): absen tetap tersimpan, bertanda
+        // "lokasi tidak terverifikasi". Hanya posisi di luar radius yang ditolak server.
+        const pos = hasGeofence(targetOutlet) ? await getCurrentPosition().catch((): DevicePosition | null => null) : null;
+        const id = await clockIn({
           orgId,
           outletId: targetOutlet.id,
           employeeId: me.id,
@@ -381,9 +394,15 @@ export function AttendancePage() {
         });
         // RPC melewati change-subscription adapter, jadi muat ulang manual.
         await refetch();
+        // Jam, terlambat, dan penanda lokasi dihitung server; ditampilkan dari barisnya, bukan ditebak di sini.
+        const row = await repository.get('attendance', id).catch(() => null);
+        done = { time: row?.checkIn ?? localTimeStr(), late: row?.lateMinutes ?? 0, unverified: row ? !!row.locationUnverified : !pos };
       } else {
         // Lokal/demo (atau toko tanpa outlet sama sekali) → tulis langsung.
         const now = new Date().toISOString();
+        const late = lateMinutesFor(getWorkSchedules()[me.id], today, localTimeStr(), getLateToleranceMinutes());
+        // Mode lokal tak punya server: jadwal dibaca dari pengaturan, lokasi tak diverifikasi (tanpa GPS).
+        done = { time: localTimeStr(), late, unverified: null };
         await repository.put('attendance', {
           id: newId(),
           orgId,
@@ -396,12 +415,20 @@ export function AttendancePage() {
           checkOut: null,
           totalHours: 0,
           note: '',
+          lateMinutes: late,
           createdAt: now,
           updatedAt: now,
           deletedAt: null,
         });
       }
-      toast.success(interpolate(t('attendance.checkedIn'), { time: localTimeStr() }));
+      if (done) {
+        // unverified null = mode lokal tanpa verifikasi lokasi: pesan polos, tanpa klaim terverifikasi.
+        const base = interpolate(
+          t(done.unverified === null ? 'attendance.checkedIn' : done.unverified ? 'attendance.checkedInUnverified' : 'attendance.checkedInVerified'),
+          { time: done.time },
+        );
+        toast.success(done.late > 0 ? interpolate(t('attendance.lateNote'), { base, n: String(done.late) }) : base);
+      }
       logActivity({
         action: 'attendance.checkin',
         entityType: 'attendance',
@@ -425,13 +452,15 @@ export function AttendancePage() {
       // server juga. Sebelumnya masuk dijaga GPS + jam server sementara pulang
       // ditulis langsung dari perangkat — separuh catatan jam kerja tidak
       // bisa dipercaya, dan separuh itulah yang menentukan upah.
+      let outUnverified = false;
       if (isCloudMode() && targetOutlet) {
-        const pos = hasGeofence(targetOutlet) ? await getCurrentPosition() : null;
+        const pos = hasGeofence(targetOutlet) ? await getCurrentPosition().catch((): DevicePosition | null => null) : null;
         await clockOut({
           attendanceId: myToday.id,
           lat: pos?.lat ?? null,
           lng: pos?.lng ?? null,
         });
+        outUnverified = !pos;
         await refetch();
       } else {
         await repository.put('attendance', {
@@ -440,7 +469,7 @@ export function AttendancePage() {
           totalHours: calcHours(myToday.checkIn ?? '00:00', out),
         });
       }
-      toast.success(interpolate(t('attendance.checkedOut'), { time: out }));
+      toast.success(interpolate(t(outUnverified ? 'attendance.checkedOutUnverified' : 'attendance.checkedOut'), { time: out }));
       logActivity({
         action: 'attendance.checkout',
         entityType: 'attendance',
@@ -614,6 +643,8 @@ export function AttendancePage() {
                       : t(STATUS_LABEL[a.status])}
                     {a.note ? ` · ${a.note}` : ''}
                   </small>
+                  {/* Pola siapa sering telat hanya untuk Pemilik dan yang bersangkutan (0056). */}
+                  {a.status === 'hadir' && (owner || a.employeeId === me?.id) && <AttendanceFlags a={a} owner={owner} />}
                 </div>
                 {/* Hijau berarti "shift selesai". Baris izin/sakit/alpha dulu ikut
                     memakainya dan terbaca sebagai hari kerja penuh dengan nol jam —
@@ -673,6 +704,16 @@ export function AttendancePage() {
                     {r.openShifts > 0 && (
                       <small className="block text-xs leading-tight font-medium whitespace-nowrap text-warning-foreground" title={t('attendance.openShiftTitle')}>
                         {interpolate(t('attendance.openShifts'), { n: String(r.openShifts) })}
+                      </small>
+                    )}
+                    {r.lateDays > 0 && (
+                      <small className="block text-xs leading-tight font-medium whitespace-nowrap text-warning-foreground" title={t('attendance.recapLateTitle')}>
+                        {interpolate(t('attendance.recapLate'), { n: String(r.lateDays) })}
+                      </small>
+                    )}
+                    {r.unverifiedDays > 0 && (
+                      <small className="block text-xs leading-tight font-medium whitespace-nowrap text-muted-foreground" title={t('attendance.recapUnverifiedTitle')}>
+                        {interpolate(t('attendance.recapUnverified'), { n: String(r.unverifiedDays) })}
                       </small>
                     )}
                   </span>
@@ -739,19 +780,8 @@ export function AttendancePage() {
                       alasan sebuah koreksi hilang begitu modal ditutup. Dipotong
                       supaya baris tetap satu tinggi; teks penuhnya ada di jendela koreksi. */}
                   {a.note && <small className={ROW_NOTE}>{a.note}</small>}
-                  {/* Bukti lokasi (0076). Hanya pemilik yang melihatnya, dan hanya
-                      bila perangkat memang mengirimkannya. */}
-                  {owner && a.checkInLat != null && a.checkInLng != null && (
-                    <a
-                      className={`${ROW_NOTE} rounded-sm underline decoration-dotted underline-offset-2 outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring`}
-                      href={`https://www.google.com/maps?q=${a.checkInLat},${a.checkInLng}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      {t('attendance.checkInLocation')}
-                    </a>
-                  )}
+                  {/* Terlambat dan bukti lokasi (0115): hanya jarak yang tersimpan, bukan koordinat. */}
+                  {a.status === 'hadir' && <AttendanceFlags a={a} owner={owner} />}
                 </span>
                 <span className={PUNCH}>{a.checkIn ?? <EmptyValue />}</span>
                 <span className={PUNCH}>
@@ -973,5 +1003,28 @@ function PanelHead({ icon, title, action }: { icon: ReactNode; title: ReactNode;
       </h2>
       {action}
     </div>
+  );
+}
+
+/**
+ * Tanda di bawah nama: terlambat, lokasi tidak terverifikasi, dan (khusus Pemilik) jarak dari workshop.
+ * Satu baris kecil per tanda supaya baris riwayat tetap rapat.
+ */
+function AttendanceFlags({ a, owner }: { a: Attendance; owner: boolean }) {
+  const t = useT();
+  const late = a.lateMinutes ?? 0;
+  const dist = a.checkInDistanceM;
+  return (
+    <>
+      {late > 0 && (
+        <small className={cn(ROW_NOTE, 'block font-medium text-warning-foreground')}>
+          {interpolate(t('attendance.lateTag'), { n: String(late) })}
+        </small>
+      )}
+      {a.locationUnverified && <small className={cn(ROW_NOTE, 'block')}>{t('attendance.unverifiedTag')}</small>}
+      {owner && !a.locationUnverified && dist != null && (
+        <small className={cn(ROW_NOTE, 'block')}>{interpolate(t('attendance.distanceTag'), { n: String(dist) })}</small>
+      )}
+    </>
   );
 }

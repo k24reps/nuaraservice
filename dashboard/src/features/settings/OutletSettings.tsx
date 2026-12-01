@@ -12,6 +12,7 @@ import { repository } from '@/data';
 import { getCurrentPosition } from '@/lib/geo';
 import { newId } from '@/lib/id';
 import { interpolate } from '@/lib/business/notify';
+import { ATTENDANCE_RADIUS_M, hasGeofence } from '@/lib/business/attendance';
 import { useT } from '@/i18n';
 import { useSessionStore } from '@/stores/session';
 import { toast } from '@/stores/toast';
@@ -19,12 +20,6 @@ import type { Outlet } from '@/data/types';
 import { SettingsCard, SettingsSection } from './settingsUi';
 
 const Spinner = () => <LoaderCircle aria-hidden className="animate-spin motion-reduce:animate-none" />;
-
-/**
- * Batas atas radius geofence. Di atas ini "pagar"-nya tidak menjaga apa pun —
- * ia hanya membuat absensi terlihat terjaga sambil meloloskan siapa saja.
- */
-const MAX_GEOFENCE_M = 5000;
 
 /** Tab Outlet (L-66): daftar cabang dan pagar lokasi absensi (geofence). */
 export function OutletSettings({ outlets }: { outlets: Outlet[] }) {
@@ -94,19 +89,16 @@ export function OutletSettings({ outlets }: { outlets: Outlet[] }) {
 }
 
 /**
- * One outlet row with an expandable geofence editor. Setting coordinates +
- * radius turns on GPS-validated attendance for that outlet; leaving them empty
- * keeps clock-in unrestricted. "Gunakan lokasi saya" fills lat/lng from the
- * device GPS (owner is expected to set it while physically at the outlet).
+ * One outlet row with an expandable location editor. Setting the workshop point turns on
+ * GPS-verified attendance within the fixed 100 m radius (L-79); leaving it empty keeps attendance
+ * saved but marked "lokasi tidak terverifikasi". "Gunakan lokasi saya" fills lat/lng from the
+ * device GPS (the owner is expected to set it while physically at the outlet).
  */
 function OutletRow({ outlet }: { outlet: Outlet }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [lat, setLat] = useState(outlet.lat != null ? String(outlet.lat) : '');
   const [lng, setLng] = useState(outlet.lng != null ? String(outlet.lng) : '');
-  const [radius, setRadius] = useState(
-    outlet.geofenceRadiusM != null ? String(outlet.geofenceRadiusM) : '100',
-  );
   const [busy, setBusy] = useState(false);
   const [locating, setLocating] = useState(false);
   // Nama & alamat cabang dulu tidak bisa diubah sama sekali setelah dibuat,
@@ -116,8 +108,7 @@ function OutletRow({ outlet }: { outlet: Outlet }) {
   const [address, setAddress] = useState(outlet.address ?? '');
   const [confirm, setConfirm] = useState(false);
 
-  const geofenceOn =
-    outlet.lat != null && outlet.lng != null && (outlet.geofenceRadiusM ?? 0) > 0;
+  const geofenceOn = hasGeofence(outlet);
 
   const useMyLocation = async () => {
     setLocating(true);
@@ -125,12 +116,11 @@ function OutletRow({ outlet }: { outlet: Outlet }) {
       const pos = await getCurrentPosition();
       setLat(pos.lat.toFixed(6));
       setLng(pos.lng.toFixed(6));
-      const radN = Number(radius) || 0;
       // Akurasi yang lebih lebar dari radius berarti titik ini bisa meleset
-      // keluar pagar — dikatakan sekarang, bukan setelah absensi ditolak.
-      if (radN > 0 && pos.accuracyM > radN) {
+      // keluar pagar: dikatakan sekarang, bukan setelah absensi ditolak.
+      if (pos.accuracyM > ATTENDANCE_RADIUS_M) {
         toast.warning(
-          interpolate(t('settingsPage.gpsWide'), { acc: String(Math.round(pos.accuracyM)), radius: String(radN) }),
+          interpolate(t('settingsPage.gpsWide'), { acc: String(Math.round(pos.accuracyM)), radius: String(ATTENDANCE_RADIUS_M) }),
         );
       } else {
         toast.success(interpolate(t('settingsPage.locationFound'), { acc: String(Math.round(pos.accuracyM)) }));
@@ -145,22 +135,15 @@ function OutletRow({ outlet }: { outlet: Outlet }) {
   const save = async () => {
     const latN = lat.trim() === '' ? null : Number(lat);
     const lngN = lng.trim() === '' ? null : Number(lng);
-    const radN = radius.trim() === '' ? null : Math.round(Number(radius));
     if (latN != null && (Number.isNaN(latN) || latN < -90 || latN > 90)) {
       return toast.error(t('settingsPage.latitudeTidakValid90'));
     }
     if (lngN != null && (Number.isNaN(lngN) || lngN < -180 || lngN > 180)) {
       return toast.error(t('settingsPage.longitudeTidakValid180'));
     }
-    if (radN != null && (Number.isNaN(radN) || radN <= 0)) {
-      return toast.error(t('settingsPage.radiusHarusLebihDari'));
-    }
-    // Radius sebesar satu kota bukan pagar: ia meloloskan siapa pun sambil
-    // tetap terlihat seperti penjagaan.
-    if (radN != null && radN > MAX_GEOFENCE_M) {
-      return toast.error(
-        interpolate(t('settingsPage.radiusMax'), { max: MAX_GEOFENCE_M.toLocaleString('id-ID') }),
-      );
+    // Titik harus utuh: lintang tanpa bujur (atau sebaliknya) tak bisa dipakai memverifikasi apa pun.
+    if ((latN == null) !== (lngN == null)) {
+      return toast.error(t('settingsPage.titikHarusUtuh'));
     }
     if (!name.trim()) return toast.error(t('settingsPage.namaCabangWajibDiisi'));
     setBusy(true);
@@ -171,7 +154,7 @@ function OutletRow({ outlet }: { outlet: Outlet }) {
         address: address.trim(),
         lat: latN,
         lng: lngN,
-        geofenceRadiusM: radN,
+        geofenceRadiusM: latN != null && lngN != null ? ATTENDANCE_RADIUS_M : null,
         updatedAt: new Date().toISOString(),
       });
       toast.success(t('settingsPage.cabangDisimpan'));
@@ -195,7 +178,6 @@ function OutletRow({ outlet }: { outlet: Outlet }) {
       });
       setLat('');
       setLng('');
-      setRadius('100');
       toast.success(t('settingsPage.geofenceDimatikanAbsensiBebas'));
     } catch (e) {
       toast.error(e instanceof Error ? e.message : t('settingsPage.geofenceOffFailed'));
@@ -216,7 +198,7 @@ function OutletRow({ outlet }: { outlet: Outlet }) {
         {geofenceOn && (
           <Badge variant="success">
             <MapPin aria-hidden />
-            {outlet.geofenceRadiusM}m
+            {ATTENDANCE_RADIUS_M} m
           </Badge>
         )}
         {outlet.isPrimary && <Badge>{t('settingsPage.utama')}</Badge>}
@@ -240,8 +222,8 @@ function OutletRow({ outlet }: { outlet: Outlet }) {
           <p className="flex items-start gap-2 text-sm leading-normal text-muted-foreground [&>svg]:mt-0.5 [&>svg]:size-4 [&>svg]:shrink-0">
             <Info aria-hidden />
             <span>
-              Isi koordinat + radius untuk mewajibkan absensi dari lokasi outlet. Kosongkan untuk absensi bebas lokasi. Set saat
-              Anda sedang berada di outlet. Radius maksimal {MAX_GEOFENCE_M.toLocaleString('id-ID')} m.
+              {interpolate(t('settingsPage.titikHint'), { radius: String(ATTENDANCE_RADIUS_M) })}
+              {!geofenceOn && <strong className="block font-semibold text-warning-foreground">{t('settingsPage.titikKosong')}</strong>}
             </span>
           </p>
           <div className={ROW3}>
@@ -252,7 +234,7 @@ function OutletRow({ outlet }: { outlet: Outlet }) {
               <Input inputMode="decimal" className={NUM} placeholder="106.816666" value={lng} onChange={(e) => setLng(e.target.value)} />
             </Field>
             <Field label={t('settingsPage.radiusM')}>
-              <Input type="number" className={NUM} placeholder="100" value={radius} onChange={(e) => setRadius(e.target.value)} />
+              <Input className={NUM} value={`${ATTENDANCE_RADIUS_M} m`} readOnly aria-readonly="true" />
             </Field>
           </div>
           <div className="flex flex-wrap items-center gap-2">

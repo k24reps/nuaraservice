@@ -105,7 +105,10 @@ describe('Pengaturan L-66: Tim, Wallet, Outlet, Navigasi, Sistem', () => {
     expect(outletTsx).toContain('@max-[561px]/settings:ml-0');
     expect(outletTsx).toContain('loading={busy}');
     expect(outletTsx).toContain('if (busy) return;');
-    expect(outletTsx).toContain("const MAX_GEOFENCE_M = 5000;");
+    // L-79: radius tetap 100 m, tanpa isian radius.
+    expect(outletTsx).not.toContain('MAX_GEOFENCE_M');
+    expect(outletTsx).toContain('ATTENDANCE_RADIUS_M');
+    expect(outletTsx).toContain('readOnly');
     expect(outletTsx).toContain('aria-expanded={open}');
   });
 

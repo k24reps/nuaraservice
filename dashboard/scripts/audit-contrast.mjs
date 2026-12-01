@@ -458,6 +458,14 @@ for (const theme of ['light']) {
           await page.locator('main button', { hasText: /^Geofence$/ }).first().click();
           await page.waitForTimeout(300);
         }
+        // L-79: pengedit jadwal kerja terbuka, dengan galat tampil (satu jam saja).
+        if (tab === 'Tim') {
+          await page.locator('main button', { hasText: /^Jadwal$/ }).first().click();
+          await page.waitForTimeout(300);
+          await page.locator('input[type="time"]').first().fill('09:00');
+          await page.locator('main button', { hasText: /^Simpan$/ }).last().click();
+          await page.waitForTimeout(300);
+        }
       },
     ]),
     // L-67: Nota & Struk dengan teks diketik (catatan "belum tersimpan", hitam-putih

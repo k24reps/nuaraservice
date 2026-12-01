@@ -8,7 +8,10 @@ import type {
   QuoteRates,
   ReceiptSettings,
   TermsSettings,
+  WeeklySchedule,
+  WorkSchedules,
 } from '@/data/types';
+import { readWorkSchedules } from '@/lib/business/attendance';
 import { DEFAULT_DEVICE_CATEGORIES, resolveComplaints } from '@/lib/business/complaints';
 import { sanitizeMobileNavPaths } from '@/lib/business/navigation';
 import { sanitizeQuoteRates } from '@/lib/business/quote';
@@ -279,6 +282,20 @@ export async function setLateToleranceMinutes(minutes: number | null): Promise<v
     throw new Error(`Toleransi terlambat harus bilangan bulat 0 sampai ${LATE_TOLERANCE_MAX} menit`);
   }
   await patchSettings({ lateToleranceMinutes: minutes ?? undefined });
+}
+
+/**
+ * Jadwal kerja per staf (L-79, F-08.2). Disimpan di pengaturan toko, jadi hanya Pemilik yang menulis;
+ * server membacanya untuk menghitung terlambat. Jadwal kosong menghapus kunci stafnya.
+ */
+export function getWorkSchedules(): WorkSchedules {
+  return readWorkSchedules(settings().workSchedules);
+}
+export async function setMemberSchedule(employeeId: string, schedule: WeeklySchedule): Promise<void> {
+  const all = { ...getWorkSchedules() };
+  if (Object.keys(schedule).length === 0) delete all[employeeId];
+  else all[employeeId] = schedule;
+  await patchSettings({ workSchedules: Object.keys(all).length ? all : undefined });
 }
 
 /** Reusable accessory/kelengkapan templates for the service form. */

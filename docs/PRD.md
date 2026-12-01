@@ -186,9 +186,9 @@ Prioritas: P0 = wajib rilis, P1 = sebaiknya ada, P2 = jika sempat. Karena rilis 
 
 **F-10 Absensi staf**
 - F-10.1 Staf menekan Masuk/Pulang; waktu diambil dari server (WIB).
-- F-10.2 Lokasi HP dicek terhadap titik workshop (Pengaturan). Absen masuk dan pulang hanya diterima dalam radius 100 m (tetap, tidak bisa diubah); di luar radius ditolak (teks di AFD F-10). Yang disimpan hanya jarak (meter), bukan koordinat.
+- F-10.2 Lokasi HP dicek terhadap titik workshop (Pengaturan). Absen masuk dan pulang hanya diterima dalam radius 100 m (tetap, tidak bisa diubah); di luar radius ditolak (teks di AFD F-10). Yang disimpan hanya jarak (meter), bukan koordinat; koordinat lama dikosongkan saat migrasi 0115 dan jaraknya dihitung dulu (P29.1).
 - F-10.3 Izin lokasi ditolak atau GPS tidak terbaca: absen tetap tersimpan dengan tanda "lokasi tidak terverifikasi" (terlihat Pemilik di rekap).
-- F-10.4 Terlambat jika jam masuk melewati jadwal + toleransi menit dari Pengaturan.
+- F-10.4 Terlambat jika jam masuk melewati jadwal hari itu + toleransi menit dari Pengaturan; jumlah menit terlambat dihitung dari jam masuk jadwal. Hari libur atau staf tanpa jadwal: tercatat hadir, tidak pernah terlambat (P29.2).
 - F-10.5 Lupa Pulang: absensi ditandai "tanpa jam pulang"; Pemilik mengisi jam pulang dengan alasan. Pemilik juga bisa mencatat absensi manual dengan alasan.
 - F-10.6 Staf melihat riwayat absensinya sendiri bulan ini; Pemilik melihat rekap semua staf per bulan (hadir, terlambat, tanpa jam pulang, total jam).
 - F-10.7 Kasus gagal: menekan Masuk dua kali di hari yang sama ditolak dengan pesan yang menyebut jam absen pertama (teks di AFD F-10); satu absensi per staf per hari.

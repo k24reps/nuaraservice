@@ -220,6 +220,24 @@ tab terpisah yang bersyarat link.
 - **Ingatan daftar mengembalikan saringan.** Sesudah membuka kartu "link belum dikirim" lalu mengirim pesan, kembali ke menu
   Servis menampilkan daftar tersaring (kosong) karena ingatan sesi; skrip uji kini melepas chip saringan sebelum membuka tiket.
 
+### Absensi: yang dibuktikan database, bukan layar (L-79, 1 Des 2026)
+Mekanisme di [[Data Layer]] (migrasi 0115). Keputusan Pemilik (P29): koordinat lama dikosongkan setelah dijadikan jarak; libur atau tanpa jadwal tak
+pernah terlambat; satu langkah.
+
+- **Jadwal di pengaturan toko, bukan kolom `memberships`.** Menambah kolom ke `memberships` berarti menyentuh pemetaan adapter dan penjaga
+  tulis anggota. Pengaturan toko sudah hanya bisa ditulis Pemilik dan sudah dibaca server; jadwal ikut lewat jalur itu tanpa tabel baru.
+- **Terlambat dari trigger memungkinkan koreksi Pemilik menyembuhkan datanya.** Kalau terlambat hanya ditulis `clock_in`, mengoreksi jam
+  masuk 09.40 menjadi 08.55 meninggalkan tanda terlambat yang salah. Dihitung ulang di setiap tulis, nilai yang tersimpan selalu cocok
+  dengan jam yang tercatat.
+- **Penanda `nuara.clock_rpc` sebagai batas bukti.** Satu-satunya cara membedakan `clock_in` (definer, tetap `auth.uid()` staf) dari REST
+  langsung oleh staf yang sama. Tanpa itu, staf bisa menulis barisnya sendiri dengan "terverifikasi, 5 m" (kebijakan INSERT mengizinkan
+  baris sendiri). Kontrol negatif membuktikan: penjaga dimatikan, uji gagal.
+- **Radius tetap menggantikan radius per outlet, dan isian radius dihapus dari layar.** Menyisakan kolom yang tak dibaca server akan membuat
+  Pemilik mengira ia bisa mengatur sesuatu; `geofence_radius_m` dibiarkan di tabel, hanya tak dibaca.
+- **Koordinat dihapus, bukan disembunyikan.** Kolom dibuang dan jarak dihitung dulu dari koordinat itu, supaya bukti "di workshop" bertahan.
+  Tautan peta "Lokasi absen masuk" ikut hilang; jarak dalam meter menggantikannya untuk Pemilik.
+- **Probe lama tidak perlu diubah**, tetapi `audit-contrast` ditambah keadaan pengedit jadwal dengan galat.
+
 ### Nota: nomor WA dan privasi tanpa migrasi (L-78, 1 Des 2026)
 Keputusan Pemilik (P28): nomor berbentuk lokal; teks privasi blok berjudul di bawah S&K.
 

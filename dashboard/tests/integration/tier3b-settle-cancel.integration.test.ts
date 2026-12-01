@@ -1535,7 +1535,8 @@ d('Tier 3B — settle_service split + cancel_service (RPC 0029)', () => {
     expect(izin!.check_out).toBeNull();
     expect(Number(izin!.total_hours)).toBe(0);
 
-    // Lokasi ikut tersimpan saat absen masuk.
+    // Sejak 0115 hanya JARAK yang tersimpan, bukan koordinat; bukti lahir dari clock_in.
+    expect((await ctx.admin.from('outlets').update({ lat: -6.9, lng: 107.6 }).eq('id', ctx.outlet1)).error).toBeNull();
     const clocked = await ctx.karyawan.client.rpc('clock_in', {
       p_org_id: ctx.orgId, p_outlet_id: ctx.outlet1, p_employee_id: ctx.karyawan.membershipId,
       p_lat: -6.9, p_lng: 107.6,
@@ -1543,11 +1544,12 @@ d('Tier 3B — settle_service split + cancel_service (RPC 0029)', () => {
     expect(clocked.error).toBeNull();
     const { data: row } = await ctx.admin
       .from('attendance')
-      .select('check_in_lat, check_in_lng')
+      .select('location_unverified, check_in_distance_m')
       .eq('id', clocked.data as string)
       .single();
-    expect(Number(row!.check_in_lat)).toBeCloseTo(-6.9, 5);
-    expect(Number(row!.check_in_lng)).toBeCloseTo(107.6, 5);
+    expect(row!.location_unverified).toBe(false);
+    expect(Number(row!.check_in_distance_m)).toBeLessThanOrEqual(2);
+    expect((await ctx.admin.from('attendance').select('check_in_lat').limit(1)).error).not.toBeNull();
   });
 
   it('0076: pangkas log — pemilik saja, minimal 90 hari, dan tercatat', async () => {

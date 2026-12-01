@@ -120,6 +120,11 @@ export interface OrgSettings {
   /** Toleransi terlambat absensi (menit, 0 sampai 120). Tanpa nilai = 0. */
   lateToleranceMinutes?: number;
   /**
+   * Jadwal kerja per staf (L-79, F-08.2): kunci id keanggotaan, lalu nomor hari ISO
+   * ("1" Senin ... "7" Minggu); hari tanpa kunci = libur. Server membacanya untuk menghitung terlambat.
+   */
+  workSchedules?: WorkSchedules;
+  /**
    * Kapan backup manual terakhir diunduh. Dulu hanya di perangkat masing-masing,
    * jadi pemilik dengan dua perangkat melihat dua kebenaran berbeda tentang
    * kapan terakhir ia mengamankan datanya.
@@ -231,9 +236,9 @@ export interface Outlet extends BaseEntity {
   address: string;
   isPrimary: boolean;
   /**
-   * Attendance geofence (optional). When `lat`/`lng` are set, clock-in is
-   * validated server-side to be within `geofenceRadiusM` meters of this point.
-   * Unset = no geofence (clock-in allowed anywhere, legacy behavior).
+   * Titik workshop untuk absensi (opsional). Bila `lat`/`lng` terisi, absen masuk dan pulang
+   * hanya diterima dalam radius TETAP 100 m (L-79, P18.7); `geofenceRadiusM` tidak dibaca lagi.
+   * Tanpa titik, absen tetap tersimpan dengan tanda "lokasi tidak terverifikasi".
    */
   lat?: number | null;
   lng?: number | null;
@@ -694,6 +699,16 @@ export interface Sale extends BaseEntity {
 // ---------- Attendance ----------
 export type AttendanceStatus = 'hadir' | 'izin' | 'sakit' | 'alpha';
 
+/** Nomor hari ISO sebagai kunci jadwal: "1" Senin sampai "7" Minggu. */
+export type WeekDay = '1' | '2' | '3' | '4' | '5' | '6' | '7';
+export interface DaySchedule {
+  in: string; // "HH:MM"
+  out: string; // "HH:MM"
+}
+export type WeeklySchedule = Partial<Record<WeekDay, DaySchedule>>;
+/** Kunci: id keanggotaan staf. */
+export type WorkSchedules = Record<string, WeeklySchedule>;
+
 export interface Attendance extends BaseEntity {
   employeeId: ID;
   employeeName: string;
@@ -703,14 +718,13 @@ export interface Attendance extends BaseEntity {
   checkOut: string | null; // "HH:MM"
   totalHours: number;
   note: string;
-  /**
-   * Lokasi saat absen, bila dikirim perangkat (0076). Satu-satunya bukti selain
-   * angka jam itu sendiri ketika jam kerja dipersoalkan.
-   */
-  checkInLat?: number | null;
-  checkInLng?: number | null;
-  checkOutLat?: number | null;
-  checkOutLng?: number | null;
+  /** Menit terlambat dari jadwal (0 = tepat waktu, hari libur, atau tanpa jadwal); dihitung server (0115). */
+  lateMinutes?: number;
+  /** Absen tersimpan tanpa lokasi terverifikasi (izin lokasi ditolak, GPS gagal, titik workshop kosong). */
+  locationUnverified?: boolean;
+  /** Jarak dari titik workshop saat absen, meter. Hanya jarak yang disimpan, bukan koordinat (0115). */
+  checkInDistanceM?: number | null;
+  checkOutDistanceM?: number | null;
 }
 
 // ---------- Internal Tasks (NEW — not in FixNova) ----------
@@ -827,6 +841,7 @@ export type ActivityAction =
   | 'po.void'
   | 'member.invite'
   | 'member.role'
+  | 'member.schedule'
   | 'member.deactivate'
   | 'member.delete'
   | 'settings.update'

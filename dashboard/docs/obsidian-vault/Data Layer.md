@@ -432,6 +432,28 @@ Keputusan P18.5, P18.15, P18.41, P20. Dibuktikan di PostgreSQL 16 lokal (`script
   di `lib/business/dashboard.ts`. Adapter lokal tak punya trigger, jadi logika murni itulah penjaganya di mode lokal
   dan demo.
 
+### Absensi: jadwal, terlambat, lokasi, hanya jarak (migration `0115`, Nuara L-79, 1 Des 2026)
+Keputusan P18.7 dan P29. Dibuktikan di PostgreSQL 16 lokal (`scripts/simulasi/uji-0115.sql`, 58 pemeriksaan dengan `fm_local_now()` diganti jam uji).
+
+- **Kolom baru di `attendance`**: `late_minutes` (0 = tepat waktu/libur/tanpa jadwal), `location_unverified`, `check_in_distance_m`,
+  `check_out_distance_m`. Kolom koordinat `check_in_lat/lng` dan `check_out_lat/lng` (0076) dikonversi ke jarak lalu DIHAPUS di blok
+  `do $$` yang hanya jalan bila kolomnya masih ada (idempoten). Jarak lama memakai titik outlet absen, selain itu outlet utama.
+- **Jadwal ada di pengaturan toko**: `organizations.settings.workSchedules[<id keanggotaan>][<hari ISO 1..7>] = {in, out}`; hari tanpa kunci =
+  libur. Hanya Pemilik menulis pengaturan toko, jadi tak ada tabel atau penjaga baru; klien menulis lewat `setMemberSchedule`
+  (`orgConfig.ts`). Toleransi dari `settings.lateToleranceMinutes` (L-70, tak dipakai sebelum ini).
+- **Terlambat dihitung trigger, bukan klien.** `attendance_enforce` memanggil `attendance_late_minutes(org, staf, tanggal, jam masuk)`
+  pada setiap INSERT/UPDATE baris `hadir`, jadi tulis langsung oleh staf dan koreksi Pemilik pun dihitung ulang. Menit dari jam masuk
+  jadwal; baru terhitung bila lebih dari toleransi (`>`, bukan `>=`: jadwal 09.00, toleransi 10, 09.10 tepat waktu). Jadwal atau toleransi
+  yang rusak dianggap libur atau 0.
+- **Bukti lokasi hanya dari RPC.** `clock_in` dan `clock_out` menyalakan penanda transaksi `nuara.clock_rpc`; tanpa itu, staf (bukan Pemilik,
+  dengan JWT) yang INSERT selalu `location_unverified = true` tanpa jarak, dan UPDATE mengembalikan bukti ke nilai lama. Tanpa JWT
+  (migrasi, service_role) tak dibatasi. Radius `c_radius_m constant := 100` di dua RPC; `outlets.geofence_radius_m` tak dibaca lagi.
+- **Titik workshop**: `attendance_point(org, outlet)` = outlet yang disebut bila punya titik, lalu outlet utama, lalu mana pun (urutan
+  sama dengan tombol Rute L-77). Tanpa titik, lokasi kosong, atau lat/lng di luar jangkauan bumi: absen tersimpan bertanda tak terverifikasi.
+- **Klien**: `lib/business/attendance.ts` mencerminkan SQL untuk mode lokal (`lateMinutesFor`, `isoWeekday`) dan memuat `validateSchedule`
+  (hari tanpa jam = libur, satu jam saja ditolak, pulang harus sesudah masuk). `AttendancePage` menangkap penolakan GPS dan lanjut dengan
+  lokasi kosong; jam, terlambat, dan penanda lokasi dibaca dari baris yang dibuat server.
+
 ### Isi publik halaman lacak (migration `0114`, Nuara L-77, 1 Des 2026)
 Keputusan P18.8, P18.11, P27. Dibuktikan di PostgreSQL 16 lokal (`scripts/simulasi/uji-0114.sql`, 43 pemeriksaan sebagai peran `anon`).
 
