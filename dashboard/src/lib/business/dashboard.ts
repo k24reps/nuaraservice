@@ -5,7 +5,15 @@
  */
 import type { Service, Income, Expense, Wallet, InventoryItem } from '@/data/types';
 import { isInRange, localDateStr } from '@/lib/time';
-import { isUnfinished, isAwaitingPickup, isAwaitingReturn, visibleServices, followUpReason, netCost } from './services';
+import {
+  isUnfinished,
+  isAwaitingPickup,
+  isAwaitingReturn,
+  isHandedUnpaid,
+  visibleServices,
+  followUpReason,
+  netCost,
+} from './services';
 import { operatingIncomes, operatingExpenses } from './finance';
 import { stockSummary } from './stock';
 
@@ -138,7 +146,8 @@ export interface Alert {
     | 'out-of-stock'
     | 'low-stock'
     | 'awaiting-pickup'
-    | 'cancelled-unreturned';
+    | 'cancelled-unreturned'
+    | 'handed-unpaid';
   tone: 'warning' | 'danger' | 'info' | 'accent';
   icon: string;
   count: number;
@@ -164,10 +173,19 @@ export function followUpCounts(
   return out;
 }
 
+/**
+ * Unit tiket Selesai yang sudah diserahkan tetapi belum lunas (L-74b, P24.1): kartu Pemilik,
+ * dihitung dari daftar tiket terbuka seperti `followUpCounts`. Hilang sendiri saat tiket Lunas.
+ */
+export function handedUnpaidCount(open: readonly Parameters<typeof isHandedUnpaid>[0][]): number {
+  return open.filter(isHandedUnpaid).length;
+}
+
 export function computeAlerts(
   summary: Pick<ServiceSummary, 'awaitingPickup'> & Partial<Pick<ServiceSummary, 'cancelledUnreturned'>>,
   inventory: InventoryItem[],
   followUp: FollowUpCounts = { undecided: 0, rejected: 0 },
+  handedUnpaid = 0,
 ): Alert[] {
   const alerts: Alert[] = [];
 
@@ -228,6 +246,15 @@ export function computeAlerts(
       href: '/services?pickup=return',
     });
   }
+  if (handedUnpaid > 0) {
+    alerts.push({
+      kind: 'handed-unpaid',
+      tone: 'warning',
+      icon: 'box',
+      count: handedUnpaid,
+      href: '/services?pickup=handed',
+    });
+  }
 
   return alerts;
 }
@@ -286,7 +313,9 @@ export function targetState(pct: number, pace: number): 'ok' | 'on' | 'behind' {
  */
 export function alertAges(
   open: readonly (Pick<Service, 'status' | 'pickedUp' | 'updatedAt' | 'completedAt'> &
-    Partial<Pick<Service, 'history' | 'isExpress' | 'estimateDecision'>>)[],
+    Partial<
+      Pick<Service, 'history' | 'isExpress' | 'estimateDecision' | 'finalCost' | 'downPayment' | 'discount' | 'pickedUpAt'>
+    >)[],
   now: Date = new Date(),
 ): Partial<Record<Alert['kind'], number>> {
   const days = (iso: string) => Math.max(0, Math.floor((now.getTime() - Date.parse(iso)) / 86_400_000));
@@ -304,10 +333,17 @@ export function alertAges(
   // Tiket batal tidak punya entri Selesai: umurnya dari entri Batal, lalu updatedAt.
   const cancelledAt = (s: (typeof open)[number]) => s.history?.find((h) => h.status === 'batal')?.at ?? s.updatedAt;
   const unreturned = oldest(open.filter(isAwaitingReturn).map(cancelledAt));
+  // Umur kartu "diserahkan, belum lunas": sejak unit diserahkan (pickedUpAt), lalu updatedAt.
+  const handed = oldest(
+    open
+      .filter((s) => isHandedUnpaid({ finalCost: 0, downPayment: 0, ...s }))
+      .map((s) => s.pickedUpAt ?? s.updatedAt),
+  );
   if (undecided !== undefined) out['estimate-undecided'] = undecided;
   if (rejected !== undefined) out['estimate-rejected'] = rejected;
   if (pick !== undefined) out['awaiting-pickup'] = pick;
   if (unreturned !== undefined) out['cancelled-unreturned'] = unreturned;
+  if (handed !== undefined) out['handed-unpaid'] = handed;
   return out;
 }
 

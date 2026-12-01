@@ -11,6 +11,7 @@ import {
   targetState,
   alertAges,
   followUpCounts,
+  handedUnpaidCount,
 } from './dashboard';
 import type { Service, Income, Expense, Wallet, InventoryItem, ServiceHistoryEntry } from '@/data/types';
 
@@ -443,6 +444,42 @@ describe('alertAges — tanpa completedAt', () => {
       new Date('2026-09-27T12:00:00Z'),
     );
     expect(ages['awaiting-pickup']).toBe(0);
+  });
+});
+
+describe('unit diserahkan, belum lunas (L-74b)', () => {
+  const rina = { finalCost: 450000, downPayment: 100000 };
+
+  it('hitungan hanya tiket Selesai yang sudah diserahkan dan masih punya sisa', () => {
+    expect(
+      handedUnpaidCount([
+        { ...rina, status: 'selesai', pickedUp: true },
+        { ...rina, status: 'selesai', pickedUp: true, discount: 350000 },
+        { ...rina, status: 'selesai', pickedUp: false },
+        { ...rina, status: 'lunas', pickedUp: true },
+        { ...rina, status: 'selesai', pickedUp: true },
+      ]),
+    ).toBe(2);
+  });
+
+  it('kartu hanya muncul bila ada hitungannya, menaut ke saringan handed', () => {
+    expect(computeAlerts({ awaitingPickup: 0 }, []).map((a) => a.kind)).toEqual([]);
+    const alerts = computeAlerts({ awaitingPickup: 0 }, [], undefined, 2);
+    expect(alerts).toEqual([expect.objectContaining({ kind: 'handed-unpaid', count: 2, href: '/services?pickup=handed' })]);
+  });
+
+  it('umur kartu dihitung sejak unit diserahkan, lalu updatedAt', () => {
+    const now = new Date('2026-09-27T12:00:00Z');
+    const ages = alertAges(
+      [
+        { ...rina, status: 'selesai', pickedUp: true, pickedUpAt: '2026-09-24T12:00:00Z', updatedAt: '2026-09-26T12:00:00Z' },
+        { ...rina, status: 'selesai', pickedUp: true, updatedAt: '2026-09-25T12:00:00Z' },
+        // Sudah lunas: tak ikut.
+        { ...rina, status: 'lunas', pickedUp: true, pickedUpAt: '2026-09-01T12:00:00Z', updatedAt: '2026-09-01T12:00:00Z' },
+      ],
+      now,
+    );
+    expect(ages['handed-unpaid']).toBe(3);
   });
 });
 

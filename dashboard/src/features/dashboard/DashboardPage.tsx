@@ -33,6 +33,7 @@ import {
   computeKpis,
   computeAlerts,
   followUpCounts,
+  handedUnpaidCount,
   serviceMargin,
   monthPace,
   dailyRevenueTarget,
@@ -89,6 +90,10 @@ const ALERT_COPY: Record<
   },
   'cancelled-unreturned': {
     message: 'dashboard.alert.cancelledUnreturned',
+    action: 'dashboard.alert.openServices',
+  },
+  'handed-unpaid': {
+    message: 'dashboard.alert.handedUnpaid',
     action: 'dashboard.alert.openServices',
   },
 };
@@ -234,8 +239,10 @@ export function DashboardPage() {
         isMgr ? inventory : [],
         // Estimasi tanpa keputusan atau Ditolak: kartu untuk Admin dan Pemilik (P18.22).
         isMgr ? followUpCounts(open) : undefined,
+        // Unit diserahkan dengan sisa tagihan: kartu khusus Pemilik (P23.4, P24.1).
+        isOwner ? handedUnpaidCount(open) : 0,
       ),
-    [summary, inventory, isMgr, open],
+    [summary, inventory, isMgr, isOwner, open],
   );
   // Sama dengan daftar yang ditautnya (/services?tech=me&open=1): tiket saya yang
   // belum tuntas. Dulu hanya "belum selesai" sementara tautannya membuka semua tiket saya.

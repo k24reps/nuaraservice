@@ -19,7 +19,6 @@ import {
 } from 'lucide-react';
 import { Badge } from '@/components/dens/badge';
 import { Button } from '@/components/dens/button';
-import { ConfirmDialog } from '@/components/dens/confirm-dialog';
 import { EmptyState } from '@/components/dens/empty-state';
 import { FilterChips } from '@/components/dens/filter-chips';
 import { Input } from '@/components/dens/input';
@@ -45,14 +44,15 @@ import {
   visibleServices,
   isAwaitingPickup,
   isAwaitingReturn,
+  isHandedUnpaid,
   isUncollected,
+  handoverDue,
   handoverKind,
   serviceProfit,
   serviceModalTotal,
   heldCost,
   cancelledProfit,
   isClosedOut,
-  outstandingBalance,
   canQuickAddParts,
   finalCostLocked,
   type ModalDadakanInput,
@@ -87,6 +87,7 @@ import {
 import { getCategories, getLastExpenseWallet, setLastExpenseWallet } from '@/config/orgConfig';
 import { ServiceModal } from './ServiceModal';
 import { StatusModal } from './StatusModal';
+import { HandoverModal } from './HandoverModal';
 import { NotifyModal } from './NotifyModal';
 import { TicketDoneModal } from './TicketDoneModal';
 import { SparepartPickerModal } from './SparepartPickerModal';
@@ -103,6 +104,13 @@ import { PICKUP_NOTE, UNPICK_NOTE, followUpReason } from '@/lib/business/service
  * baris sendiri sudah muat di lebar wadah berapa pun lewat container query.
  */
 const CARDS_QUERY = '(max-width: 1024px)';
+
+/** Teks chip saringan unit di konter (tautan kartu Beranda): label dan nama aksesibel untuk melepasnya. */
+const PICKUP_CHIP = {
+  awaiting: { label: 'services.awaiting', aria: 'services.awaitingOffAria' },
+  return: { label: 'services.awaitingReturn', aria: 'services.awaitingReturnOffAria' },
+  handed: { label: 'services.awaitingHanded', aria: 'services.awaitingHandedOffAria' },
+} as const;
 
 /**
  * Daftar baris menjadi tabel (judul kolom tampil, segmen berbaris dalam lajur)
@@ -227,7 +235,7 @@ export function ServicesPage() {
   const [query, setQuery] = useState(start.query);
   const [statusFilter, setStatusFilter] = useState<ServiceStatus | 'all'>(start.status);
   const [categoryFilter, setCategoryFilter] = useState(start.category);
-  const [pickupFilter, setPickupFilter] = useState<'all' | 'awaiting' | 'return'>(start.pickup);
+  const [pickupFilter, setPickupFilter] = useState<'all' | 'awaiting' | 'return' | 'handed'>(start.pickup);
   const [moreOpen, setMoreOpen] = useState(false);
   // Tampilan ditentukan perangkat, bukan dipilih (keputusan pemilik FixMaster,
   // 7 Nov 2026): kartu di ponsel dan tablet, daftar di layar yang lebih lebar
@@ -257,7 +265,7 @@ export function ServicesPage() {
   // Dipulihkan bersama gulir: tanpa itu daftar kembali 50 baris dan posisi
   // gulir yang dalam tersangkut di ujung bawahnya.
   const [limit, setLimit] = useState(start.limit);
-  const [pickupConfirm, setPickupConfirm] = useState<Service | null>(null);
+  const [handoverFor, setHandoverFor] = useState<Service | null>(null);
   // Tiket yang sedang ditambah sparepart dari daftar. Disimpan id-nya, lalu
   // barisnya dicari saat render, supaya part yang baru masuk langsung terbaca
   // "Tambah lagi" di pemilih.
@@ -317,7 +325,11 @@ export function ServicesPage() {
       .filter(
         (s) =>
           pickupFilter === 'all' ||
-          (pickupFilter === 'awaiting' ? isAwaitingPickup(s) : isAwaitingReturn(s)),
+          (pickupFilter === 'awaiting'
+            ? isAwaitingPickup(s)
+            : pickupFilter === 'return'
+              ? isAwaitingReturn(s)
+              : isHandedUnpaid(s)),
       )
       .filter((s) => matchesTechnician(s, techFilter, techs, me))
       .filter((s) => matchesPayment(s, paymentFilter))
@@ -578,10 +590,10 @@ export function ServicesPage() {
 
   // Toggle physical collection (manager-only). Mirrors ServiceDetailPage so the
   // list and detail stay consistent; pickup is independent of payment status.
-  const togglePickup = async (s: Service, confirmed = false) => {
-    // Unit keluar sebelum lunas boleh, tapi harus disengaja.
-    if (!s.pickedUp && !confirmed && s.status === 'selesai' && outstandingBalance(s) > 0) {
-      setPickupConfirm(s);
+  const togglePickup = async (s: Service) => {
+    // Unit keluar sebelum lunas boleh, tapi dengan alasan yang tercatat (L-74b, P23.4).
+    if (handoverDue(s) > 0) {
+      setHandoverFor(s);
       return;
     }
     const now = new Date().toISOString();
@@ -991,25 +1003,7 @@ export function ServicesPage() {
 
   return (
     <div data-nu className="flex flex-col gap-4 phone:gap-3" ref={wrapRef}>
-      <ConfirmDialog
-        open={!!pickupConfirm}
-        title={t('services.unpaidTitle')}
-        message={
-          pickupConfirm
-            ? interpolate(t('services.unpaidMsg'), {
-                no: pickupConfirm.serviceNo,
-                amount: fmtRp(outstandingBalance(pickupConfirm)),
-              })
-            : ''
-        }
-        confirmLabel={t('services.unpaidConfirm')}
-        onCancel={() => setPickupConfirm(null)}
-        onConfirm={() => {
-          const s = pickupConfirm;
-          setPickupConfirm(null);
-          if (s) void togglePickup(s, true);
-        }}
-      />
+      {handoverFor && <HandoverModal open onClose={() => setHandoverFor(null)} service={handoverFor} />}
       {/* Satu strip ringkasan, bukan lima kartu. Di ponsel ia satu baris empat
           hitungan berlabel pendek; nilai rupiah ada di Dashboard & Laporan. */}
       <SummaryStrip
@@ -1163,10 +1157,10 @@ export function ServicesPage() {
             variant="soft"
             size="sm"
             onClick={() => change(() => setPickupFilter('all'))}
-            aria-label={t(pickupFilter === 'return' ? 'services.awaitingReturnOffAria' : 'services.awaitingOffAria')}
+            aria-label={t(PICKUP_CHIP[pickupFilter].aria)}
             title={t('services.awaitingOffHint')}
           >
-            {t(pickupFilter === 'return' ? 'services.awaitingReturn' : 'services.awaiting')} <X aria-hidden />
+            {t(PICKUP_CHIP[pickupFilter].label)} <X aria-hidden />
           </Button>
         )}
         {filtersActive && (

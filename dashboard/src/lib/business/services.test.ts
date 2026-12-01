@@ -32,6 +32,8 @@ import {
   discountLimit,
   discountError,
   canGiveDiscount,
+  handoverDue,
+  isHandedUnpaid,
   overpaidAmount,
   isUncollected,
   handoverKind,
@@ -801,5 +803,34 @@ describe('diskon servis (L-74)', () => {
       expect(canGiveDiscount('owner', { status, finalCost: 450_000 }), status).toBe(false);
     }
     expect(canGiveDiscount('owner', { status: 'selesai', finalCost: 0 })).toBe(false);
+  });
+});
+
+describe('serah dengan sisa tagihan (L-74b)', () => {
+  // Bu Rina: biaya final Rp450.000, DP Rp100.000, sisa Rp350.000.
+  const rina = { pickedUp: false, finalCost: 450_000, downPayment: 100_000 };
+
+  it('handoverDue = sisa tagihan bila tiket Selesai dan unit belum diserahkan', () => {
+    expect(handoverDue({ ...rina, status: 'selesai' })).toBe(350_000);
+    // Diskon mengurangi sisa; bila habis, tak ada yang perlu dialasankan.
+    expect(handoverDue({ ...rina, status: 'selesai', discount: 25_000 })).toBe(325_000);
+    expect(handoverDue({ ...rina, status: 'selesai', discount: 350_000 })).toBe(0);
+    expect(handoverDue({ ...rina, status: 'selesai', downPayment: 450_000 })).toBe(0);
+  });
+
+  it('handoverDue nol di luar tiket Selesai atau sesudah diserahkan', () => {
+    for (const status of ['diterima', 'pengerjaan', 'lunas', 'batal'] as const) {
+      expect(handoverDue({ ...rina, status }), status).toBe(0);
+    }
+    expect(handoverDue({ ...rina, status: 'selesai', pickedUp: true })).toBe(0);
+  });
+
+  it('isHandedUnpaid: Selesai, sudah diserahkan, sisa masih ada', () => {
+    expect(isHandedUnpaid({ ...rina, status: 'selesai', pickedUp: true })).toBe(true);
+    expect(isHandedUnpaid({ ...rina, status: 'selesai', pickedUp: true, discount: 350_000 })).toBe(false);
+    expect(isHandedUnpaid({ ...rina, status: 'selesai', pickedUp: false })).toBe(false);
+    // Lunas dan Batal tak punya sisa yang dikunci: tidak ikut kartu.
+    expect(isHandedUnpaid({ ...rina, status: 'lunas', pickedUp: true })).toBe(false);
+    expect(isHandedUnpaid({ ...rina, status: 'batal', pickedUp: true })).toBe(false);
   });
 });

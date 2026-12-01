@@ -56,6 +56,7 @@ import {
   stepBackTarget,
   canGiveDiscount,
   discountOf,
+  handoverDue,
   netCost,
   canClaimWarranty,
   isUncollected,
@@ -85,6 +86,7 @@ import { WhatsAppIcon } from '@/components/dens/whatsapp-icon';
 import { ServiceModal } from './ServiceModal';
 import { StepBackModal } from './StepBackModal';
 import { DiscountModal } from './DiscountModal';
+import { HandoverModal } from './HandoverModal';
 import { StatusModal } from './StatusModal';
 import { NotifyModal } from './NotifyModal';
 import { TicketDoneModal } from './TicketDoneModal';
@@ -160,7 +162,7 @@ export function ServiceDetailPage() {
   const [claimOpen, setClaimOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [partWarrantyOpen, setPartWarrantyOpen] = useState(false);
-  const [confirmPickup, setConfirmPickup] = useState(false);
+  const [handoverOpen, setHandoverOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const queryClient = useQueryClient();
@@ -553,10 +555,10 @@ export function ServiceDetailPage() {
   // Tiket Dibatalkan: unitnya dikembalikan, bukan diambil (L-73). Hanya nama di layar.
   const returning = handoverKind(service) === 'return';
   // Toggle physical collection of the device — independent of payment.
-  const togglePickup = async (confirmed = false) => {
-    // Unit keluar sebelum lunas boleh, tapi harus disengaja.
-    if (!service.pickedUp && !confirmed && service.status === 'selesai' && outstandingBalance(service) > 0) {
-      setConfirmPickup(true);
+  const togglePickup = async () => {
+    // Unit keluar sebelum lunas boleh, tapi dengan alasan yang tercatat (L-74b, P23.4).
+    if (handoverDue(service) > 0) {
+      setHandoverOpen(true);
       return;
     }
     const now = new Date().toISOString();
@@ -1406,17 +1408,7 @@ export function ServiceDetailPage() {
         existingItemIds={service.spareparts.map((p) => p.itemId).filter((x): x is string => !!x)}
         onPick={addSparepartLine}
       />
-      <ConfirmDialog
-        open={confirmPickup}
-        title={t('services.unpaidTitle')}
-        message={interpolate(t('serviceDetail.unpaidMsg'), { amount: fmtMoney(outstanding) })}
-        confirmLabel={t('services.unpaidConfirm')}
-        onCancel={() => setConfirmPickup(false)}
-        onConfirm={() => {
-          setConfirmPickup(false);
-          void togglePickup(true);
-        }}
-      />
+      <HandoverModal open={handoverOpen} onClose={() => setHandoverOpen(false)} service={service} />
       <ConfirmDialog
         open={confirmDelete}
         title={interpolate(t('serviceDelete.title'), { no: service.serviceNo })}

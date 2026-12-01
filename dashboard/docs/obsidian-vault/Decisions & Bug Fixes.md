@@ -139,6 +139,29 @@ tagihan, "izin Pemilik" untuk serah diganti serah dengan alasan (L-74b).
 - **Diskon tidak masuk Log Aktivitas.** Menambah jenis aksi berarti mengubah `ActivityAction`, peta label, dan (di cloud)
   daftar `SERVER_LOGGED`. Catatan riwayat internal tiket dan stempel di baris sudah menjawab "siapa dan kapan" di S-06.
 
+### Serah dengan sisa tagihan (L-74b, 1 Des 2026)
+Mekanisme di [[Data Layer]] (migrasi 0111). Keputusan Pemilik (P23.4, P24.1): serah dengan alasan wajib, bukan antre izin;
+kabar ke Pemilik = kartu hitungan di Beranda yang hilang saat Lunas.
+
+- **Dari "izin Pemilik" ke "alasan wajib".** P18.2 meminta Admin menekan "Minta izin Pemilik" dan menunggu Pemilik; Pemilik
+  menilainya "ribet" begitu dijelaskan dengan contoh (Bu Rina, DP Rp100.000 dari Rp450.000, minta bawa laptop dulu). Pengganti:
+  Admin atau Pemilik langsung menyerahkan, alasan tercatat, Pemilik melihat kartu. Tidak ada status "menunggu izin", jadi tak
+  ada kolom permintaan, tak ada antre, dan unit tak tertahan di konter bila Pemilik tak ada.
+- **Kartu hitungan, bukan kartu per tiket.** Kartu Beranda yang ada semuanya hitungan yang menaut ke daftar; kartu per tiket
+  dengan teks alasan butuh tempat menyimpan "sudah dilihat" (kolom baru) dan menumpuk. Karena itu kartu "diserahkan, belum
+  lunas" diturunkan dari keadaan tiket (Selesai, sudah diserahkan, sisa > 0) dan hilang sendiri saat Lunas; alasannya ada di
+  Log tiket. Teks per tiket di AFD lama diganti.
+- **Alasan lewat entri riwayat, bukan kolom.** Cara yang sama dengan mundur tahap (0108): `reason` pada entri riwayat terakhir
+  yang baru. Tanda ambil biasa tetap ditulis sebagai entri publik sendiri supaya halaman lacak dan nota membacanya seperti
+  serah lainnya; hanya entri kedua yang internal.
+- **Kunci hanya pada tiket Selesai.** Lunas sisanya nol dan Dibatalkan tak dikunci (P18.4); Express melewati Selesai lalu Lunas
+  sebelum tanda ambil dipasang. Tes bentuk-sumber mengunci urutan itu, karena memindahkan tanda ambil ke sebelum Lunas akan
+  membuat Express meminta alasan.
+- **Kolom teks mengkapitalkan huruf pertama.** Alasan "langganan, bayar besok" tersimpan "Langganan, bayar besok" (kebiasaan
+  proyek untuk kolom teks). Skrip browser yang mencocokkan huruf kecil gagal padahal produknya benar.
+- **Belum dikerjakan: kelebihan bayar saat serah.** AFD F-07 menulis "Diambil saat kelebihan bayar -> kembalikan dulu"; FixMaster
+  mengembalikan kelebihan DP saat Lunas dan tak mengunci serah Selesai yang DP-nya melebihi biaya final. Tidak termasuk IPD L-74b.
+
 ### Peran Teknisi ditegakkan di database (L-71b, 30 Nov 2026)
 Pasangan L-71. Mekanismenya di [[Data Layer]] (migrasi 0106); di sini keputusan dan pelajarannya.
 

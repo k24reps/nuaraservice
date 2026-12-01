@@ -296,6 +296,25 @@ export function outstandingBalance(
   return Math.max(0, netCost(service) - service.downPayment);
 }
 
+/**
+ * Sisa tagihan yang ikut keluar bila unit tiket Selesai diserahkan sekarang (L-74b, P23.4):
+ * > 0 berarti serah butuh alasan. Tiket Lunas (sisa 0), Dibatalkan (tak dikunci, P18.4), dan
+ * unit yang sudah diserahkan tidak butuh alasan. Cermin services_validate_handover (0111).
+ */
+export function handoverDue(
+  service: Pick<Service, 'status' | 'pickedUp' | 'finalCost' | 'downPayment' | 'discount'>,
+): number {
+  if (service.status !== 'selesai' || service.pickedUp) return 0;
+  return outstandingBalance(service);
+}
+
+/** Unit tiket Selesai sudah diserahkan tetapi belum lunas: bahan kartu Beranda Pemilik (L-74b). */
+export function isHandedUnpaid(
+  service: Pick<Service, 'status' | 'pickedUp' | 'finalCost' | 'downPayment' | 'discount'>,
+): boolean {
+  return service.status === 'selesai' && service.pickedUp && outstandingBalance(service) > 0;
+}
+
 /** Diskon terbesar yang boleh: sisa tagihan sebelum diskon (biaya final dikurangi DP). */
 export function discountLimit(service: Pick<Service, 'finalCost' | 'downPayment'>): number {
   return Math.max(0, service.finalCost - service.downPayment);

@@ -79,18 +79,21 @@ describe('layar staf', () => {
     expect(detail).toContain('...(isManager && (isUncollected(service) || service.pickedUp)');
     expect(detail).toContain("t(returning ? 'serviceDetail.notReturned' : 'serviceDetail.notPickedUp')");
     expect(detail).toContain("t(returning ? 'serviceDetail.returned' : 'serviceDetail.pickedUp')");
-    // Peringatan "masih ada tagihan" hanya untuk tiket Selesai (P18.4: Batal tidak terkunci).
-    expect(detail).toContain("service.status === 'selesai' && outstandingBalance(service) > 0");
+    // Alasan serah (L-74b) hanya untuk tiket Selesai yang masih punya sisa (P18.4: Batal tidak terkunci).
+    expect(detail).toContain('if (handoverDue(service) > 0) {');
   });
 
   it('daftar Servis: saringan return, penanda, petunjuk, dan notifikasi menurut jenis tiket', () => {
-    expect(list).toContain("useState<'all' | 'awaiting' | 'return'>(start.pickup)");
-    expect(list).toContain("pickupFilter === 'awaiting' ? isAwaitingPickup(s) : isAwaitingReturn(s)");
+    expect(list).toContain("useState<'all' | 'awaiting' | 'return' | 'handed'>(start.pickup)");
+    expect(list).toContain('? isAwaitingPickup(s)');
+    expect(list).toContain('? isAwaitingReturn(s)');
+    expect(list).toContain(': isHandedUnpaid(s)');
     expect(list).toContain("if (!s.pickedUp && !isUncollected(s)) return null;");
     expect(list).toContain("const ret = handoverKind(s) === 'return';");
-    expect(list).toContain("t(pickupFilter === 'return' ? 'services.awaitingReturn' : 'services.awaiting')");
-    // Peringatan "masih ada tagihan" juga hanya untuk tiket Selesai di daftar.
-    expect(list).toContain("s.status === 'selesai' && outstandingBalance(s) > 0");
+    expect(list).toContain('t(PICKUP_CHIP[pickupFilter].label)');
+    expect(list).toContain("return: { label: 'services.awaitingReturn', aria: 'services.awaitingReturnOffAria' }");
+    // Alasan serah juga hanya untuk tiket Selesai di daftar.
+    expect(list).toContain('if (handoverDue(s) > 0) {');
   });
 
   it('riwayat staf memakai historyKindForStaff; halaman lacak tetap historyKind (Diambil sampai L-77)', () => {
@@ -108,6 +111,17 @@ describe('layar staf', () => {
   it('kartu Beranda membuka daftar dengan saringan return', () => {
     expect(dashboardPage).toContain("'cancelled-unreturned': {");
     expect(dashboardPage).toContain("message: 'dashboard.alert.cancelledUnreturned'");
+  });
+});
+
+describe('aturan serah hanya untuk tiket Selesai (L-74b)', () => {
+  it('handoverDue nol untuk Batal, Lunas, dan unit yang sudah diserahkan', async () => {
+    const { handoverDue } = await import('@/lib/business/services');
+    const base = { pickedUp: false, finalCost: 450_000, downPayment: 100_000 };
+    expect(handoverDue({ ...base, status: 'selesai' })).toBe(350_000);
+    expect(handoverDue({ ...base, status: 'batal' })).toBe(0);
+    expect(handoverDue({ ...base, status: 'lunas' })).toBe(0);
+    expect(handoverDue({ ...base, status: 'selesai', pickedUp: true })).toBe(0);
   });
 });
 

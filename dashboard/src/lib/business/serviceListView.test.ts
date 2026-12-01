@@ -44,6 +44,7 @@ describe('viewFromParams', () => {
     expect(viewFromParams(params('status=selesai'))?.status).toBe('selesai');
     expect(viewFromParams(params('pickup=awaiting'))?.pickup).toBe('awaiting');
     expect(viewFromParams(params('pickup=return'))?.pickup).toBe('return');
+    expect(viewFromParams(params('pickup=handed'))?.pickup).toBe('handed');
     expect(viewFromParams(params('pickup=hantu'))?.pickup).toBe('all');
     expect(viewFromParams(params('tech=me'))?.tech).toBe('me');
     expect(viewFromParams(params('date=month'))?.date).toBe('thisMonth');
@@ -124,7 +125,7 @@ describe('parseListSnapshot', () => {
   });
 
   it('saringan unit di konter: awaiting dan return dipulihkan, nilai asing jatuh ke semua', () => {
-    for (const pickup of ['all', 'awaiting', 'return'] as const) {
+    for (const pickup of ['all', 'awaiting', 'return', 'handed'] as const) {
       const raw = JSON.stringify(snap({ view: { ...EMPTY_LIST_VIEW, pickup } }));
       expect(parseListSnapshot(raw)?.view.pickup, pickup).toBe(pickup);
     }

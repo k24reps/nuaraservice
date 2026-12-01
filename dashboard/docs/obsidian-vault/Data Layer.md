@@ -432,6 +432,24 @@ Keputusan P18.5, P18.15, P18.41, P20. Dibuktikan di PostgreSQL 16 lokal (`script
   di `lib/business/dashboard.ts`. Adapter lokal tak punya trigger, jadi logika murni itulah penjaganya di mode lokal
   dan demo.
 
+### Serah dengan sisa tagihan (migration `0111`, Nuara L-74b, 1 Des 2026)
+Keputusan P23.4 dan P24.1. Dibuktikan di PostgreSQL 16 lokal (`scripts/simulasi/uji-0111.sql`, 14 pemeriksaan).
+
+- **Hanya penjaga, tanpa kolom.** Trigger `services_validate_handover` (BEFORE UPDATE; berawalan `services_validate_` supaya
+  jalan sesudah `services_guard_staff`; tanpa JWT tak dibatasi). Saat `picked_up` berubah dari tidak ke ya pada tiket Selesai
+  dan `final_cost - discount - down_payment > 0`, entri riwayat TERAKHIR yang baru (panjang riwayat bertambah) harus punya
+  `reason` tidak kosong (pola 0108); selain itu "Isi alasan serah dengan sisa tagihan.". Lunas, Dibatalkan (P18.4), sisa nol
+  (DP atau diskon menutup), dan membatalkan tanda ambil tak terkena. Pemilik pun butuh alasan.
+- **Klien**: `handoverDue(service)` (sisa bila Selesai dan belum diserahkan, selain itu 0) dan `isHandedUnpaid` di
+  `lib/business/services.ts`. `HandoverModal.tsx` menulis dua entri riwayat: "Barang diambil pelanggan" (publik, seperti
+  serah biasa) lalu entri internal "Diserahkan dengan sisa tagihan Rp<x>: <alasan>" berkolom `reason`. Menggantikan
+  `ConfirmDialog` lama di `ServiceDetailPage` dan `ServicesPage`.
+- **Kartu Beranda Pemilik** `handed-unpaid`: `handedUnpaidCount(open)` dari daftar tiket terbuka (seperti `followUpCounts`;
+  batas `OPEN_LIMIT` 60), tidak lewat RPC, hilang sendiri saat tiket Lunas karena `isHandedUnpaid` mensyaratkan Selesai.
+  Umur kartu dari `pickedUpAt`. Menaut ke `/services?pickup=handed` (`ServiceListView.pickup` kini `'all' | 'awaiting' |
+  'return' | 'handed'`).
+- **Express tak terkena**: tanda ambil dipasang SESUDAH tiket Lunas (`StatusModal`), jadi `new.status` bukan Selesai.
+
 ### Diskon servis (migration `0110`, Nuara L-74, 1 Des 2026)
 Keputusan P18.2 dan P23. Dibuktikan di PostgreSQL 16 lokal (`scripts/simulasi/uji-0110.sql`, 26 pemeriksaan).
 
