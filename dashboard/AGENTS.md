@@ -100,8 +100,10 @@ tetap relevan, tetapi bagian merek, harga, dan infrastruktur FixMaster tidak ber
 - Motif visual FixMaster ("Precision Electronics Bench", maskot VOLT, rail diagnostik) **tidak**
   dipakai untuk UI baru dan hilang dengan sendirinya saat halaman dipindah.
 - **Teks UI baru**: lewat `useT()` + translation key, Bahasa Indonesia, kalimat netral tanpa
-  sapaan (tanpa "kamu", "Anda", "-mu"). Halaman lacak pelanggan boleh menyapa "kamu". Teks
-  FixMaster lama yang masih menyapa "Anda" termasuk daftar selisih, bukan untuk diubah sambil lalu.
+  sapaan (tanpa "kamu", "Anda", "-mu"). Halaman lacak pelanggan boleh menyapa "kamu"; teks untuk pelanggan
+  (template WhatsApp, S&K, nota) menyapa "Anda". Dijaga `src/i18n/neutralText.test.ts` (L-82): pengecualiannya
+  tertulis di tesnya, dan teks layar staf baru yang menyapa membuat tes gagal. Pesan galat dari server masih
+  memuat "Anda" (lihat IPD, Catatan L-82).
 - **Data**: baca via `useCollection('<koleksi>')`, mutasi via `repository` (`src/data/`).
 - **Logika domain**: murni dan testable di `src/lib/business/`, dipanggil dari UI.
 - **Ikon**: `lucide-react` di semua UI (komponen `Icon` Phosphor dihapus di L-68). Satu-satunya

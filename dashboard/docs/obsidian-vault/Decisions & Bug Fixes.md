@@ -220,6 +220,15 @@ tab terpisah yang bersyarat link.
 - **Ingatan daftar mengembalikan saringan.** Sesudah membuka kartu "link belum dikirim" lalu mengirim pesan, kembali ke menu
   Servis menampilkan daftar tersaring (kosong) karena ingatan sesi; skrip uji kini melepas chip saringan sebelum membuka tiket.
 
+### Teks layar staf netral, dijaga pemindai (L-82, 2 Des 2026)
+Keputusan Pemilik P18.32 (G-07): teks layar staf tanpa sapaan; teks pelanggan (WA, nota, S&K) tetap "Anda"; halaman lacak "kamu".
+
+- **Pemindai, bukan hanya penggantian.** Mengganti 34 teks sekali jalan akan basi begitu ada teks baru yang menyapa. `neutralText.test.ts` memindai kamus dan string di kode dan
+  gagal bila ada sapaan di luar pengecualian tertulis. Pengecualiannya diuji masih menyapa, supaya daftar pengecualian tak berubah jadi lubang diam-diam.
+- **Pengecualian `terms.*` tak bisa awalan sederhana**: `terms.settings.*` adalah layar pengaturan Pemilik (netral) yang kebetulan berawalan `terms.`.
+- **Cara menetralkan**: sapaan dibuang atau objeknya disebut ("email akun", "toko ini", "sesi berakhir"), tanpa mengubah fakta. Bukan terjemahan ke "Bapak/Ibu" atau "pengguna".
+- **Pesan server tak ikut**: "Outlet di luar penugasan Anda" ada di 52 titik fungsi database; dicatat sebagai sisa di IPD, bukan dipaksakan lewat migrasi besar.
+
 ### Saldo tak boleh minus lewat uang keluar (L-81, 1 Des 2026)
 Mekanisme di [[Data Layer]] (migrasi 0117). Tanpa pertanyaan baru ke Pemilik: wujudnya sudah diputuskan di P18.25 dan P18.26 ("Saldo X tidak cukup (tersisa ...)"; pesan stok menyebut sisa).
 

@@ -114,7 +114,7 @@ export function parseBackup(text: string): ParseResult {
   if (total === 0) {
     return {
       ok: false,
-      error: 'File backup ini tidak berisi data sama sekali. Memulihkannya akan menghapus seluruh data Anda tanpa mengembalikan apa pun.',
+      error: 'File backup ini tidak berisi data sama sekali. Memulihkannya akan menghapus seluruh data tanpa mengembalikan apa pun.',
     };
   }
 

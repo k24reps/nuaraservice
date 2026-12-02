@@ -506,7 +506,7 @@ export function TasksPage() {
             <EmptyState
               icon={<ListChecks aria-hidden />}
               title="Belum ada template tugas"
-              description="Buat template SOP berulang untuk tim Anda."
+              description="Buat template SOP berulang untuk tim."
               action={
                 <Button
                   onClick={() => {

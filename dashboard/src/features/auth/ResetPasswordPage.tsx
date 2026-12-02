@@ -132,7 +132,7 @@ export function ResetPasswordPage({ initialPhase }: { initialPhase?: ResetPhase 
 
       {phase === 'ready' && (
         <>
-          <p className="mt-1.5 text-sm text-muted-foreground">Masukkan password baru untuk akun Anda.</p>
+          <p className="mt-1.5 text-sm text-muted-foreground">Masukkan password baru untuk akun ini.</p>
           <form
             className="mt-6 grid gap-4"
             noValidate
