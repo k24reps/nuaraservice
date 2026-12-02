@@ -495,7 +495,7 @@ function buildBody(d: ReportDocData): string {
   const catProfit = section(
     tr('reports.labaPerKategoriPerangkat'),
     d.catProfit.length === 0
-      ? empty('Belum ada servis selesai')
+      ? empty('Belum ada unit diambil')
       : `<table>
           <thead><tr><th>Kategori</th><th class="r">Unit</th><th class="r">Pendapatan</th><th class="r">Untung</th></tr></thead>
           <tbody>${d.catProfit
@@ -536,15 +536,15 @@ function buildBody(d: ReportDocData): string {
   );
 
   const funnel = section(
-    'Funnel Servis',
-    d.funnel.length === 0
-      ? empty('Belum ada servis periode ini')
+    'Tiket per Tahap',
+    d.funnel.every((f) => f.count === 0)
+      ? empty('Belum ada tiket pada periode ini')
       : `${barRows(
           d.funnel.map((f) => ({ label: f.label, value: f.count, display: String(f.count) })),
           maxFunnel,
         )}
-        <p class="note">Tiket yang MASUK pada periode ini</p>`,
-    { count: `${d.funnel.reduce((s, f) => s + f.count, 0)} tiket` },
+        <p class="note">Tiap tahap dihitung menurut tanggal tahap itu</p>`,
+    { count: `${d.funnel.find((f) => f.stage === 'masuk')?.count ?? 0} masuk` },
   );
 
   const si = d.salesInfo;
@@ -621,7 +621,7 @@ function buildBody(d: ReportDocData): string {
           'Target Bulan Ini',
           `<table><tbody>
             ${tg.revenue > 0 ? `<tr><td>Omzet</td><td class="r num">${esc(fmtRp(d.summary.income))} / ${esc(fmtRp(tg.revenue))}</td><td class="r num">${esc(rate(d.summary.income, tg.revenue))}</td></tr>` : ''}
-            ${tg.serviceCount > 0 ? `<tr><td>Unit selesai</td><td class="r num">${unitsDone} / ${tg.serviceCount}</td><td class="r num">${esc(rate(unitsDone, tg.serviceCount))}</td></tr>` : ''}
+            ${tg.serviceCount > 0 ? `<tr><td>Unit diambil</td><td class="r num">${unitsDone} / ${tg.serviceCount}</td><td class="r num">${esc(rate(unitsDone, tg.serviceCount))}</td></tr>` : ''}
           </tbody></table>
           ${tg.pace < 1 ? `<p class="note">Laju merata saat dicetak: ${esc(fmtPercent(tg.pace, 0))}</p>` : ''}`,
         );
@@ -642,7 +642,7 @@ function buildBody(d: ReportDocData): string {
   const leaderboard = section(
     'Performa Teknisi',
     d.techRows.length === 0
-      ? empty('Belum ada servis selesai')
+      ? empty('Belum ada unit diambil')
       : `<table>
           <thead><tr><th>Teknisi</th><th class="r">Unit</th><th class="r">Median</th><th class="r">Omzet</th><th class="r">Laba</th></tr></thead>
           <tbody>${d.techRows
@@ -659,7 +659,7 @@ function buildBody(d: ReportDocData): string {
             )
             .join('')}</tbody>
         </table>
-        <p class="note">Urut laba · unit selesai periode ini, tanpa klaim garansi</p>`,
+        <p class="note">Urut laba · unit diambil periode ini, tanpa klaim garansi</p>`,
   );
 
   const pickups =

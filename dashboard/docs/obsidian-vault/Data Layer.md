@@ -432,6 +432,24 @@ Keputusan P18.5, P18.15, P18.41, P20. Dibuktikan di PostgreSQL 16 lokal (`script
   di `lib/business/dashboard.ts`. Adapter lokal tak punya trigger, jadi logika murni itulah penjaganya di mode lokal
   dan demo.
 
+### Laporan menurut tanggal Diambil, tiket per tahap (migration `0116`, Nuara L-80, 1 Des 2026)
+Keputusan P18.27, P18.39, P30. Dibuktikan di PostgreSQL 16 lokal (`scripts/simulasi/uji-0116.sql`, 17 pemeriksaan, tahun uji 2031 agar tak bercampur seed).
+
+- **`category_profit` memakai tanggal Diambil.** Cabang `done`: `status in (selesai, lunas)` dan `picked_up`, tanggal = `picked_up_at`, selain itu entri
+  riwayat `edit` bercatatan "Barang diambil pelanggan" terakhir, selain itu `updated_at`. Penyaring murah di CTE: `picked_up_at >= p_from`, atau
+  (`picked_up_at` kosong dan `updated_at >= p_from`); sebelumnya `updated_at >= p_from` untuk semua. Cabang `cancelled` tak berubah (tanggal batal).
+  Rumus uang tetap dari 0110. Karena Beranda dan Laporan memanggil RPC yang sama, keduanya ikut (P30.1). Unit Selesai/Lunas yang belum diambil,
+  dan yang tanda ambilnya dibatalkan (`picked_up` false), tak masuk periode mana pun.
+- **`service_stage_counts(org, from, to, outlet)`** (security invoker; `revoke` dari public dan anon): lima baris tetap (`masuk`, `selesai`, `diambil`,
+  `dibatalkan`, `dikembalikan`) menurut tanggal tahap masing-masing: `created_at`; `completed_at` (selain itu riwayat selesai/lunas pertama); tiket
+  bukan batal yang `picked_up` menurut tanggal ambil; riwayat `batal` terakhir; tiket batal yang `picked_up` menurut tanggal ambil. Tiket terhapus
+  tak dihitung.
+- **Klien**: `pickupDate` mencerminkan SQL (dipakai `profitByDeviceCategory`, `stageCounts`, dan hook mode lokal); `technicianProfit` kini hanya
+  menerima tiket diambil; `usePickedUpServices` mengambil rentang menurut `picked_up_at` di cloud (baris lama tanpa kolom itu tak ikut); `useStageCounts`
+  memanggil RPC di cloud dan `stageCounts` di mode lokal. `serviceFunnel` (status tiket masuk periode) dihapus.
+- **Yang sengaja tidak ikut berubah**: Mutu Servis (median hari dan estimasi terjadi saat selesai), kartu Pelanggan dan Nilai Stok (himpunan selesai),
+  dan papan "Performa Teknisi" di Beranda (`service_summary`, menghitung unit selesai).
+
 ### Absensi: jadwal, terlambat, lokasi, hanya jarak (migration `0115`, Nuara L-79, 1 Des 2026)
 Keputusan P18.7 dan P29. Dibuktikan di PostgreSQL 16 lokal (`scripts/simulasi/uji-0115.sql`, 58 pemeriksaan dengan `fm_local_now()` diganti jam uji).
 

@@ -1036,7 +1036,33 @@ export async function fetchServiceReceivables(args: {
   }));
 }
 
-/** Laba per kategori perangkat menurut tanggal SELESAI (0074), sama seperti leaderboard. */
+/**
+ * Tiket per tahap menurut tanggal tahap itu (0116, L-80): masuk, selesai, diambil, dibatalkan,
+ * dikembalikan. Server menghitung dari seluruh tiket, bukan dari daftar yang dimuat halaman.
+ */
+export async function fetchServiceStageCounts(args: {
+  orgId: string;
+  from: string;
+  to: string;
+  outletId: string | null;
+}): Promise<{ masuk: number; selesai: number; diambil: number; dibatalkan: number; dikembalikan: number }> {
+  const c = getSupabase();
+  if (!c) throw new Error('Supabase tidak terkonfigurasi');
+  const { data, error } = await c.rpc('service_stage_counts', {
+    p_org_id: args.orgId,
+    p_from: args.from,
+    p_to: args.to,
+    p_outlet_id: args.outletId,
+  });
+  if (error) throw new Error(error.message);
+  const out = { masuk: 0, selesai: 0, diambil: 0, dibatalkan: 0, dikembalikan: 0 };
+  for (const r of (data ?? []) as { stage: string; n: number | string }[]) {
+    if (r.stage in out) out[r.stage as keyof typeof out] = Number(r.n ?? 0);
+  }
+  return out;
+}
+
+/** Laba per kategori perangkat menurut tanggal DIAMBIL (0116; sebelumnya Selesai, 0074). */
 export async function fetchCategoryProfit(args: {
   orgId: string;
   from: string;

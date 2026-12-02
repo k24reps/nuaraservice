@@ -46,7 +46,7 @@ import {
   transactionRows,
   sparepartUsage,
   restockSuggestions,
-  serviceFunnel,
+  stageFunnel,
   serviceQuality,
   technicianProfit,
     salesBreakdown,
@@ -60,7 +60,14 @@ import {
   outletComparison,
   type AgingBucket,
 } from '@/lib/business/reports';
-import { useReceivables, useCategoryProfit, useCompletedServices, useAwaitingPickup } from '@/hooks/useReportData';
+import {
+  useReceivables,
+  useCategoryProfit,
+  useCompletedServices,
+  useAwaitingPickup,
+  usePickedUpServices,
+  useStageCounts,
+} from '@/hooks/useReportData';
 import { getRent, getStartMonth, getTarget } from '@/config/orgConfig';
 import {
   computeBreakEven,
@@ -187,6 +194,10 @@ export function ReportsPage() {
   // Mutu servis & performa teknisi = tiket yang SELESAI dalam periode (bukan
   // yang masuk), dengan part-nya, supaya teknisi diurutkan menurut laba.
   const completedQuery = useCompletedServices(from, to);
+  // Performa Teknisi = tiket yang DIAMBIL dalam periode (L-80, P18.39); tiket per tahap
+  // dihitung menurut tanggal tiap tahap (server, 0116).
+  const pickedUpQuery = usePickedUpServices(from, to);
+  const stageQuery = useStageCounts(from, to);
   // Unit menunggu diambil: keadaan sekarang, semua periode (seperti piutang).
   const pickupQuery = useAwaitingPickup();
   // Dua kartu ini tidak boleh dibatasi jendela yang dimuat halaman: piutang
@@ -204,6 +215,8 @@ export function ReportsPage() {
     newCustomersLoad,
     receivablesQuery,
     catProfitQuery,
+    pickedUpQuery,
+    stageQuery,
   ];
   const reportPending = loadPending(...reportLoad);
   const activeOutletId = useSessionStore((s) => s.activeOutletId);
@@ -231,9 +244,12 @@ export function ReportsPage() {
   const catProfit = catProfitQuery.data;
   const partUsage = useMemo(() => sparepartUsage(fServices), [fServices]);
   const restock = useMemo(() => restockSuggestions(inventory), [inventory]);
-  const funnel = useMemo(() => serviceFunnel(fServices), [fServices]);
+  const stage = stageQuery.data;
+  const funnel = useMemo(() => stageFunnel(stage), [stage]);
   const quality = useMemo(() => serviceQuality(fServices, completed), [fServices, completed]);
-  const techRows = useMemo(() => technicianProfit(completed), [completed]);
+  const techRows = useMemo(() => technicianProfit(pickedUpQuery.data), [pickedUpQuery.data]);
+  // Unit Selesai/Lunas yang belum diambil: belum masuk omzet (L-80), jadi disebut di kartu laba.
+  const readyUnpicked = useMemo(() => pickups.filter((p) => p.status === 'selesai' || p.status === 'lunas').length, [pickups]);
   // `sales`, bukan fSales: struk batal ikut dihitung (terpisah) di sini.
   const salesInfo = useMemo(() => salesBreakdown(sales, from, to), [sales, from, to]);
     const topProducts = salesInfo.products.slice(0, TOP_PRODUCTS);
@@ -502,7 +518,7 @@ export function ReportsPage() {
   // Tab bagian. LED hanya pada kanal yang punya status (Lit-Signal): sisanya
   // cuma hitungan, dan lampu di sana akan menyala tanpa arti.
   const pendingReadout = '…';
-  const ticketTotal = funnel.reduce((s, f) => s + f.count, 0);
+  const ticketTotal = stage.masuk;
   const summaryTab: TabItem = reportPending
     ? { id: 'ringkasan', label: t('reports.tabSummary'), readout: pendingReadout }
     : pl.grossMargin === null
@@ -1248,7 +1264,8 @@ export function ReportsPage() {
                           </Link>
                         </td>
                         <td>{r.customerName}</td>
-                        <td>{t(`status.${r.status}` as TranslationKey)}</td>
+                        {/* Tiket batal yang unitnya belum diserahkan kembali = "Belum dikembalikan" (L-80, P30.2). */}
+                        <td>{r.status === 'batal' ? t('reports.pickupReturnPending') : t(`status.${r.status}` as TranslationKey)}</td>
                         <td className={NUM_PUSH}>
                           <Badge variant={AGE_BADGE[r.bucket]}>{interpolate(t('reports.qDays'), { n: String(r.ageDays) })}</Badge>
                         </td>
@@ -1269,15 +1286,21 @@ export function ReportsPage() {
             <PanelHead
               icon={<Cpu aria-hidden />}
               title={<Term id="laba-servis">{t('reports.labaPerKategoriPerangkat')}</Term>}
-              /* Periode kartu ini dihitung dari tanggal SELESAI, sama seperti
-                 Performa Teknisi di bawah — dulu ia memakai tanggal tiket masuk. */
+              /* Periode kartu ini dihitung dari tanggal DIAMBIL (L-80), sama seperti
+                 Performa Teknisi di bawah dan angka Beranda. */
               action={<span className={LIVE_TAG}>{t('reports.selesaiPeriodeIni')}</span>}
             />
             {reportPending ? (
               <LoadState queries={reportLoad} />
             ) : catProfit.length === 0 ? (
-              <EmptyState icon={<Inbox aria-hidden />} title={t('reports.belumAdaServisSelesai')} />
+              <>
+                <EmptyState icon={<Inbox aria-hidden />} title={t('reports.belumAdaServisSelesai')} />
+                {readyUnpicked > 0 && (
+                  <p className={TABLE_NOTE}>{interpolate(t('reports.selesaiBelumDiambil'), { n: String(readyUnpicked) })}</p>
+                )}
+              </>
             ) : (
+              <>
               <ul>
                 {catProfit.map((c) => (
                   <Channel
@@ -1297,6 +1320,10 @@ export function ReportsPage() {
                   />
                 ))}
               </ul>
+              {readyUnpicked > 0 && (
+                <p className={TABLE_NOTE}>{interpolate(t('reports.selesaiBelumDiambil'), { n: String(readyUnpicked) })}</p>
+              )}
+              </>
             )}
           </Panel>
 
@@ -1307,12 +1334,12 @@ export function ReportsPage() {
             <PanelHead icon={<Funnel aria-hidden />} title={t('reports.funnelServisTiketMasuk')} />
             {reportPending ? (
               <LoadState queries={reportLoad} />
-            ) : funnel.length === 0 ? (
+            ) : funnel.every((f) => f.count === 0) ? (
               <EmptyState icon={<Inbox aria-hidden />} title={t('reports.belumAdaServisPeriode')} />
             ) : (
               <ul>
                 {funnel.map((f) => (
-                  <Channel key={f.status} name={f.label} value={f.count} fill={(f.count / maxFunnel) * 100} fillTone="count" />
+                  <Channel key={f.stage} name={f.label} value={f.count} fill={(f.count / maxFunnel) * 100} fillTone="count" />
                 ))}
               </ul>
             )}

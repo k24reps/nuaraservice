@@ -220,6 +220,21 @@ tab terpisah yang bersyarat link.
 - **Ingatan daftar mengembalikan saringan.** Sesudah membuka kartu "link belum dikirim" lalu mengirim pesan, kembali ke menu
   Servis menampilkan daftar tersaring (kosong) karena ingatan sesi; skrip uji kini melepas chip saringan sebelum membuka tiket.
 
+### Laporan: omzet baru diakui saat unit diambil (L-80, 1 Des 2026)
+Mekanisme di [[Data Layer]] (migrasi 0116). Keputusan Pemilik (P30): Beranda ikut aturan Diambil; kartu Unit Menunggu Diambil memuat tiket batal sebagai "Belum dikembalikan".
+
+- **Satu RPC melayani dua layar, jadi satu keputusan berlaku di dua tempat.** `category_profit` dipakai Laporan dan Beranda; mengubah dasarnya ke tanggal
+  Diambil memindahkan laba servis kedua layar bersamaan. Pemilik memilih itu daripada Beranda "menurut Selesai" yang akan berbeda dari Laporan untuk bulan yang sama.
+- **Harga yang diketahui**: omzet servis kini tertunda sampai pelanggan mengambil unit. Unit yang menumpuk di rak tak menambah angka sama sekali; kartu laba
+  menyebut jumlahnya ("<n> unit selesai belum diambil, belum masuk omzet.") supaya penurunan itu terbaca sebagai tertunda, bukan hilang.
+- **Tanggal Diambil punya tiga lapis cadangan** (`picked_up_at`, riwayat penanda ambil, `updated_at`) karena daftar tiket cloud tak memuat riwayat dan baris
+  lama tak selalu punya kolomnya. Uji cadangan riwayat awalnya lulus walau cadangannya dimatikan (tiket uji `updated_at`-nya satu bulan dengan tanggal ambil);
+  baru membedakan setelah `updated_at` dipindah ke bulan lain.
+- **Tiket per tahap menghitung menurut tanggal tahap**, bukan status sekarang: tiket yang masuk Oktober dan selesai November tampil di dua bulan berbeda.
+  Konsekuensinya jumlah antar baris tak saling menjumlah (satu tiket bisa muncul di Masuk dan Selesai pada periode yang sama), jadi angka "tiket" di tab
+  Servis memakai baris Masuk saja, bukan jumlah lima baris.
+- **Dua kartu sengaja tak diubah**: Mutu Servis dan papan teknisi di Beranda tetap memakai unit selesai; dicatat di IPD supaya Pemilik memutuskan bila ingin disamakan.
+
 ### Absensi: yang dibuktikan database, bukan layar (L-79, 1 Des 2026)
 Mekanisme di [[Data Layer]] (migrasi 0115). Keputusan Pemilik (P29): koordinat lama dikosongkan setelah dijadikan jarak; libur atau tanpa jadwal tak
 pernah terlambat; satu langkah.

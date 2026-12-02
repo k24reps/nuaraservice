@@ -33,9 +33,9 @@ import {
   netCost,
   outstandingBalance,
   retainedDownPayment,
+  PICKUP_NOTE,
   serviceProfit,
   sparepartCost,
-  STATUS_LABELS,
 } from './services';
 
 const MONTH_LABELS = [
@@ -284,18 +284,20 @@ export interface CategoryProfit {
 }
 
 /**
- * Revenue + gross profit grouped by device category, for realized services
- * (selesai/lunas). Profit = finalCost − sparepart cost.
+ * Revenue + gross profit grouped by device category, for realized services:
+ * selesai/lunas yang sudah DIAMBIL (L-80, P18.27: unit yang belum diambil belum
+ * masuk omzet). Profit = tagihan (biaya final − diskon) − modal.
  *
  * Tiket batal ikut bila ada uang yang tertinggal di toko: DP yang ditahan jadi
  * pendapatan, part terpakai & modal dadakan jadi biaya. Ia tidak menambah
- * `count` — unitnya tidak selesai. Cermin `category_profit` (0093).
+ * `count`, karena unitnya tidak selesai. Cermin `category_profit` (0116).
  */
 export function profitByDeviceCategory(services: Service[]): CategoryProfit[] {
   const map = new Map<string, CategoryProfit>();
   for (const s of services) {
     const cancelled = s.status === 'batal';
     if (s.status !== 'selesai' && s.status !== 'lunas' && !cancelled) continue;
+    if (!cancelled && !s.pickedUp) continue;
     const kept = cancelled ? retainedDownPayment(s) : null;
     if (cancelled && (kept === null || (kept === 0 && heldCost(s.spareparts) === 0))) continue;
     const cat = s.category || 'Lainnya';
@@ -347,33 +349,69 @@ export function restockSuggestions(inventory: InventoryItem[]): InventoryItem[] 
   return inventory.filter((i) => i.stock <= i.minStock).sort((a, b) => a.stock - b.stock);
 }
 
-// ---------- 5. Service funnel + turnaround ----------
+// ---------- 5. Tiket per tahap + turnaround ----------
+/** Lima tahap yang dihitung Laporan (L-80, F-12.3), masing-masing menurut TANGGAL tahap itu. */
+export type StageKey = 'masuk' | 'selesai' | 'diambil' | 'dibatalkan' | 'dikembalikan';
+
+export const STAGE_ORDER: readonly StageKey[] = ['masuk', 'selesai', 'diambil', 'dibatalkan', 'dikembalikan'];
+
+export const STAGE_LABELS: Record<StageKey, string> = {
+  masuk: 'Masuk',
+  selesai: 'Selesai',
+  diambil: 'Diambil',
+  dibatalkan: 'Dibatalkan',
+  dikembalikan: 'Dikembalikan',
+};
+
+export type StageCounts = Record<StageKey, number>;
+
+export const NO_STAGE_COUNTS: StageCounts = { masuk: 0, selesai: 0, diambil: 0, dibatalkan: 0, dikembalikan: 0 };
+
 export interface FunnelStage {
-  status: ServiceStatus;
+  stage: StageKey;
   label: string;
   count: number;
 }
 
-const FUNNEL_ORDER: ServiceStatus[] = [
-  'diterima',
-  'diagnosa',
-  'konfirmasi',
-  'tunggu',
-  'pengerjaan',
-  'selesai',
-  'lunas',
-  'batal',
-];
+/**
+ * The LOCAL date a ticket was handed over ("Diambil", or "Dikembalikan" for a cancelled
+ * ticket), else null. Prefers `pickedUpAt`; rows without it fall back to the latest pickup
+ * entry in the history, then `updatedAt`. Mirror `category_profit` (0116).
+ */
+export function pickupDate(
+  service: Pick<Service, 'pickedUp' | 'pickedUpAt' | 'updatedAt'> & Partial<Pick<Service, 'history'>>,
+): string | null {
+  if (!service.pickedUp) return null;
+  const entry = [...(service.history ?? [])].reverse().find((h) => h.status === 'edit' && h.note === PICKUP_NOTE);
+  const at = service.pickedUpAt ?? entry?.at ?? service.updatedAt;
+  return at ? localDateOf(at) : null;
+}
 
-/** Count of services per status, in workflow order (zero stages dropped). */
-export function serviceFunnel(services: Service[]): FunnelStage[] {
-  const counts = new Map<ServiceStatus, number>();
-  for (const s of services) counts.set(s.status, (counts.get(s.status) ?? 0) + 1);
-  return FUNNEL_ORDER.filter((st) => (counts.get(st) ?? 0) > 0).map((st) => ({
-    status: st,
-    label: STATUS_LABELS[st],
-    count: counts.get(st) ?? 0,
-  }));
+/**
+ * Tickets per stage inside [from, to], each by the date of THAT stage, not by the ticket's
+ * current status (P18.39): a ticket that came in 29 Oct and finished 3 Nov counts as Masuk in
+ * October and Selesai in November. Local/demo mirror of the `service_stage_counts` RPC (0116).
+ */
+export function stageCounts(services: Service[], from: string, to: string): StageCounts {
+  const c: StageCounts = { ...NO_STAGE_COUNTS };
+  const within = (d: string | null) => d !== null && isInRange(d, from, to);
+  for (const s of services) {
+    if (within(localDateOf(s.createdAt))) c.masuk += 1;
+    if (within(completionDate(s))) c.selesai += 1;
+    const handed = pickupDate(s);
+    if (s.status === 'batal') {
+      if (within(cancelDate(s))) c.dibatalkan += 1;
+      if (within(handed)) c.dikembalikan += 1;
+    } else if (within(handed)) {
+      c.diambil += 1;
+    }
+  }
+  return c;
+}
+
+/** Counts as rows in workflow order; all five rows always present (a zero is a fact, not an omission). */
+export function stageFunnel(counts: StageCounts): FunnelStage[] {
+  return STAGE_ORDER.map((stage) => ({ stage, label: STAGE_LABELS[stage], count: counts[stage] }));
 }
 
 /**
@@ -702,7 +740,9 @@ export interface TechProfit {
 }
 
 /**
- * Teknisi menurut LABA dari unit yang selesai periode ini. Dulu papan ini
+ * Teknisi menurut LABA dari unit yang DIAMBIL periode ini (L-80, P18.39; pemanggil
+ * memberi tiket yang diambil di periode itu, dan fungsi ini menolak yang belum
+ * diambil). Dulu papan ini
  * diurutkan menurut nilai Lunas, sehingga teknisi yang memasang LCD mahal
  * menang atas teknisi yang cepat dan bermargin baik — omzet part bukan
  * kerjanya. Klaim garansi tidak dihitung, sama dengan papan lama.
@@ -712,6 +752,7 @@ export function technicianProfit(done: Service[]): TechProfit[] {
   for (const s of done) {
     if (!s.technicianName || s.warrantyClaimOf) continue;
     if (s.status !== 'selesai' && s.status !== 'lunas') continue;
+    if (!s.pickedUp) continue;
     const key = s.technicianId ?? s.technicianName;
     const cur = map.get(key) ?? { key, name: s.technicianName, units: 0, revenue: 0, profit: 0, medianDays: null, spans: [] };
     cur.units += 1;

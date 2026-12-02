@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import pageTsx from './ReportsPage.tsx?raw';
 import chartTsx from './TrendChart.tsx?raw';
 import appCss from '@/styles/app.css?raw';
+import hooksTs from '@/hooks/useReportData.ts?raw';
+import migration from '../../../supabase/migrations/0116_report_pickup_basis.sql?raw';
+import { id } from '@/i18n/id';
 
 const cssModules = Object.keys(import.meta.glob('./*.module.css'));
 
@@ -99,3 +102,41 @@ describe('halaman Laporan', () => {
     expect(chartTsx).toContain("const AXIS_LABEL = 'fill-muted-foreground font-mono text-xs';");
   });
 });
+
+/** L-80 (P18.27, P18.39, P30): Laporan menurut tanggal Diambil, tiket per tahap menurut tanggal tahap. */
+describe('Laporan: dasar tanggal Diambil (L-80)', () => {
+  it('laba per kategori dan teknisi memakai tiket yang diambil; tiket per tahap dari hitungan tahap', () => {
+    expect(hooksTs).toContain('pickupDate(s)');
+    expect(hooksTs).toContain("'pickedUpAt'");
+    expect(hooksTs).toContain('fetchServiceStageCounts');
+    const catHook = hooksTs.slice(hooksTs.indexOf('export function useCategoryProfit'), hooksTs.indexOf('export function useCompletedServices'));
+    expect(catHook).toContain('pickupDate(s)');
+    expect(catHook).not.toContain('completionDate(s)');
+    expect(pageTsx).toContain('usePickedUpServices(from, to)');
+    expect(pageTsx).toContain('useStageCounts(from, to)');
+    expect(pageTsx).toContain('technicianProfit(pickedUpQuery.data)');
+    expect(pageTsx).toContain('stageFunnel(stage)');
+    expect(pageTsx).not.toContain('serviceFunnel');
+  });
+
+  it('teks kartu sama dengan AFD F-12', () => {
+    expect(id['reports.funnelServisTiketMasuk']).toBe('Tiket per Tahap (menurut tanggal tahap)');
+    expect(id['reports.selesaiPeriodeIni']).toBe('Diambil periode ini');
+    expect(id['reports.belumAdaServisSelesai']).toBe('Belum ada unit diambil');
+    expect(id['reports.belumAdaServisPeriode']).toBe('Belum ada tiket pada periode ini');
+    expect(id['reports.techSortNote']).toBe('urut laba · diambil periode ini');
+    expect(id['reports.selesaiBelumDiambil']).toBe('{n} unit selesai belum diambil, belum masuk omzet.');
+    expect(id['reports.pickupReturnPending']).toBe('Belum dikembalikan');
+    expect(pageTsx).toContain("r.status === 'batal' ? t('reports.pickupReturnPending')");
+  });
+
+  it('migrasi 0116: dasar Diambil, tiket batal tak berubah, lima tahap, hanya untuk pengguna masuk', () => {
+    expect(migration).toContain('and s.picked_up\n');
+    expect(migration).toContain('s.picked_up_at,');
+    expect(migration).toContain("h->>'note' = 'Barang diambil pelanggan'");
+    expect(migration).toContain("select 'masuk'::text");
+    for (const k of ['selesai', 'diambil', 'dibatalkan', 'dikembalikan']) expect(migration).toContain(`select '${k}'`);
+    expect(migration).toContain('revoke all on function service_stage_counts(uuid, timestamptz, timestamptz, uuid) from public, anon;');
+  });
+});
+

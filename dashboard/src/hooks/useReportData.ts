@@ -1,5 +1,5 @@
 import { repository } from '@/data';
-import { fetchServiceReceivables, fetchCategoryProfit } from '@/data/supabase-client';
+import { fetchServiceReceivables, fetchCategoryProfit, fetchServiceStageCounts } from '@/data/supabase-client';
 import {
   agingFromRows,
   receivablesAging,
@@ -7,6 +7,10 @@ import {
   cancelDate,
   completionDate,
   awaitingPickup,
+  pickupDate,
+  stageCounts,
+  NO_STAGE_COUNTS,
+  type StageCounts,
   type Receivable,
   type CategoryProfit,
   type PickupWait,
@@ -48,10 +52,10 @@ export function useReceivables() {
 }
 
 /**
- * Laba per kategori perangkat menurut tanggal SELESAI — definisi periode yang
- * sama dengan Performa Teknisi (0063). Sebelumnya kartu ini memakai tanggal
- * tiket MASUK, jadi dua kartu bertetangga menjawab pertanyaan berbeda dengan
- * label periode yang sama.
+ * Laba per kategori perangkat menurut tanggal DIAMBIL (L-80, P18.27; tiket Dibatalkan:
+ * tanggal batal), definisi periode yang sama dengan Performa Teknisi dan Beranda.
+ * Sebelumnya tanggal Selesai (0074), dan sebelum itu tanggal tiket MASUK. Unit yang
+ * selesai tetapi belum diambil belum masuk omzet.
  */
 export function useCategoryProfit(from: string, to: string) {
   const orgId = useSessionStore((s) => s.org?.id ?? null);
@@ -68,7 +72,7 @@ export function useCategoryProfit(from: string, to: string) {
       const services = await repository.list('services');
       // Lokal/demo: himpunan yang sama, disaring dengan aturan yang sama.
       const done = services.filter((s) => {
-        const at = s.status === 'batal' ? cancelDate(s) : completionDate(s);
+        const at = s.status === 'batal' ? cancelDate(s) : pickupDate(s);
         return at !== null && isInRange(at, from, to);
       });
       return profitByDeviceCategory(done);
@@ -107,6 +111,63 @@ export function useCompletedServices(from: string, to: string) {
       return (await repository.list('services')).filter(inRange);
     },
     NO_SERVICES,
+  );
+}
+
+/**
+ * Tiket yang DIAMBIL dalam periode (selesai atau lunas; tanggal lokal `pickedUpAt`,
+ * selain itu entri riwayat atau `updatedAt`): himpunan yang sama dengan Laba per
+ * Kategori. Dipakai Performa Teknisi (L-80, P18.39), yang butuh part tiap tiket
+ * untuk menghitung laba. Cloud memfilter di server lewat kolom `picked_up_at`.
+ */
+export function usePickedUpServices(from: string, to: string) {
+  const outletId = useSessionStore((s) => s.activeOutletId);
+
+  return useDerivedQuery(
+    ['collection', 'services', outletId, 'pickedUpRange', from, to],
+    async () => {
+      const inRange = (s: Service) => {
+        const at = pickupDate(s);
+        return s.status !== 'batal' && at !== null && isInRange(at, from, to);
+      };
+      if (isCloudMode()) {
+        const rows = await repository.listByDateRange(
+          'services',
+          'pickedUpAt',
+          localDayStartISO(from),
+          localDayStartISO(addDays(to, 1)),
+        );
+        return rows.filter(inRange);
+      }
+      return (await repository.list('services')).filter(inRange);
+    },
+    NO_SERVICES,
+  );
+}
+
+/**
+ * Tiket per tahap (masuk, selesai, diambil, dibatalkan, dikembalikan), tiap tahap menurut
+ * tanggalnya sendiri di dalam periode (L-80, P18.39). Cloud menghitung di server (0116, dari
+ * seluruh tiket); lokal/demo memakai cermin murninya.
+ */
+export function useStageCounts(from: string, to: string) {
+  const orgId = useSessionStore((s) => s.org?.id ?? null);
+  const outletId = useSessionStore((s) => s.activeOutletId);
+
+  return useDerivedQuery<StageCounts>(
+    ['collection', 'services', outletId, 'stageCounts', from, to],
+    async () => {
+      if (isCloudMode() && orgId) {
+        return fetchServiceStageCounts({
+          orgId,
+          from: localDayStartISO(from),
+          to: localDayStartISO(addDays(to, 1)),
+          outletId,
+        });
+      }
+      return stageCounts(await repository.list('services'), from, to);
+    },
+    NO_STAGE_COUNTS,
   );
 }
 

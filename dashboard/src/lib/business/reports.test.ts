@@ -7,7 +7,10 @@ import {
   profitByDeviceCategory,
   sparepartUsage,
   restockSuggestions,
-  serviceFunnel,
+  stageCounts,
+  stageFunnel,
+  pickupDate,
+  NO_STAGE_COUNTS,
   completionDate,
   avgTurnaroundDays,
   ratioDelta,
@@ -242,16 +245,18 @@ describe('transactionRows', () => {
 });
 
 describe('profitByDeviceCategory', () => {
-  it('groups realized services by category with profit', () => {
+  it('groups realized (Diambil) services by category with profit; selesai belum diambil excluded', () => {
     const result = profitByDeviceCategory([
       svc({
         category: 'HP',
         finalCost: 200000,
+        pickedUp: true,
         spareparts: [part({ qty: 1, costPrice: 50000 })],
       }),
-      svc({ id: 's2', category: 'HP', status: 'lunas', finalCost: 100000 }),
-      svc({ id: 's3', category: 'Laptop', finalCost: 300000 }),
-      svc({ id: 's4', category: 'HP', status: 'pengerjaan', finalCost: 999999 }), // excluded
+      svc({ id: 's2', category: 'HP', status: 'lunas', finalCost: 100000, pickedUp: true }),
+      svc({ id: 's3', category: 'Laptop', finalCost: 300000, pickedUp: true }),
+      svc({ id: 's4', category: 'HP', status: 'pengerjaan', finalCost: 999999, pickedUp: true }), // excluded
+      svc({ id: 's5', category: 'HP', status: 'selesai', finalCost: 888888 }), // selesai belum diambil: belum masuk omzet (L-80)
     ]);
     const hp = result.find((r) => r.category === 'HP')!;
     expect(hp.count).toBe(2);
@@ -306,15 +311,83 @@ describe('restockSuggestions', () => {
   });
 });
 
-describe('serviceFunnel', () => {
-  it('counts services per status in workflow order, dropping zeros', () => {
-    const result = serviceFunnel([
-      svc({ status: 'diterima' }),
-      svc({ id: 's2', status: 'pengerjaan' }),
-      svc({ id: 's3', status: 'pengerjaan' }),
+describe('tiket per tahap menurut tanggal tahap (L-80, P18.39)', () => {
+  const h = (status: string, at: string, note = '') => ({ at, status, by: 'e1', byName: 'A', note, internal: false }) as never;
+  // Tengah hari WIB (05.00 UTC), jauh dari pergantian hari.
+  const noon = (d: string) => `${d}T05:00:00.000Z`;
+
+  it('tiket masuk 29 Okt dan selesai 3 Nov: Masuk di Oktober, Selesai di November', () => {
+    const t = svc({ id: 'x', status: 'selesai', createdAt: noon('2026-10-29'), completedAt: noon('2026-11-03') });
+    expect(stageCounts([t], '2026-10-01', '2026-10-31')).toMatchObject({ masuk: 1, selesai: 0 });
+    expect(stageCounts([t], '2026-11-01', '2026-11-30')).toMatchObject({ masuk: 0, selesai: 1 });
+  });
+
+  it('diambil menurut tanggal diambil; dibatalkan menurut tanggal batal; dikembalikan menurut tanggal diserahkan', () => {
+    const picked = svc({ id: 'a', status: 'selesai', createdAt: noon('2026-11-25'), completedAt: noon('2026-11-28'), pickedUp: true, pickedUpAt: noon('2026-12-03') });
+    const cancelled = svc({
+      id: 'b',
+      status: 'batal',
+      createdAt: noon('2026-12-02'),
+      pickedUp: true,
+      pickedUpAt: noon('2026-12-12'),
+      history: [h('batal', noon('2026-12-10'))],
+    });
+    const nov = stageCounts([picked, cancelled], '2026-11-01', '2026-11-30');
+    const dec = stageCounts([picked, cancelled], '2026-12-01', '2026-12-31');
+    expect(nov).toEqual({ ...NO_STAGE_COUNTS, masuk: 1, selesai: 1 });
+    expect(dec).toEqual({ masuk: 1, selesai: 0, diambil: 1, dibatalkan: 1, dikembalikan: 1 });
+    // Tiket batal yang dikembalikan tidak dihitung Diambil.
+    expect(stageCounts([cancelled], '2026-12-12', '2026-12-12').diambil).toBe(0);
+    expect(stageCounts([cancelled], '2026-12-12', '2026-12-12').dikembalikan).toBe(1);
+  });
+
+  it('tanda ambil dibatalkan (pickedUp false) tak dihitung diambil', () => {
+    const t = svc({ id: 'c', status: 'selesai', pickedUp: false, pickedUpAt: noon('2026-11-10') });
+    expect(stageCounts([t], '2026-11-01', '2026-11-30').diambil).toBe(0);
+  });
+
+  it('stageFunnel: selalu lima baris berurutan, nol tetap tampil', () => {
+    expect(stageFunnel(NO_STAGE_COUNTS).map((f) => [f.stage, f.label, f.count])).toEqual([
+      ['masuk', 'Masuk', 0],
+      ['selesai', 'Selesai', 0],
+      ['diambil', 'Diambil', 0],
+      ['dibatalkan', 'Dibatalkan', 0],
+      ['dikembalikan', 'Dikembalikan', 0],
     ]);
-    expect(result.map((s) => s.status)).toEqual(['diterima', 'pengerjaan']);
-    expect(result[1].count).toBe(2);
+  });
+
+  it('pickupDate: pickedUpAt, selain itu entri riwayat penanda ambil, selain itu updatedAt; null bila belum diambil', () => {
+    expect(pickupDate(svc({ pickedUp: false }))).toBeNull();
+    expect(pickupDate(svc({ pickedUp: true, pickedUpAt: noon('2026-12-03') }))).toBe('2026-12-03');
+    expect(
+      pickupDate(svc({ pickedUp: true, pickedUpAt: null, history: [h('edit', noon('2026-12-05'), 'Barang diambil pelanggan')], updatedAt: noon('2027-01-09') })),
+    ).toBe('2026-12-05');
+    expect(pickupDate(svc({ pickedUp: true, pickedUpAt: null, history: [], updatedAt: noon('2026-12-06') }))).toBe('2026-12-06');
+  });
+});
+
+describe('Laporan menurut tanggal Diambil (L-80, P18.27)', () => {
+  it('HP Pak Budi: Selesai 28 Nov, Diambil 3 Des. Tagihan Rp425.000 (450.000 - diskon 25.000), modal 100.000: masuk Desember, bukan November', () => {
+    const budi = svc({
+      category: 'HP',
+      status: 'selesai',
+      finalCost: 450000,
+      discount: 25000,
+      spareparts: [part({ qty: 1, costPrice: 100000 })],
+      completedAt: '2026-11-28T08:00:00.000Z',
+      pickedUp: true,
+      pickedUpAt: '2026-12-03T04:00:00.000Z',
+    });
+    // Himpunan per periode memakai aturan yang sama dengan hook: tanggal Diambil.
+    const inPeriod = (from: string, to: string) =>
+      [budi].filter((s) => {
+        const d = pickupDate(s);
+        return d !== null && d >= from && d <= to;
+      });
+    expect(profitByDeviceCategory(inPeriod('2026-11-01', '2026-11-30'))).toEqual([]);
+    expect(profitByDeviceCategory(inPeriod('2026-12-01', '2026-12-31'))).toEqual([
+      { category: 'HP', count: 1, revenue: 425000, profit: 325000 },
+    ]);
   });
 });
 
@@ -678,14 +751,16 @@ describe('serviceQuality', () => {
 
 describe('technicianProfit', () => {
   const at = (d: string) => `${d}T05:00:00.000Z`;
-  it('diurutkan menurut laba, bukan omzet; klaim tidak dihitung', () => {
+  it('diurutkan menurut laba, bukan omzet; klaim dan unit yang belum diambil tidak dihitung', () => {
     const rows = technicianProfit([
       // Andi: omzet besar dari LCD mahal, laba tipis.
-      svc({ id: '1', technicianName: 'Andi', finalCost: 2_000_000, spareparts: [part({ costPrice: 1_800_000 })], createdAt: at('2026-11-01'), completedAt: at('2026-11-04') }),
+      svc({ id: '1', technicianName: 'Andi', pickedUp: true, finalCost: 2_000_000, spareparts: [part({ costPrice: 1_800_000 })], createdAt: at('2026-11-01'), completedAt: at('2026-11-04') }),
       // Rina: dua jasa bersih.
-      svc({ id: '2', technicianName: 'Rina', finalCost: 300_000, createdAt: at('2026-11-01'), completedAt: at('2026-11-02') }),
-      svc({ id: '3', technicianName: 'Rina', finalCost: 250_000, createdAt: at('2026-11-03'), completedAt: at('2026-11-03') }),
-      svc({ id: '4', technicianName: 'Rina', finalCost: 999_000, warrantyClaimOf: '2' }),
+      svc({ id: '2', technicianName: 'Rina', pickedUp: true, finalCost: 300_000, createdAt: at('2026-11-01'), completedAt: at('2026-11-02') }),
+      svc({ id: '3', technicianName: 'Rina', pickedUp: true, finalCost: 250_000, createdAt: at('2026-11-03'), completedAt: at('2026-11-03') }),
+      svc({ id: '4', technicianName: 'Rina', pickedUp: true, finalCost: 999_000, warrantyClaimOf: '2' }),
+      // Selesai tetapi belum diambil: belum masuk kinerja (L-80, P18.39).
+      svc({ id: '5', technicianName: 'Rina', finalCost: 777_000 }),
     ]);
     expect(rows.map((r) => [r.name, r.units, r.revenue, r.profit])).toEqual([
       ['Rina', 2, 550_000, 550_000],
@@ -820,8 +895,8 @@ describe('monthTargetPace', () => {
 describe('laporan dengan diskon servis (L-74)', () => {
   it('pendapatan dan laba per kategori memakai tagihan setelah diskon', () => {
     const rows = profitByDeviceCategory([
-      svc({ id: 'a', status: 'lunas', category: 'HP', finalCost: 450000, discount: 25000 }),
-      svc({ id: 'b', status: 'selesai', category: 'HP', finalCost: 100000 }),
+      svc({ id: 'a', status: 'lunas', category: 'HP', finalCost: 450000, discount: 25000, pickedUp: true }),
+      svc({ id: 'b', status: 'selesai', category: 'HP', finalCost: 100000, pickedUp: true }),
     ]);
     expect(rows).toEqual([{ category: 'HP', count: 2, revenue: 525000, profit: 525000 }]);
   });
@@ -843,7 +918,7 @@ describe('laporan dengan diskon servis (L-74)', () => {
   });
 
   it('laba dan pendapatan teknisi serta belanja pelanggan memakai tagihan setelah diskon', () => {
-    const done = [svc({ status: 'lunas', finalCost: 450000, discount: 25000, technicianName: 'Andi' })];
+    const done = [svc({ status: 'lunas', finalCost: 450000, discount: 25000, technicianName: 'Andi', pickedUp: true })];
     expect(technicianProfit(done)[0]).toMatchObject({ revenue: 425000, profit: 425000 });
     expect(customerStats([], done, [], new Set(), '2026-06-01', '2026-06-30').top[0]?.spend).toBe(425000);
   });
