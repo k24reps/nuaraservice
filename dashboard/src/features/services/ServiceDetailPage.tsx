@@ -26,6 +26,7 @@ import { useCollection, invalidateCollection } from '@/hooks/useCollection';
 import { useServiceHistory } from '@/hooks/useServiceHistory';
 import { repository } from '@/data';
 import { addServicePart, addServiceModalLine, saveServiceParts } from '@/data/serviceParts';
+import { assertWalletCovers } from '@/data/walletGuard';
 import { deleteServiceTicket } from '@/data/serviceDelete';
 import { updateServiceModal, removeServiceModal } from '@/data/supabase-client';
 import { isCloudMode } from '@/stores/demo';
@@ -59,6 +60,7 @@ import {
   handoverDue,
   netCost,
   canClaimWarranty,
+  warrantyExpiry,
   isUncollected,
   handoverKind,
   warrantyDecided,
@@ -112,6 +114,8 @@ interface TicketAction {
   iconRight?: boolean;
   onClick?: () => void;
   to?: string;
+  /** Teks keterangan, bukan tombol (mis. garansi sudah berakhir). */
+  note?: boolean;
 }
 
 const TRAVELER: ServiceStatus[] = [
@@ -270,6 +274,11 @@ export function ServiceDetailPage() {
   // Satu klaim berjalan per tiket asli (juga dijaga server, 0064).
   const openClaim = openClaimFor(services, service.id);
   const claimable = canCreateService(role) && canClaimWarranty(service, localDateStr()) && !openClaim;
+  // Garansi habis: teks tanggal berakhir menggantikan tombol Klaim Garansi (L-81, P18.30).
+  const claimExpiry =
+    !claimable && !openClaim && canCreateService(role) && service.status === 'lunas' && !service.warrantyClaimOf
+      ? warrantyExpiry(service, localDateStr())
+      : null;
   // When the only thing this role can do is take a DP (no allowed status
   // transitions, but the ticket isn't terminal), label the action accordingly
   // instead of the misleading "Update Status" — e.g. staff on a finished unit.
@@ -409,6 +418,8 @@ export function ServiceDetailPage() {
     const now = new Date().toISOString();
     try {
       const oldAmount = line.costPrice;
+      // Ubah modal = uang keluar: di akun yang sama yang dihitung selisihnya (L-81).
+      await assertWalletCovers(modalWalletId, amount - ((line.walletId ?? null) === modalWalletId ? oldAmount : 0));
       if (isCloudMode() && line.expenseId) {
         await updateServiceModal({
           orgId: service.orgId,
@@ -670,6 +681,19 @@ export function ServiceDetailPage() {
     ...(claimable
       ? [{ key: 'claim', icon: ShieldCheck, label: t('serviceDetail.claimWarranty'), primary: service.pickedUp, onClick: () => setClaimOpen(true) }]
       : []),
+    ...(claimExpiry
+      ? [
+          {
+            key: 'claim-expired',
+            icon: ShieldCheck,
+            note: true,
+            label: interpolate(t('serviceDetail.warrantyEnded'), {
+              kind: t(claimExpiry.kind === 'jasa' ? 'serviceDetail.warrantyKindService' : 'serviceDetail.warrantyKindParts'),
+              date: fmtDate(claimExpiry.date),
+            }),
+          },
+        ]
+      : []),
     ...(openClaim
       ? [{ key: 'open-claim', icon: ShieldCheck, label: interpolate(t('serviceDetail.claimRunning'), { no: openClaim.serviceNo }), to: `/services/${openClaim.id}` }]
       : []),
@@ -715,6 +739,21 @@ export function ServiceDetailPage() {
   // di ponsel pemilik.
   const renderAction = (a: TicketAction, place: 'bar' | 'sheet', after?: () => void) => {
     const Glyph = a.icon;
+    if (a.note) {
+      return (
+        <p
+          key={a.key}
+          role="note"
+          className={cn(
+            'inline-flex items-center gap-2 text-sm text-muted-foreground [&>svg]:size-4 [&>svg]:shrink-0',
+            place === 'sheet' && 'min-h-11 w-full',
+            place === 'bar' && barFold.hide,
+          )}
+        >
+          <Glyph aria-hidden /> {a.label}
+        </p>
+      );
+    }
     const content = a.iconRight ? (
       <>
         {a.label} <Glyph aria-hidden />

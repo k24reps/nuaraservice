@@ -9,7 +9,7 @@ import { useFormFault } from '@/hooks/useFormFault';
 import { repository } from '@/data';
 import { fmtRp, fmtRpInput, parseRpInput } from '@/lib/format';
 import { localDateStr } from '@/lib/time';
-import { walletsForOutlet, applyBalance, entryDateError, findRecentDuplicate } from '@/lib/business/finance';
+import { walletsForOutlet, applyBalance, entryDateError, findRecentDuplicate, walletShortError } from '@/lib/business/finance';
 import { createFinanceEntry } from '@/data/financeEntry';
 import { loadPayrollOverview, linkEntryEmployee } from '@/data/payroll';
 import {
@@ -184,7 +184,6 @@ export function EntryModal({ open, onClose, kind, wallets, editing, existing = [
   // Peringatan catat ganda sudah ditampilkan untuk isian ini; Simpan berikutnya lanjut.
   const [dupAck, setDupAck] = useState(false);
   // Pengeluaran melebihi saldo wallet: diperingatkan sekali (Transfer menolaknya).
-  const [overAck, setOverAck] = useState(false);
   const amountRef = useRef<HTMLInputElement>(null);
 
   const today = localDateStr();
@@ -226,7 +225,6 @@ export function EntryModal({ open, onClose, kind, wallets, editing, existing = [
       .catch(() => setAdvances(new Map()));
     setOutletId('');
     setDupAck(false);
-    setOverAck(false);
     setError('');
   }
   if (!open && lastOpen) setLastOpen(false);
@@ -238,7 +236,6 @@ export function EntryModal({ open, onClose, kind, wallets, editing, existing = [
     set(v);
     setError('');
     setDupAck(false);
-    setOverAck(false);
   };
 
   const save = async (again = false) => {
@@ -254,11 +251,12 @@ export function EntryModal({ open, onClose, kind, wallets, editing, existing = [
     if (dateError) return fail('date', dateError);
     const note = description.trim();
     const target = wallets.find((w) => w.id === walletId);
-    if (kind === 'expense' && !editing && target && value > target.balance && !overAck) {
-      setOverAck(true);
-      return setError(
-        t('finance.overdrawWarn').replace('{wallet}', target.name).replace('{balance}', fmtRp(target.balance)),
-      );
+    // Pengeluaran yang melebihi saldo akun ditolak (L-81, P18.26). Diubah di akun yang sama: yang dihitung
+    // selisihnya, karena nominal lamanya dikembalikan lebih dulu.
+    if (kind === 'expense') {
+      const need = value - (editing && editing.walletId === walletId ? editing.amount : 0);
+      const short = walletShortError(target, need);
+      if (short) return fail('amount', short);
     }
     if (!editing && !dupAck) {
       const dup = findRecentDuplicate(existing, { amount: value, walletId, description: note, date });
@@ -308,7 +306,6 @@ export function EntryModal({ open, onClose, kind, wallets, editing, existing = [
         setAmount('');
         setDescription('');
         setDupAck(false);
-        setOverAck(false);
         setError('');
         amountRef.current?.focus();
       } else {

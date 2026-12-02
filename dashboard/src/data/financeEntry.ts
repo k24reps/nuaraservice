@@ -1,6 +1,7 @@
 import { repository } from '@/data';
 import { recordFinanceEntry } from '@/data/supabase-client';
 import { applyBalance } from '@/lib/business/finance';
+import { assertWalletCovers } from '@/data/walletGuard';
 import { newId } from '@/lib/id';
 import { isCloudMode } from '@/stores/demo';
 import type { IncomeCategory, ExpenseCategory } from '@/data/types';
@@ -29,6 +30,8 @@ export interface NewFinanceEntry {
  * Pola yang sama dengan `saveServiceParts`.
  */
 export async function createFinanceEntry(a: NewFinanceEntry): Promise<string> {
+  // Pengeluaran tak boleh melebihi saldo akun (L-81); server menolak yang sama (0117).
+  if (a.kind === 'expense') await assertWalletCovers(a.walletId, a.amount);
   if (isCloudMode()) {
     return recordFinanceEntry({
       orgId: a.orgId,

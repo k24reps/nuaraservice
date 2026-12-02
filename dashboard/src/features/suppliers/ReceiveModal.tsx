@@ -8,6 +8,7 @@ import { FormDialog } from '@/components/dens/form-dialog';
 import { SelectBox } from '@/components/dens/select-box';
 import { TextInput } from '@/components/dens/text-input';
 import { repository } from '@/data';
+import { assertWalletCovers } from '@/data/walletGuard';
 import { isCloudMode } from '@/stores/demo';
 import { receiveGoodsWithFinance } from '@/data/supabase-client';
 import { receiveGoods, receivedValue, averageCost, PO_STATUS_BADGE, PO_STATUS_LABELS } from '@/lib/business/purchase';
@@ -78,6 +79,8 @@ export function ReceiveModal({ open, onClose, po, supplier }: ReceiveModalProps)
       }
       const txOutletId = resolveCreateOutlet(outlets);
       const payWalletId = payFromWallet && amount > 0 ? walletId : null;
+      // Pembelian PO dari akun kas = uang keluar: akun harus menutupnya (L-81).
+      await assertWalletCovers(payWalletId, amount);
 
       if (isCloudMode()) {
         // Cloud: one atomic RPC (stock + PO + expense + optional wallet debit).

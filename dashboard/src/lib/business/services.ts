@@ -733,6 +733,35 @@ export function canClaimWarranty(
   );
 }
 
+export interface WarrantyExpiry {
+  /** Jenis garansi yang berakhir paling akhir. */
+  kind: 'jasa' | 'sparepart';
+  /** Tanggal berakhirnya (YYYY-MM-DD). */
+  date: string;
+}
+
+/**
+ * Garansi yang SUDAH habis pada `today` (L-81, P18.30): jenis dan tanggal garansi yang berakhir paling
+ * akhir (jasa, atau sparepart termasuk garansi per part). null bila tiket tak punya tanggal garansi
+ * sama sekali ("tanpa garansi") atau masih ada garansi yang berjalan. Dipakai sebagai teks pengganti
+ * tombol Klaim Garansi.
+ */
+export function warrantyExpiry(
+  service: Pick<Service, 'warrantyServiceUntil' | 'warrantyPartsUntil'> & Partial<Pick<Service, 'spareparts'>>,
+  today: string,
+): WarrantyExpiry | null {
+  const ends: WarrantyExpiry[] = [];
+  if (service.warrantyServiceUntil) ends.push({ kind: 'jasa', date: service.warrantyServiceUntil.slice(0, 10) });
+  if (service.warrantyPartsUntil) ends.push({ kind: 'sparepart', date: service.warrantyPartsUntil.slice(0, 10) });
+  for (const sp of service.spareparts ?? []) {
+    if (sp.warrantyDays != null && sp.warrantyUntil) ends.push({ kind: 'sparepart', date: sp.warrantyUntil.slice(0, 10) });
+  }
+  if (ends.length === 0) return null;
+  // Terakhir menang; bila jasa dan sparepart berakhir sama, sparepart yang disebut (urutan masuk).
+  const latest = ends.reduce((a, b) => (b.date >= a.date ? b : a));
+  return latest.date < today ? latest : null;
+}
+
 /**
  * Bagian tiket yang masih bergaransi pada `today` — pilihan saat klaim.
  * Part dengan garansi per part memakai tanggalnya sendiri, part lama memakai

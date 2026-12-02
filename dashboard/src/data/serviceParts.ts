@@ -1,6 +1,7 @@
 import { repository } from '@/data';
 import { addServiceModal, updateServiceParts } from '@/data/supabase-client';
 import { applyBalance } from '@/lib/business/finance';
+import { assertWalletCovers } from '@/data/walletGuard';
 import {
   modalDadakanLine,
   modalExpenseDescription,
@@ -35,7 +36,7 @@ export async function saveServiceParts(service: Service, next: ServiceSparepart[
     // Barang sudah dihapus: stok yang dikembalikan dilewati (cermin 0069).
     if (!item && delta > 0) continue;
     if (!item) throw new Error('Item inventory tidak ditemukan');
-    if (item.stock + delta < 0) throw new Error(`Stok ${item.name} hanya ${item.stock}, tidak cukup`);
+    if (item.stock + delta < 0) throw new Error(`Stok ${item.name} tinggal ${item.stock}, diminta ${-delta}`);
     items.push({ ...item, stock: item.stock + delta });
   }
   if (items.length) await repository.putMany('inventory', items);
@@ -65,6 +66,8 @@ export async function addServiceModalLine(
 ): Promise<string> {
   const name = input.name.trim();
   let expenseId: string;
+  // Beli dadakan = uang keluar: akun harus menutupnya (L-81).
+  await assertWalletCovers(input.walletId, input.amount);
   if (isCloudMode()) {
     expenseId = await addServiceModal({
       orgId: service.orgId,

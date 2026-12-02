@@ -220,6 +220,19 @@ tab terpisah yang bersyarat link.
 - **Ingatan daftar mengembalikan saringan.** Sesudah membuka kartu "link belum dikirim" lalu mengirim pesan, kembali ke menu
   Servis menampilkan daftar tersaring (kosong) karena ingatan sesi; skrip uji kini melepas chip saringan sebelum membuka tiket.
 
+### Saldo tak boleh minus lewat uang keluar (L-81, 1 Des 2026)
+Mekanisme di [[Data Layer]] (migrasi 0117). Tanpa pertanyaan baru ke Pemilik: wujudnya sudah diputuskan di P18.25 dan P18.26 ("Saldo X tidak cukup (tersisa ...)"; pesan stok menyebut sisa).
+
+- **Satu penjaga di database, bukan trigger di tabel `wallets`.** Trigger pada `wallets` yang menolak saldo < 0 akan sekaligus memblokir pembatalan penjualan dan hapus
+  pemasukan (yang menurunkan saldo); itu bukan uang keluar menurut PRD F-11.2 dan akan mengubah perilaku yang tak diminta. Penjaga dipasang eksplisit di tujuh jalur
+  uang keluar, dengan harga: sembilan fungsi ditulis ulang. Risikonya diperkecil dengan menghasilkannya dari definisi terakhir lewat skrip dan sepuluh kontrol negatif.
+- **Pesan dari satu tempat.** `assert_wallet_covers` memakai `fm_rp` (0086), jadi "Rp 300.000" sama dengan format klien dan transfer; saldo minus tampil apa adanya ("Rp -9").
+- **Peringatan sekali ("tekan Simpan lagi") dibuang**, bukan dipertahankan sebagai pilihan: P18.26 meminta penolakan, dan peringatan yang bisa dilewati menghasilkan saldo minus.
+- **Pemeriksaan klien membaca saldo dari repository**: pesan muncul seketika dan mode demo berperilaku sama, tetapi bukan jaminan di cloud; yang menjamin adalah server.
+- **Refund tak diseragamkan**: `settle_service`/`cancel_service` sudah menolak dengan pesan lain; menulis ulang fungsi sebesar itu demi satu kalimat dinilai tak sepadan.
+- **Garansi habis jadi teks, bukan tombol mati.** Tombol yang dinonaktifkan tanpa alasan membingungkan; teks "Garansi sparepart berakhir 27 Nov 2026." menjawab "kenapa tidak bisa klaim".
+  Jenis yang disebut = yang berakhir paling akhir (jasa atau sparepart termasuk garansi per part), bukan keduanya.
+
 ### Laporan: omzet baru diakui saat unit diambil (L-80, 1 Des 2026)
 Mekanisme di [[Data Layer]] (migrasi 0116). Keputusan Pemilik (P30): Beranda ikut aturan Diambil; kartu Unit Menunggu Diambil memuat tiket batal sebagai "Belum dikembalikan".
 

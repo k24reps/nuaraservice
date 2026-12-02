@@ -6,6 +6,7 @@ import {
   reverseIncomeDelta,
   reverseExpenseDelta,
   applyTransferChange,
+  walletShortError,
   transferDeltas,
   transferMoneyLocked,
   summarize,
@@ -281,3 +282,28 @@ describe('arus non-operasional', () => {
     expect(isCapitalFlow({ category: 'Selisih Kas Kurang' })).toBe(false);
   });
 });
+
+describe('walletShortError (L-81, P18.26)', () => {
+  const kasLaci = { name: 'Kas Laci', balance: 300_000 };
+
+  it('simulasi: pengeluaran Rp500.000 dari Kas Laci bersaldo Rp300.000 ditolak dengan pesan saldo tersisa', () => {
+    expect(walletShortError(kasLaci, 500_000)).toBe('Saldo Kas Laci tidak cukup (tersisa Rp 300.000)');
+  });
+
+  it('tepat sebesar saldo lolos; satu rupiah lebih ditolak', () => {
+    expect(walletShortError(kasLaci, 300_000)).toBeNull();
+    expect(walletShortError(kasLaci, 300_001)).toMatch(/tidak cukup/);
+  });
+
+  it('saldo yang sudah minus tetap menolak dan menyebut sisanya apa adanya', () => {
+    expect(walletShortError({ name: 'Kas Kecil', balance: -9 }, 1)).toBe('Saldo Kas Kecil tidak cukup (tersisa Rp -9)');
+  });
+
+  it('nominal nol atau negatif dan akun tak ditemukan tak ditolak (pemanggil punya pesannya sendiri)', () => {
+    expect(walletShortError(kasLaci, 0)).toBeNull();
+    expect(walletShortError(kasLaci, -5)).toBeNull();
+    expect(walletShortError(undefined, 100)).toBeNull();
+    expect(walletShortError(null, 100)).toBeNull();
+  });
+});
+

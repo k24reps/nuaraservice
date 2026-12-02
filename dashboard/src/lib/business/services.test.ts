@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  warrantyExpiry,
   serviceDeleteBlocker,
   canTransition,
   nextStatuses,
@@ -834,3 +835,46 @@ describe('serah dengan sisa tagihan (L-74b)', () => {
     expect(isHandedUnpaid({ ...rina, status: 'batal', pickedUp: true })).toBe(false);
   });
 });
+
+describe('warrantyExpiry (L-81, P18.30)', () => {
+  // Tiket Bu Rina: garansi jasa 30 hari habis 12 Nov, garansi LCD 90 hari habis 12 Des.
+  const rina = {
+    warrantyServiceUntil: '2026-11-12',
+    warrantyPartsUntil: '2026-12-12',
+    spareparts: [{ name: 'LCD', warrantyDays: 90, warrantyUntil: '2026-12-12' }] as never,
+  };
+
+  it('garansi yang berakhir paling akhir (sparepart 12 Des) disebut bila semuanya sudah habis', () => {
+    expect(warrantyExpiry(rina, '2026-12-20')).toEqual({ kind: 'sparepart', date: '2026-12-12' });
+  });
+
+  it('jasa disebut bila jasa yang berakhir paling akhir', () => {
+    expect(warrantyExpiry({ warrantyServiceUntil: '2026-11-12', warrantyPartsUntil: '2026-11-01' }, '2026-12-20')).toEqual({
+      kind: 'jasa',
+      date: '2026-11-12',
+    });
+  });
+
+  it('masih ada garansi yang berjalan (hari berakhir masih sah): null', () => {
+    expect(warrantyExpiry(rina, '2026-12-12')).toBeNull();
+    expect(warrantyExpiry(rina, '2026-12-01')).toBeNull();
+  });
+
+  it('tanpa tanggal garansi sama sekali: null (tak ada yang berakhir)', () => {
+    expect(warrantyExpiry({ warrantyServiceUntil: null, warrantyPartsUntil: null }, '2026-12-20')).toBeNull();
+  });
+
+  it('garansi per part yang paling akhir dipakai walau kolom garansi part kosong', () => {
+    expect(
+      warrantyExpiry(
+        { warrantyServiceUntil: '2026-11-12', warrantyPartsUntil: null, spareparts: [{ name: 'Baterai', warrantyDays: 60, warrantyUntil: '2026-12-01' }] as never },
+        '2026-12-20',
+      ),
+    ).toEqual({ kind: 'sparepart', date: '2026-12-01' });
+  });
+
+  it('tanggal bertanda waktu dipangkas ke hari', () => {
+    expect(warrantyExpiry({ warrantyServiceUntil: '2026-11-12T00:00:00.000Z', warrantyPartsUntil: null }, '2026-12-20')?.date).toBe('2026-11-12');
+  });
+});
+

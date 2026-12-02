@@ -432,6 +432,25 @@ Keputusan P18.5, P18.15, P18.41, P20. Dibuktikan di PostgreSQL 16 lokal (`script
   di `lib/business/dashboard.ts`. Adapter lokal tak punya trigger, jadi logika murni itulah penjaganya di mode lokal
   dan demo.
 
+### Uang keluar tak boleh melebihi saldo; pesan stok menyebut sisa (migration `0117`, Nuara L-81, 1 Des 2026)
+Keputusan P18.25 dan P18.26. Dibuktikan di PostgreSQL 16 lokal (`scripts/simulasi/uji-0117.sql`, 38 pemeriksaan).
+
+- **`assert_wallet_covers(org, akun, jumlah)`** (security definer, `revoke` dari semua klien): `select balance, name ... for update`; bila saldo < jumlah, raise
+  `Saldo <akun> tidak cukup (tersisa Rp<x>)` (format `fm_rp` dari 0086, saldo minus tampil "Rp -9"). Mengunci baris akun, jadi dua pengeluaran bersamaan
+  tak sama-sama lolos. Akun yang tak ada dilewati (pemanggil punya pesan "Wallet tidak ditemukan").
+- **Dipasang di tujuh jalur uang keluar**, masing-masing SEBELUM saldo diubah: `record_finance_entry` (cabang `expense`), `update_finance_entry` (cabang `expense`,
+  jumlah = nominal baru dikurangi nominal lama bila akunnya sama), `pay_salary` (`p_gross - v_deduct`), `purchase_inventory_stock`, `receive_goods_v2`,
+  `add_service_modal`, `update_service_modal` (selisih bila akunnya sama). Tak berubah dan sudah menolak: `transfer_wallet`/`update_wallet_transfer` (0086) dan
+  refund di `settle_service`/`cancel_service`. Tak dijaga (bukan uang keluar menurut F-11.2): pembatalan penjualan, hapus atau ubah pemasukan.
+- **Dihasilkan dari definisi terakhir**: sembilan fungsi (tujuh di atas + `update_service_parts` dan `adjust_inventory_stock` untuk pesan stok) diekstrak dari
+  migrasi terakhir yang mendefinisikannya (0069, 0071, 0087, 0091, 0093, 0096, 0098) lalu disisipi baris penjaga dengan penggantian yang wajib cocok tepat satu kali.
+  `CREATE OR REPLACE` mempertahankan hak akses; semua header sudah membawa `search_path`, dan tak ada `ALTER FUNCTION` susulan yang bisa hilang.
+- **Pesan stok**: `update_service_parts` "Stok <nama> tinggal <n>, diminta <m>" (m = tambahan yang diminta, bukan total di tiket), `adjust_inventory_stock`
+  "Stok <nama> tinggal <n>, perubahan <d> membuatnya negatif".
+- **Klien**: `walletShortError` (kembaran murni, finance.ts) dipakai `EntryModal` (pesan di bawah kolom nominal); `assertWalletCovers` (data/walletGuard.ts, membaca
+  saldo segar dari repository) dipakai `createFinanceEntry`, `paySalary`, `addServiceModalLine`, ubah modal di detail tiket, `InventoryModal`, `ReceiveModal`.
+  Di cloud ini hanya pesan lebih awal; di mode lokal/demo inilah satu-satunya penjaga.
+
 ### Laporan menurut tanggal Diambil, tiket per tahap (migration `0116`, Nuara L-80, 1 Des 2026)
 Keputusan P18.27, P18.39, P30. Dibuktikan di PostgreSQL 16 lokal (`scripts/simulasi/uji-0116.sql`, 17 pemeriksaan, tahun uji 2031 agar tak bercampur seed).
 

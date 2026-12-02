@@ -76,6 +76,16 @@ export type TransferChangeResult =
 const rp = (n: number) => 'Rp ' + Math.round(n).toLocaleString('id-ID');
 
 /**
+ * Uang keluar tak boleh melebihi saldo akun (L-81, PRD F-11.2, P18.26): pesan penolakannya, atau null
+ * bila akun menutup `need`. Kembaran `assert_wallet_covers` (0117), termasuk saldo yang sudah minus
+ * ("tersisa Rp -9"), supaya layar menolak seketika dan mode lokal/demo berperilaku sama.
+ */
+export function walletShortError(wallet: Pick<Wallet, 'name' | 'balance'> | null | undefined, need: number): string | null {
+  if (!wallet || !(need > 0)) return null;
+  return wallet.balance < need ? `Saldo ${wallet.name} tidak cukup (tersisa ${rp(wallet.balance)})` : null;
+}
+
+/**
  * Validasi lalu terapkan perubahan transfer ke saldo — aturan & pesannya
  * kembaran RPC 0086, supaya galat muncul seketika tanpa menunggu server dan
  * mode lokal/demo berperilaku sama. Mengembalikan HANYA wallet yang berubah.

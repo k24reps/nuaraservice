@@ -1,6 +1,7 @@
 import { repository } from '@/data';
 import { fetchPayrollOverview, paySalaryRpc, setFinanceEntryEmployeeRpc } from '@/data/supabase-client';
 import { applyBalance } from '@/lib/business/finance';
+import { assertWalletCovers } from '@/data/walletGuard';
 import { payrollOverview, netPay, type PayrollRow } from '@/lib/business/payroll';
 import { newId } from '@/lib/id';
 import { isCloudMode } from '@/stores/demo';
@@ -50,6 +51,8 @@ export interface PaySalaryArgs {
 
 /** Gaji penuh (beban) + potongan kasbon (pelunasan piutang) + saldo berkurang sebesar yang ditransfer. */
 export async function paySalary(a: PaySalaryArgs): Promise<void> {
+  // Yang keluar dari akun = gaji penuh dikurangi potongan kasbon (L-81).
+  await assertWalletCovers(a.walletId, netPay(a.gross, a.deduction));
   if (isCloudMode()) {
     await paySalaryRpc(a);
     return;

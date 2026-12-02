@@ -9,6 +9,7 @@ import { SelectBox } from '@/components/dens/select-box';
 import { TextInput } from '@/components/dens/text-input';
 import { useFormFault } from '@/hooks/useFormFault';
 import { repository } from '@/data';
+import { assertWalletCovers } from '@/data/walletGuard';
 import { useCollection } from '@/hooks/useCollection';
 import { adjustInventoryStock, purchaseInventoryStock } from '@/data/supabase-client';
 import { newId } from '@/lib/id';
@@ -108,6 +109,8 @@ export function InventoryModal({ open, onClose, editing, categories, restock = f
     setBusy(true);
     const now = new Date().toISOString();
     try {
+      // Barang masuk dari akun kas = uang keluar: akun harus menutupnya (L-81).
+      if (buying && walletPick) await assertWalletCovers(walletPick, added * unit);
       // Edit: stok TIDAK ditulis ulang dari angka saat form dibuka — penjualan di
       // sela-sela akan tertimpa. Yang diterapkan hanya selisih yang diketik, di
       // atas stok terkini (cloud: RPC atomik, 0069).

@@ -251,8 +251,8 @@ flowchart TD
 4. Batal dipasang -> "Kembalikan" (selama tiket belum Diambil atau Dikembalikan).
 
 **Alur alternatif / gagal:**
-- Jumlah > stok -> "Stok <nama> tinggal <n>."
-- Saldo akun kurang (barang masuk/beli dadakan) -> "Saldo <akun> tinggal Rp<x>."
+- Jumlah > stok -> "Stok <nama> tinggal <n>." di pemilih sparepart dan Kasir; server menolak dengan "Stok <nama> tinggal <n>, diminta <m>." dan koreksi stok yang membuatnya negatif dengan "Stok <nama> tinggal <n>, perubahan <d> membuatnya negatif." (L-81, P18.25).
+- Saldo akun kurang (barang masuk, beli dadakan, ubah modal tiket, bayar gaji, pembelian PO) -> "Saldo <akun> tidak cukup (tersisa Rp<x>)." ditolak di layar dan di server (L-81, P18.26).
 - Koreksi stok tanpa alasan -> "Tulis alasan koreksi (rusak, hilang, salah hitung)."
 - Koneksi putus / sesi habis -> sama dengan F-02.
 
@@ -281,7 +281,7 @@ flowchart TD
 2. S-15 menampilkan mutasi per hari per akun dan saldo saat ini.
 
 **Alur alternatif / gagal:**
-- Saldo kurang -> "Saldo <akun> tinggal Rp<x>."
+- Saldo kurang -> "Saldo <akun> tidak cukup (tersisa Rp<x>)." Pengeluaran yang melebihi saldo akun ditolak, tidak lagi diperingatkan sekali lalu boleh disimpan (L-81, P18.26). Berlaku untuk pengeluaran baru dan untuk mengubah pengeluaran (nominal naik atau pindah akun, dihitung selisihnya), barang masuk, beli dadakan, bayar gaji, dan pembelian PO; pindah saldo dan pengembalian kelebihan bayar sudah menolak sebelumnya. Pesan di bawah kolom nominal; saldo yang sudah minus tetap menolak setiap uang keluar berikutnya ("tersisa Rp -<x>").
 - Salah input -> "Batalkan" + alasan, lalu catat ulang.
 - Koreksi saldo tanpa alasan -> "Tulis alasan koreksi saldo."
 - Koreksi yang membuat saldo minus -> "Saldo <akun> tidak boleh minus."
@@ -331,7 +331,7 @@ flowchart TD
 2. Simpan -> tiket baru NS- berikutnya, alur F-01 seterusnya.
 
 **Alur alternatif / gagal:**
-- Garansi berakhir -> tombol tidak tersedia, teks "Garansi <jenis> berakhir <tanggal>."
+- Garansi berakhir -> tombol tidak tersedia, teks "Garansi <jenis> berakhir <tanggal>." Teks itu tampil di bilah aksi S-06 di tempat tombol "Klaim Garansi" (L-81, P18.30): untuk tiket Lunas yang bukan klaim dan tanpa klaim berjalan, bagi Admin dan Pemilik; <jenis> = jasa atau sparepart (termasuk garansi per part) yang berakhir paling akhir, <tanggal> = tanggal berakhirnya. Tiket tanpa garansi sama sekali tidak menampilkan teks.
 - Koneksi putus / sesi habis -> sama dengan F-01.
 
 ### F-16 Pengaturan template
