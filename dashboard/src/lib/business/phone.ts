@@ -33,3 +33,13 @@ export function displayIdPhone(input: string): string {
   if (!canon) return input.trim();
   return ('0' + canon.slice(2)).replace(/(\d{4})(?=\d)/g, '$1 ');
 }
+
+/**
+ * Bentuk nomor untuk PENCARIAN (L-83): hanya digit, awalan 62 disamakan dengan 0. Nomor tiket disimpan
+ * 628xx sejak L-75, sedangkan Admin mengetik nomor seperti yang diucapkan pelanggan ("0812 3456 7890");
+ * tanpa penyeragaman ini keduanya tak pernah cocok. Cermin `service_ids_by_phone` (migrasi 0118).
+ */
+export function searchablePhone(input: string): string {
+  const digits = input.replace(/\D/g, '');
+  return digits.startsWith('62') ? `0${digits.slice(2)}` : digits;
+}

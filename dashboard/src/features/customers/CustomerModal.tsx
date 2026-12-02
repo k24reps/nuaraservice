@@ -111,7 +111,8 @@ export function CustomerModal({ open, onClose, editing, customers, onSaved, init
         entityType: 'customer',
         entityId: record.id,
         entityLabel: record.name,
-        meta: { phone: record.phone },
+        // Nomor WA pelanggan tidak masuk log (CLAUDE.md butir 10, L-83): cukup tanda bahwa nomornya berubah.
+        meta: { phoneChanged: editing ? editing.phone !== record.phone : false },
       });
       onSaved(record);
       onClose();

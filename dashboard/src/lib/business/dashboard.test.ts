@@ -169,23 +169,28 @@ describe('serviceSummary: tiket Batal dihitung terpisah (L-73)', () => {
 });
 
 describe('technicianLeaderboard', () => {
-  it('tiket yang selesai dalam periode, per teknisi; nilai hanya dari Lunas; tanpa klaim garansi', () => {
+  // P30.1, L-83: Beranda memakai aturan Laporan, yaitu unit DIAMBIL dalam periode.
+  it('unit yang diambil dalam periode, per teknisi; nilai = biaya final - diskon; tanpa klaim garansi', () => {
     const board = technicianLeaderboard(
       [
-        baseSvc({ id: '1', technicianId: 't1', technicianName: 'Budi', status: 'lunas', finalCost: 100, history: doneAt('2026-06-05T02:00:00.000Z') }),
-        // Belum dibayar: dihitung selesai, nilainya belum. Nama terbaru dipakai.
-        baseSvc({ id: '2', technicianId: 't1', technicianName: 'Budi S.', status: 'selesai', finalCost: 200, history: doneAt('2026-06-10T02:00:00.000Z') }),
-        baseSvc({ id: '3', technicianId: 't2', technicianName: 'Ani', status: 'lunas', finalCost: 50, history: doneAt('2026-06-03T02:00:00.000Z') }),
-        // Selesai bulan lalu, walau dilunasi bulan ini.
-        baseSvc({ id: '4', technicianId: 't2', technicianName: 'Ani', status: 'lunas', finalCost: 500, history: doneAt('2026-05-28T02:00:00.000Z') }),
-        baseSvc({ id: '5', technicianId: 't2', technicianName: 'Ani', status: 'lunas', warrantyClaimOf: '3', history: doneAt('2026-06-04T02:00:00.000Z') }),
+        baseSvc({ id: '1', technicianId: 't1', technicianName: 'Budi', status: 'lunas', finalCost: 100, pickedUp: true, pickedUpAt: '2026-06-05T02:00:00.000Z' }),
+        // Diambil dengan sisa tagihan: tetap dihitung, nilainya ikut. Nama terbaru dipakai.
+        baseSvc({ id: '2', technicianId: 't1', technicianName: 'Budi S.', status: 'selesai', finalCost: 200, discount: 20, pickedUp: true, pickedUpAt: '2026-06-10T02:00:00.000Z' }),
+        baseSvc({ id: '3', technicianId: 't2', technicianName: 'Ani', status: 'lunas', finalCost: 50, pickedUp: true, pickedUpAt: '2026-06-03T02:00:00.000Z' }),
+        // Selesai bulan ini tetapi belum diambil: belum dihitung.
+        baseSvc({ id: '4', technicianId: 't2', technicianName: 'Ani', status: 'lunas', finalCost: 500, history: doneAt('2026-06-08T02:00:00.000Z') }),
+        // Selesai Mei, diambil Juni: masuk Juni (HP Pak Budi, L-80).
+        baseSvc({ id: '7', technicianId: 't2', technicianName: 'Ani', status: 'lunas', finalCost: 70, history: doneAt('2026-05-28T02:00:00.000Z'), pickedUp: true, pickedUpAt: '2026-06-02T02:00:00.000Z' }),
+        // Diambil Mei: di luar periode.
+        baseSvc({ id: '8', technicianId: 't2', technicianName: 'Ani', status: 'lunas', finalCost: 900, pickedUp: true, pickedUpAt: '2026-05-30T02:00:00.000Z' }),
+        baseSvc({ id: '5', technicianId: 't2', technicianName: 'Ani', status: 'lunas', warrantyClaimOf: '3', pickedUp: true, pickedUpAt: '2026-06-04T02:00:00.000Z' }),
         baseSvc({ id: '6', technicianId: 't2', technicianName: 'Ani', status: 'pengerjaan' }),
       ],
       ...JUNE,
     );
     expect(board).toEqual([
-      { key: 't1', name: 'Budi S.', completed: 2, revenue: 100 },
-      { key: 't2', name: 'Ani', completed: 1, revenue: 50 },
+      { key: 't1', name: 'Budi S.', completed: 2, revenue: 280 },
+      { key: 't2', name: 'Ani', completed: 2, revenue: 120 },
     ]);
   });
 });

@@ -25,7 +25,7 @@ import { useCollection, useDerivedQuery } from '@/hooks/useCollection';
 import { repository } from '@/data';
 import { useCollectionRange } from '@/hooks/useCollectionRange';
 import { useServiceSummary } from '@/hooks/useServiceSummary';
-import { useCategoryProfit } from '@/hooks/useReportData';
+import { useCategoryProfit, useStageCounts } from '@/hooks/useReportData';
 import { useNavSignals } from '@/hooks/useNavSignals';
 import { fmtRp, EMPTY_VALUE } from '@/lib/format';
 import { localDateStr, localDateOf, fmtDate, monthRange } from '@/lib/time';
@@ -174,9 +174,12 @@ export function DashboardPage() {
   // Hitungan & papan teknisi dari SEMUA tiket; versi hari ini untuk readout konsol.
   const summaryQuery = useServiceSummary(from, to);
   const todaySummaryQuery = useServiceSummary(today, today);
-  // Laba servis dari himpunan yang sama dengan Laporan (tiket SELESAI dalam periode).
-  const profitMonthQuery = useCategoryProfit(from, to);
-  const profitTodayQuery = useCategoryProfit(today, today);
+  // Laba servis dari himpunan yang sama dengan Laporan (tiket DIAMBIL dalam periode). Hanya Pemilik yang
+  // menerima laba dari server (P31.1, 0118); Admin dan Teknisi menghitung unit diambil dari tahap tiket.
+  const profitMonthQuery = useCategoryProfit(from, to, isOwner);
+  const profitTodayQuery = useCategoryProfit(today, today, isOwner);
+  const stageMonthQuery = useStageCounts(from, to, !isOwner);
+  const stageTodayQuery = useStageCounts(today, today, !isOwner);
   const incomesQuery = useCollectionRange('incomes', 'date', from, to);
   const expensesQuery = useCollectionRange('expenses', 'date', from, to);
   const walletsQuery = useCollection('wallets');
@@ -198,8 +201,9 @@ export function DashboardPage() {
     openQuery,
     summaryQuery,
     todaySummaryQuery,
-    profitMonthQuery,
-    profitTodayQuery,
+    // Hanya kueri yang aktif untuk peran ini: refetch() tetap menjalankan kueri yang dimatikan, dan
+    // category_profit ditolak server bagi selain Pemilik.
+    ...(isOwner ? [profitMonthQuery, profitTodayQuery] : [stageMonthQuery, stageTodayQuery]),
     incomesQuery,
     expensesQuery,
     walletsQuery,
@@ -229,9 +233,9 @@ export function DashboardPage() {
   );
   const monthRevenue = monthKpis.revenue;
   const margin = serviceMargin(period === 'today' ? profitTodayQuery.data : profitMonthQuery.data);
-  const doneToday = serviceMargin(profitTodayQuery.data).units;
-  // Target servis = unit SELESAI bulan ini (yang menghasilkan uang), bukan unit masuk.
-  const doneMonth = serviceMargin(profitMonthQuery.data).units;
+  const doneToday = isOwner ? serviceMargin(profitTodayQuery.data).units : stageTodayQuery.data.diambil;
+  // Target servis = unit DIAMBIL bulan ini (yang menghasilkan uang, P30.1), bukan unit masuk.
+  const doneMonth = isOwner ? serviceMargin(profitMonthQuery.data).units : stageMonthQuery.data.diambil;
   const summary = summaryQuery.data;
   const unitsIn = summary?.unitsIn ?? 0;
   const leaderboard = summary?.leaderboard ?? [];

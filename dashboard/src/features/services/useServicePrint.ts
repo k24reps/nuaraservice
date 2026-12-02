@@ -3,6 +3,8 @@ import { getServicePrintMeta, recordServicePrint } from '@/data/servicePrint';
 import { useCollection } from '@/hooks/useCollection';
 import { useServiceHistory } from '@/hooks/useServiceHistory';
 import { trackingUrl } from '@/lib/business/notify';
+import { trackOrigin } from '@/lib/trackHost';
+import { isCloudMode } from '@/stores/demo';
 import { isServiceReprint, serviceDocPlan } from '@/lib/business/receiptContent';
 import { termsOf } from '@/lib/business/serviceTerms';
 import { useSessionStore } from '@/stores/session';
@@ -16,8 +18,8 @@ import { printServiceReceipt } from './printReceipt';
  * harus terjadi sinkron di handler klik; menunggu RPC dulu membuat pemblokir
  * popup menolak jendelanya.
  *
- * Sebelum migrasi 0100 diterapkan RPC-nya belum ada: alamat jatuh ke bentuk lama
- * dan tak ada penanda CETAK ULANG. Tidak ada yang rusak.
+ * Tanpa kode lacak (mode lokal, atau RPC kode gagal) tidak ada alamat lacak: alamat
+ * nomor urut lama dihapus di L-83 (P31.2).
  */
 export function useServicePrint(service: Service | null) {
   const queryClient = useQueryClient();
@@ -39,15 +41,18 @@ export function useServicePrint(service: Service | null) {
   const terms = termsOf(useServiceHistory(service));
 
   const trackCode = meta?.trackCode ?? null;
-  const trackLink = service
-    ? trackingUrl(window.location.origin, service.orgId, service.serviceNo, trackCode)
-    : '';
+  // Tanpa kode tak ada link (L-83): nota tercetak tanpa QR, pesan tanpa baris tautan.
+  const trackLink = service ? trackingUrl(window.location.origin, trackCode, trackOrigin()) : '';
+  // Cloud: kode lacak dimuat dulu (undefined = masih memuat), supaya nota pertama tak tercetak tanpa QR.
+  // Bila RPC gagal (null), cetak tetap boleh, tanpa QR.
+  const metaPending = isCloudMode() && meta === undefined;
 
   const print = () => {
     if (!service || !org) return;
     const plan = serviceDocPlan(service);
     const opened = printServiceReceipt(service, org, outlets, {
       trackCode,
+      trackOrigin: trackOrigin(),
       reprint: isServiceReprint(meta, plan),
       terms,
     });
@@ -61,5 +66,5 @@ export function useServicePrint(service: Service | null) {
       });
   };
 
-  return { trackCode, trackLink, print, canPrint: !!service && !!org };
+  return { trackCode, trackLink, print, canPrint: !!service && !!org && !metaPending, metaPending };
 }

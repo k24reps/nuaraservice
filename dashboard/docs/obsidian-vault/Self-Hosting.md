@@ -7,6 +7,11 @@ created: 2026-09-23
 
 # 🏠 Self-Hosting Supabase untuk FixMaster
 
+> [!warning] Milik FixMaster
+> Runbook ini menjelaskan infrastruktur self-host FixMaster (`api.fixmaster.my.id`). Nuara Dashboard memakai Supabase cloud miliknya sendiri
+> (L-44); pindah ke self-host adalah rencana setelah rilis (IPD, Catatan 2026-11-02). Jangan menjalankan langkah di sini terhadap proyek mana pun
+> tanpa langkah IPD yang memintanya.
+
 > [!warning] Infrastruktur FixMaster
 > Runbook ini menjelaskan VPS dan domain FixMaster. Skrip `scripts/selfhost/` tidak ikut
 > disalin ke Nuara Dashboard; ambil dari repo `k24reps/fixmaster` bila Nuara kelak pindah ke

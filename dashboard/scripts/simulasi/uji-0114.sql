@@ -168,11 +168,13 @@ select uji_nilai('Nama dan nomor pelanggan tidak ada di hasil', $q$select (r::te
 select uji_nilai('Tanpa titik di outlet mana pun: koordinat kosong', $q$select (org_lat is null and org_lng is null)::text from track_service_by_code((select kode from uji_kode where nama = 'A'))$q$, 'true');
 
 -- ---------- Alamat nomor (nota lama) ----------
+-- [hanya-saat-migrasi] alamat nomor urut (track_service) ditutup 0118 (P31.2); dibuktikan uji-0118
 select uji_nilai('Nomor: tiket aktif tampil dengan bentuk yang sama', $q$select service_no || '|' || active::text || '|' || jsonb_array_length(public_history)::text from track_service(current_setting('uji.org')::uuid, 'u14-a')$q$, 'U14-A|true|5');
 select uji_nilai('Nomor: nomor tak ada: nol baris (tetap "Nomor ... tidak ditemukan")', $q$select count(*)::text from track_service(current_setting('uji.org')::uuid, 'U14-TIDAKADA')$q$, '0');
 select uji_nilai('Nomor: tiket lewat masa aktif: baris tidak aktif tanpa data tiket', $q$select active::text || '|' || coalesce(service_no, 'kosong') || '|' || org_phone from track_service(current_setting('uji.org')::uuid, 'U14-B3')$q$, 'false|kosong|082118218747');
 select uji_nilai('Nomor: tiket terhapus: nol baris', $q$select count(*)::text from track_service(current_setting('uji.org')::uuid, 'U14-E1')$q$, '0');
 select uji_nilai('Nomor: riwayat juga tanpa nama staf dan catatan', $q$select (public_history::text like '%Rizal%' or public_history::text like '%Ganti SSD%')::text from track_service(current_setting('uji.org')::uuid, 'U14-A')$q$, 'false');
+-- [/hanya-saat-migrasi]
 
 -- ---------- Hak akses ----------
 select uji_tolak('Pembentuk hasil internal tertutup bagi anon', $q$select * from track_public_row(current_setting('uji.org')::uuid, (select id from uji_kode where nama = 'A'))$q$, 'permission denied');

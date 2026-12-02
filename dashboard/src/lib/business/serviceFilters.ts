@@ -1,6 +1,7 @@
 import type { Service, ServiceStatus } from '@/data/types';
 import { addDays, daysBetween, localDateOf } from '@/lib/time';
 import { isClosedOut, isUncollected, retainedDownPayment } from './services';
+import { searchablePhone } from './phone';
 import type { TranslationKey } from '@/i18n';
 
 // "Lunas" sengaja tidak ada: chip status Lunas sudah menyaring hal yang sama.
@@ -103,8 +104,9 @@ const digitsOf = (v: string) => v.replace(/\D/g, '');
 /**
  * Cari no. servis, pelanggan, perangkat, keluhan, dan nomor HP. Pelanggan yang
  * menelepon menyebut nomornya ("0812-3456…"), jadi nomor dicocokkan tanpa tanda
- * baca — tapi hanya bila kuerinya memang terlihat seperti nomor, supaya "FM-0001"
- * tidak ikut mencocokkan HP yang kebetulan mengandung 0001.
+ * baca dan dengan awalan 62 = 0 (nomor tersimpan 628xx sejak L-75) — tapi hanya
+ * bila kuerinya memang terlihat seperti nomor, supaya "NS-0001" tidak ikut
+ * mencocokkan HP yang kebetulan mengandung 0001.
  */
 export function matchesQuery(
   s: Pick<Service, 'serviceNo' | 'customerName' | 'device' | 'complaint' | 'customerPhone'>,
@@ -120,7 +122,7 @@ export function matchesQuery(
     s.customerName.toLowerCase().includes(q) ||
     s.device.toLowerCase().includes(q) ||
     (s.complaint ?? '').toLowerCase().includes(q) ||
-    (looksLikePhone && digitsOf(s.customerPhone ?? '').includes(digitsOf(q)))
+    (looksLikePhone && searchablePhone(s.customerPhone ?? '').includes(searchablePhone(q)))
   );
 }
 

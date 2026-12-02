@@ -30,8 +30,9 @@ describe('Teks layar staf netral (L-82)', () => {
   });
 
   it('string layar yang ditulis di kode (bukan kamus) juga netral', () => {
-    // Berkas yang memuat teks pelanggan tetap menyapa: template WhatsApp.
-    const allowed = new Set(['/src/lib/business/notify.ts']);
+    // Berkas yang memuat teks pelanggan tetap menyapa: template WhatsApp. serverMessage.ts memuat
+    // pesan server lama ("... Anda") sebagai pola yang DIGANTI, bukan sebagai teks layar.
+    const allowed = new Set(['/src/lib/business/notify.ts', '/src/lib/business/serverMessage.ts']);
     const files = import.meta.glob(['/src/**/*.ts', '/src/**/*.tsx', '!/src/**/*.test.ts', '!/src/**/*.test.tsx', '!/src/i18n/**'], {
       query: '?raw',
       import: 'default',
@@ -44,7 +45,11 @@ describe('Teks layar staf netral (L-82)', () => {
         const t = line.trim();
         // Komentar kode boleh menyebut kata itu (mis. penjelasan "teks Anda").
         if (t.startsWith('//') || t.startsWith('*') || t.startsWith('/*')) return;
-        if (/\bAnda\b/.test(line)) offenders.push(`${file}:${i + 1}: ${t.slice(0, 80)}`);
+        // Hanya isi literal string: "kamu" dan akhiran "-mu" (L-83; dulu hanya "Anda", sehingga
+        // "Periksa koneksi internetmu" di authError.ts lolos dari L-82).
+        for (const lit of line.match(/'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|`(?:[^`\\]|\\.)*`/g) ?? []) {
+          if (SECOND_PERSON.test(lit)) offenders.push(`${file}:${i + 1}: ${t.slice(0, 80)}`);
+        }
       });
     }
     expect(offenders).toEqual([]);

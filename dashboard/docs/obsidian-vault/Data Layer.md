@@ -807,6 +807,35 @@ Rilis bertahap **Expand → Contract** agar aman di produksi (tak ada *lockout* 
 - **`supabase-client.ts`**: `getMyMembership()` kini mengembalikan `outletIds`; `inviteMember({outletIds})`; baru: `setMemberOutlets`, `getMemberOutlets`, `processSale`, `settleService`.
 - **UI**: ~~Sidebar BranchSelector difilter ke `allowedOutletIds`~~ (pemilih cabang dibuang dari sidebar dan menu Lainnya di Nuara, L-71, P18.21; `allowedOutletIds` tetap membatasi data); SettingsPage **TeamTab** (chip multi-select cabang saat undang + editor per-anggota `MemberOutletsEditor`, **hanya peran `karyawan`**; owner/admin diberi badge **"Semua cabang"** karena Model A = manager menembus semua scope; tiap baris karyawan menampilkan **ringkasan cabang** via `getOrgMemberOutlets` (1 query/org, di-refresh setelah simpan) agar penugasan terlihat sekilas) & **WalletTab** (pilih Bersama/cabang); PosPage (RPC `process_sale` + guard `mustPickOutlet` + stempel outlet); StatusModal (RPC `settle_service`); ServiceModal/EntryModal (stempel `resolveCreateOutlet`); ReportsPage (badge scope cabang).
 
+### Perbaikan hasil audit (migration `0118`, Nuara L-83, 2 Des 2026)
+Keputusan P31 (laba dan modal hanya Pemilik; link lacak hanya kode). Dibuktikan di PostgreSQL 16 lokal (`scripts/simulasi/uji-0118.sql`, sembilan kontrol
+negatif) dan di keadaan akhir (`scripts/simulasi/jalankan-akhir.sh`, semua `uji-*.sql` setelah semua migrasi). Tes PostgREST sungguhan: `tests/integration/tier3y-audit-fixes`
+(jalan setelah L-44). Rincian dan alasannya di [[Decisions & Bug Fixes]].
+
+- **Trigger INSERT tiket hanya untuk baris BARU dari klien.** `services_estimate_defaults` (0107) dan `services_validate_link_sent` (0113) kini melewati baris
+  yang sudah ada (upsert `supabase-js` = INSERT ... ON CONFLICT memicu BEFORE INSERT lebih dulu; pola 0061/0106) dan tidak menyentuh RPC definer
+  (`current_user <> 'authenticated'`, mis. `restore_org_data`). Trigger baru `services_guard_new_row`: tiket baru dari klien lahir dengan diskon 0 tanpa
+  stempel, DP 0 (DP hanya lewat `record_down_payment`), tanpa tanda ambil, tanpa `completed_at`.
+- **Mundur dari Selesai di server** (`services_validate_step_back`, berjalan sesudah `services_history_append_only`): garansi jasa/sparepart, `warrantyDays`/
+  `warrantyUntil` per part, dan `completed_at` dikosongkan. `services_history_append_only` mengisi `completed_at` hanya saat status Selesai/Lunas, dari entri
+  Selesai TERAKHIR; klien `completionDate` mengikuti.
+- **`service_summary`**: papan teknisi menurut tanggal Diambil (`picked_up_at` > penanda riwayat > `updated_at`), nilai = biaya final - diskon; `lunas_value` dan
+  `revenue` papan = 0 bagi non-manager. Cermin lokal `technicianLeaderboard` (dashboard.ts).
+- **Laba hanya Pemilik**: `category_profit` (plpgsql, `#variable_conflict use_column`, isi kueri sama dengan 0116) raise `42501` bagi selain Pemilik;
+  `service_receivables` dan `customer_service_stats` bagi selain Admin/Pemilik. Beranda: hanya Pemilik memanggil `category_profit`; Admin dan Teknisi menghitung
+  unit diambil dari `service_stage_counts` (`useCategoryProfit`/`useStageCounts` menerima `enabled`).
+- **Permukaan publik**: `track_service` dan `fm_log` dicabut dari `public, anon, authenticated` (Supabase memberi hak eksekusi langsung ke kedua peran).
+- **Absensi**: `attendance_enforce` memakai jam server dan tanggal hari ini untuk tulis langsung oleh staf (bukan `clock_in`/`clock_out`, bukan Pemilik);
+  tanggal lain raise "Absen hanya untuk hari ini."
+- **Uang**: `wallets_guard_balance` (saldo hanya berubah lewat RPC definer; akun baru boleh saldo awal >= 0); `money_rows_rpc_only` pada `incomes` dan
+  `expenses` (klien tak bisa INSERT/UPDATE/DELETE langsung; semua 23 fungsi penulis uang adalah definer). CHECK `<tabel>_<kolom>_rupiah` (NOT VALID) pada
+  uang tiket, pemasukan, pengeluaran, saldo.
+- **`service_ids_by_phone(org, kueri)`** (invoker, RLS `service_contacts` membuat Teknisi kosong): digit saja, awalan 62 = 0, cocok sebagai potongan berurutan;
+  dipanggil adapter lewat RPC POST, menggantikan `ilike '%0%8%1%...'` di URL GET. Klien lokal: `searchablePhone` di `matchesQuery`.
+- **`restore_org_data`**: sama dengan 0086, ditambah sisipan `service_tracking` dari payload sesudah tiket. `service_tracking` tak punya FK ke tiket, jadi
+  pemulihan di database yang sama mempertahankan kode lacak; payload cadangan otomatis membawanya untuk database baru.
+- **Log Aktivitas lama**: `meta.phone` dibuang dari catatan Tambah/Ubah pelanggan; klien kini menulis `phoneChanged`.
+
 ## Servis: pengambilan barang & garansi
 
 Entity `Service` (di `data/types.ts`) punya field penting yang **terpisah** satu sama lain:
@@ -949,6 +978,10 @@ yang sudah ada, jadi hasilnya bisa di-restore lewat jalur manual. Pemicunya `pg_
 Edge Function, karena **aplikasi web tidak bisa menjalankan tugas terjadwal saat ditutup**. Dua
 langkah manual (secret `BACKUP_CRON_SECRET` + penjadwalan) dicatat di kepala `0052`. Klien membacanya
 lewat [`src/data/cloudBackup.ts`](src/data/cloudBackup.ts).
+
+Sejak L-83 (0118) tiap tabel dibaca per halaman 1000 baris (dulu satu permintaan yang terpotong diam-diam di `max_rows`), baris `services` membawa nomor WA
+dari `service_contacts` (kolomnya kosong sejak 0106), dan kode lacak ikut sebagai koleksi `serviceTracking` (`RESTORE_TABLE_MAP`). Logika murninya di
+`supabase/functions/_shared/backupRows.ts`, diuji `backup.test.ts`. Cadangan manual dari Pengaturan tidak memuat kode lacak.
 
 ## Penegakan server menyeluruh (migrasi `0069`–`0079`)
 

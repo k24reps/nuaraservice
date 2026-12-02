@@ -63,6 +63,7 @@ Baca sebelum bekerja. Jangan menebak jika dokumen tidak menjelaskan; tanyakan le
 | Migrasi DB | `supabase db push` (setelah `supabase link` ke proyek Nuara) |
 | Probe UI | `BASE_URL=http://localhost:5173 node scripts/audit-mobile.mjs` dan `scripts/audit-zoom.mjs` (dev server jalan; di container cloud tambah `PW_CHROMIUM=/opt/pw-browsers/chromium`) |
 | Uji migrasi lokal | `bash scripts/simulasi/jalankan.sh <migrasi.sql> <uji.sql>` (PostgreSQL 16 sementara dengan tiruan Supabase; pengganti staging sampai L-44, contoh: `0106_teknisi_role_hardening.sql scripts/simulasi/uji-0106.sql`) |
+| Uji keadaan akhir | `bash scripts/simulasi/jalankan-akhir.sh` (semua migrasi dipasang, lalu setiap `uji-*.sql` dijalankan; menangkap migrasi baru yang merusak jaminan migrasi lama; keluar bukan 0 bila ada yang gagal) |
 | Katalog komponen | `npm run dev`, buka `/dev/komponen` |
 | Ikon | `npm run brand:render` (butuh ImageMagick) |
 

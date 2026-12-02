@@ -11,6 +11,7 @@ import {
   serviceVars,
   resolveWaTemplates,
   WA_TEMPLATE_LABELS,
+  withoutTrackLine,
   type WaTemplateKey,
 } from '@/lib/business/notify';
 import { visibleWaTemplateKeys } from '@/lib/business/waLog';
@@ -19,7 +20,7 @@ import { recordWaSend } from '@/data/waSend';
 import { useServicePrint } from './useServicePrint';
 import { getReviewUrl, getWaTemplateOverrides } from '@/config/orgConfig';
 import { toast } from '@/stores/toast';
-import { demoGuard } from '@/stores/demo';
+import { demoGuard, isCloudMode } from '@/stores/demo';
 import { useSessionStore } from '@/stores/session';
 import { useResetOnOpen } from '@/hooks/useResetOnOpen';
 import type { Service } from '@/data/types';
@@ -39,7 +40,7 @@ export function NotifyModal({ open, onClose, service, initialTemplate }: NotifyM
   const t = useT();
   const org = useSessionStore((s) => s.org);
   const me = useSessionStore((s) => s.currentEmployee);
-  const { trackCode, trackLink, print: printReceipt } = useServicePrint(service);
+  const { trackCode, trackLink, print: printReceipt, canPrint } = useServicePrint(service);
   const [templateKey, setTemplateKey] = useState<TemplateKey>(initialTemplate ?? 'selesai');
   // Dibuka dari panel tiket baru / serah unit: mulai di template momen itu.
   const [wasOpen, setWasOpen] = useState(false);
@@ -70,10 +71,17 @@ export function NotifyModal({ open, onClose, service, initialTemplate }: NotifyM
     // pernah terpicu — tetapi tetap ditulis agar tipenya jujur.
     if (!service || !org) return;
     const vars = { ...serviceVars(service, org), tautan: trackLink };
-    setMessage(interpolate(templates[templateKey], vars));
+    // Tanpa kode lacak tak ada tautan (L-83): baris tautan dibuang, bukan dibiarkan kosong.
+    const template = trackLink ? templates[templateKey] : withoutTrackLine(templates[templateKey]);
+    setMessage(interpolate(template, vars));
   });
 
   if (!service || !org) return null;
+
+  // Pesan Diterima adalah pesan yang membawa link lacak dan menghapus penanda "Link belum dikirim"
+  // (L-76). Di cloud ia menunggu kode lacak termuat; tanpa itu pesan terkirim tanpa link tetapi
+  // tercatat sebagai sudah dikirimi link.
+  const linkPending = templateKey === 'diterima' && isCloudMode() && !trackLink;
 
   // Pencatatan mendahului pembukaan WhatsApp (AFD F-05): bila gagal, WhatsApp tidak dibuka dan staf
   // diberi tahu, supaya penanda "Link belum dikirim" tak hilang tanpa pesan yang benar-benar dikirim.
@@ -119,7 +127,7 @@ export function NotifyModal({ open, onClose, service, initialTemplate }: NotifyM
       title={interpolate(t('notify.title'), { no: service.serviceNo })}
       footer={
         <>
-          <Button variant="outline" onClick={printReceipt}>
+          <Button variant="outline" onClick={printReceipt} disabled={!canPrint}>
             <Printer aria-hidden />
             {t('notify.print')}
           </Button>
@@ -127,7 +135,7 @@ export function NotifyModal({ open, onClose, service, initialTemplate }: NotifyM
             <Copy aria-hidden />
             {t('notify.copyMessage')}
           </Button>
-          <Button onClick={() => void sendWa()} disabled={sending}>
+          <Button onClick={() => void sendWa()} disabled={sending || linkPending}>
             <WhatsAppIcon className="size-4" />
             {t('notify.sendWa')}
           </Button>
@@ -163,7 +171,8 @@ export function NotifyModal({ open, onClose, service, initialTemplate }: NotifyM
           />
         </Field>
 
-        <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={copyTracking}>
+        {linkPending && <p className="m-0 text-xs text-muted-foreground">{t('notify.linkPending')}</p>}
+        <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={copyTracking} disabled={!trackLink}>
           <Link2 aria-hidden /> {t('notify.copyLink')}
         </Button>
       </div>

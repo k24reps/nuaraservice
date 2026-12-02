@@ -127,7 +127,9 @@ select uji_hitung('Tiket Lunas dan pemasukan pelunasan Rp325.000 tercatat', '222
 select uji_coba('Diskon diubah sesudah Lunas: ditolak', '22222222-2222-4222-8222-222222222222', $q$update services set discount = 0 where id = '91000000-0000-4000-8000-000000000001'$q$, false, 'Diskon hanya bisa diisi saat tiket Selesai.');
 select uji_hitung('Ringkasan: nilai tiket Lunas = tagihan setelah diskon', '22222222-2222-4222-8222-222222222222', $q$select count(*) from (select (service_summary(current_setting('uji.org')::uuid, null, now() - interval '1 day', now() + interval '1 day') ->> 'lunas_value')::numeric as v) x where x.v = current_setting('uji.lunas0')::numeric + 425000$q$, 1);
 select uji_hitung('Belanja pelanggan naik Rp425.000 (bukan Rp450.000)', '22222222-2222-4222-8222-222222222222', $q$select count(*) from customer_service_stats(current_setting('uji.org')::uuid) where customer_id = 'c0000000-0000-4000-8000-000000000001' and paid_total = current_setting('uji.belanja0')::numeric + 425000$q$, 1);
+-- [hanya-saat-migrasi] dasar tanggal diganti 0116 (Diambil) dan laba hanya Pemilik sejak 0118; dibuktikan uji-0116 dan uji-0118
 select uji_hitung('Pendapatan per kategori HP = 425.000 (Pak Budi, setelah diskon) + 450.000 (U10-02) + 450.000 (U10-05) = 1.325.000', '22222222-2222-4222-8222-222222222222', $q$select count(*) from category_profit(current_setting('uji.org')::uuid, now() - interval '1 day', now() + interval '1 day') where category = 'HP' and revenue = 1325000$q$, 1);
+-- [/hanya-saat-migrasi]
 
 -- Mundur dari Selesai menghapus diskon.
 select uji_coba('Diskon Rp25.000 pada tiket U10-05', '22222222-2222-4222-8222-222222222222', $q$update services set discount = 25000 where id = '91000000-0000-4000-8000-000000000005'$q$, true);

@@ -82,6 +82,9 @@ export function StepBackModal({ open, onClose, service, history, onDone }: StepB
               discountBy: null,
               discountByName: '',
               discountAt: null,
+              // Tanggal Selesai diisi ulang saat diselesaikan lagi. Adapter lokal: kunci dikosongkan; cloud tak
+              // mengirim undefined, server yang mengosongkannya (0118).
+              completedAt: undefined,
             }
           : {}),
         // Server menghapusnya juga (0108); dikirim agar adapter lokal sama.

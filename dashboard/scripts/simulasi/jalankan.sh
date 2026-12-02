@@ -44,6 +44,17 @@ done
 echo "Basis data siap sampai sebelum $TARGET, dengan satu toko."
 sed -E '/create extension if not exists (pg_cron|pg_net)/Id' "$REPO/supabase/migrations/$TARGET" > "$WORK/target.sql"
 sed "s|\\\\i /tmp/$TARGET|\\\\i $WORK/target.sql|" "$UJI" > "$WORK/uji.sql"
-"${P[@]}" -f "$WORK/uji.sql" 2>&1 | grep -iE "error|lulus|gagal|ok " || true
-"${P[@]}" -1 -f "$WORK/target.sql" >/dev/null 2>&1 && echo "Penerapan sungguhan $TARGET: OK"
-"${P[@]}" -1 -f "$WORK/target.sql" >/dev/null 2>&1 && echo "Penerapan ulang $TARGET: OK (idempoten)"
+HASIL="$("${P[@]}" -f "$WORK/uji.sql" 2>&1 || true)"
+printf '%s\n' "$HASIL" | grep -iE "error|lulus|gagal|ok " || true
+# Kode keluar bukan 0 bila uji tidak sampai ke baris LULUS atau migrasinya gagal diterapkan, supaya
+# skrip ini bisa dipakai sebagai gerbang (L-83). Dulu selalu keluar 0 dan baris "Penerapan" hilang diam-diam.
+GAGAL=0
+printf '%s\n' "$HASIL" | grep -qE "UJI [0-9]+ LULUS" || { echo "GAGAL: uji $(basename "$UJI") tidak lulus"; GAGAL=1; }
+for tahap in "Penerapan sungguhan" "Penerapan ulang"; do
+  if "${P[@]}" -1 -f "$WORK/target.sql" >/dev/null 2>&1; then
+    [ "$tahap" = "Penerapan ulang" ] && echo "$tahap $TARGET: OK (idempoten)" || echo "$tahap $TARGET: OK"
+  else
+    echo "GAGAL: $tahap $TARGET"; "${P[@]}" -1 -f "$WORK/target.sql" 2>&1 | grep -i error | head -3; GAGAL=1
+  fi
+done
+exit "$GAGAL"

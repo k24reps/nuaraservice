@@ -220,6 +220,27 @@ tab terpisah yang bersyarat link.
 - **Ingatan daftar mengembalikan saringan.** Sesudah membuka kartu "link belum dikirim" lalu mengirim pesan, kembali ke menu
   Servis menampilkan daftar tersaring (kosong) karena ingatan sesi; skrip uji kini melepas chip saringan sebelum membuka tiket.
 
+### Perbaikan hasil audit (L-83, 2 Des 2026)
+Audit seluruh migrasi FixMaster ke Nuara sampai L-82. Keputusan Pemilik P31: laba dan modal hanya Pemilik; link lacak hanya kode di host lacak; langkah Fase C tetap
+`[x]` dengan bukti Supabase di L-44. Mekanisme di [[Data Layer]] (migrasi 0118).
+
+- **Uji per migrasi tidak cukup.** `jalankan.sh` membuktikan satu migrasi tepat sesudah dipasang. Uji-0106 menjamin upsert tiket lama, lalu 0107 memasang trigger
+  INSERT yang menolaknya; uji-0107 tak pernah mencoba upsert, jadi regresinya tak terlihat sampai semua uji dijalankan di keadaan akhir. Kini
+  `jalankan-akhir.sh` wajib untuk tiap migrasi baru, dan blok backfill atau perilaku yang sengaja diganti diberi penanda `-- [hanya-saat-migrasi]` beserta alasan.
+- **"Tiket baru dari klien" bukan "INSERT ber-JWT".** Pemulihan cadangan berjalan sebagai RPC definer dengan JWT Pemilik, jadi trigger yang memakai `auth.uid()`
+  sebagai tanda "klien" ikut membersihkan keputusan estimasi dan `link_sent_at` setiap tiket pulihan. Penanda yang benar: `current_user = 'authenticated'` dan
+  baris belum ada.
+- **Cadangan yang terlihat lengkap.** Sejak 0106 nomor WA tiket tak ada di kolom tiket; cadangan otomatis tetap "berhasil" tanpa satu nomor pun, dan PostgREST
+  memotong tiap tabel di 1000 baris tanpa galat. Keduanya baru terlihat saat membaca isi berkas, bukan status `backup_runs`.
+- **Tutup di server, bukan sembunyikan di layar** (CLAUDE.md butir 13): laba per kategori, saldo akun, catatan uang, dan jam absen. Pilihan trigger
+  (`current_user = 'authenticated'`) alih-alih `revoke` hak tabel: pesan galatnya bisa dibaca, dan RPC definer tetap lewat tanpa daftar pengecualian.
+- **Alamat nomor urut ditutup, bukan dibatasi lajunya.** Batas 60 per menit per toko tetap mengizinkan pemegang satu nota menelusuri semua tiket, dan kuota
+  bersamanya bisa dihabiskan orang lain sehingga pelanggan asli gagal melacak. Nuara belum punya nota lama, jadi tak ada link yang putus.
+- **Pesan server warisan dinetralkan di klien, bukan di 52 fungsi.** Menulis ulang puluhan fungsi definer demi teks lebih berisiko daripada satu pemeta
+  (`serverMessage.ts`) di dua titik keluar galat. Istilah peran ("owner/admin") sengaja tidak diubah: istilah layar mengikuti PRD hanya lewat langkah IPD.
+- **Tes perilaku dialog.** Tes Fase C sebelumnya hampir seluruhnya mencocokkan teks kode sumber (sekitar 430 `toContain`), yang tetap lulus walau pencarian
+  nomor 628xx rusak. `phaseCDialogs.test.tsx` merender dialog dengan adapter di memori dan memeriksa isi tiket; kontrol negatif (penjaga alasan dilepas) gagal.
+
 ### Teks layar staf netral, dijaga pemindai (L-82, 2 Des 2026)
 Keputusan Pemilik P18.32 (G-07): teks layar staf tanpa sapaan; teks pelanggan (WA, nota, S&K) tetap "Anda"; halaman lacak "kamu".
 

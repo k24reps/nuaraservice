@@ -415,7 +415,7 @@ export function stageFunnel(counts: StageCounts): FunnelStage[] {
 }
 
 /**
- * The LOCAL date a service first reached "selesai", else null.
+ * The LOCAL date a service last reached "selesai" (L-83; dulu yang pertama), else null.
  *
  * Prefers the `completedAt` column (migrasi 0080). Memindai `history` adalah
  * jalur mundur untuk baris yang belum membawanya — adapter lokal/demo, dan
@@ -424,7 +424,9 @@ export function stageFunnel(counts: StageCounts): FunnelStage[] {
  */
 export function completionDate(service: Service): string | null {
   if (service.completedAt) return localDateOf(service.completedAt);
-  const entry = (service.history ?? []).find((h) => h.status === 'selesai');
+  // Entri Selesai TERAKHIR, cermin 0118: tiket yang dimundurkan dari Selesai lalu diselesaikan ulang
+  // tercatat pada penyelesaian terakhir.
+  const entry = [...(service.history ?? [])].reverse().find((h) => h.status === 'selesai');
   return entry ? localDateOf(entry.at) : null;
 }
 

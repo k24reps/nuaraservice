@@ -1,12 +1,12 @@
 # PRD (Product Requirements Document) - Nuara Dashboard
 
-> Versi: 0.3 | Diperbarui: 2026-12-01 | Status: Draft
+> Versi: 0.4 | Diperbarui: 2026-12-02 | Status: Draft
 
 > [!note] Sejak 2026-11-21 (wawancara P13)
 > Dasar kode Nuara Dashboard adalah salinan FixMaster (TRD 1). Dokumen ini tetap acuan fitur dan istilah. Perilaku aplikasi yang berbeda dari PRD dicatat di IPD bagian "Daftar Selisih" dan diputuskan Pemilik per butir; sampai diputuskan, aplikasi berperilaku seperti FixMaster.
 
 > [!note] Keputusan selisih 2026-11-26 (P18)
-> 36 selisih antara PRD dan perilaku FixMaster sudah diputuskan Pemilik (IPD, Daftar Selisih; log wawancara P18). Kriteria yang berubah ditandai (P18.n); kriteria tanpa tanda tetap seperti semula. Langkah kerjanya ada di IPD Fase C (L-70 s.d. L-82).
+> 36 selisih antara PRD dan perilaku FixMaster sudah diputuskan Pemilik (IPD, Daftar Selisih; log wawancara P18). Kriteria yang berubah ditandai (P18.n); kriteria tanpa tanda tetap seperti semula. Langkah kerjanya ada di IPD Fase C (L-70 s.d. L-82; perbaikan hasil audit 2026-12-02 di L-83, log P31).
 
 ## 1. Ringkasan
 Nuara Dashboard adalah aplikasi web internal Nuara Service (workshop servis laptop/PC, HP, dan elektronik rumah tangga di belakang kampus UNJANI Cimahi) yang menggantikan FixMaster. Dipakai Pemilik, Admin konter, dan Teknisi untuk mencatat tiket servis, estimasi, pembayaran, stok sparepart, absensi, dan laporan. Pelanggan tidak punya akun; mereka menerima link tracking pribadi berbrand Nuara lewat WhatsApp. Urutan nilai: (1) tracking berbrand Nuara, (2) semua urusan workshop di satu tempat, (3) angka usaha yang jelas, (4) tidak ada biaya langganan bulanan.
@@ -30,7 +30,7 @@ Rilis = semua fitur P0 dan P1 selesai; Nuara pindah dari FixMaster setelah itu (
 <!-- Daftar peran ini dipakai sama persis di kolom Akses AFD bagian 1 dan kolom BSD bagian 5. -->
 | Peran | Deskripsi | Kebutuhan utama |
 |---|---|---|
-| Pemilik | Pemilik workshop; semua izin, satu-satunya yang mengelola akun staf, Pengaturan, laporan bulanan, modal/profit | Melihat kondisi usaha dan mengendalikan uang |
+| Pemilik | Pemilik workshop; semua izin, satu-satunya yang mengelola akun staf, Pengaturan, laporan bulanan, modal/profit (laba per kategori juga ditolak server bagi Admin dan Teknisi, P31.1) | Melihat kondisi usaha dan mengendalikan uang |
 | Admin | Admin konter: menerima unit, kasir, stok, kas harian | Buat tiket cepat, catat bayar, kabari pelanggan |
 | Teknisi | Mengerjakan servis; melihat semua tiket (tanpa nomor WA pelanggan), mengubah hanya tiket yang ditugaskan kepadanya. Menu: Beranda, Tiket, Absensi, Tugas (hanya tugas miliknya) (P18.20, P18.24) | Antrean kerja jelas, update tahap dari HP |
 | Publik | Pelanggan atau siapa pun tanpa login | Membuka halaman tracking lewat link pribadi |
@@ -129,7 +129,7 @@ Prioritas: P0 = wajib rilis, P1 = sebaiknya ada, P2 = jika sempat. Karena rilis 
 - F-03.7 Kasus gagal: menekan Pengerjaan sebelum estimasi disetujui ditolak dengan pesan yang menyebut syaratnya (teks di AFD F-03).
 
 **F-04 Halaman tracking pelanggan**
-- F-04.1 Alamat: https://lacak.nuaraservice.my.id/<kode 10 karakter acak>; tanpa login.
+- F-04.1 Alamat: https://lacak.nuaraservice.my.id/<kode 10 karakter acak>; tanpa login. Hanya kode: alamat nomor tiket berurutan tidak dilayani (P31.2). Sebelum host lacak dipasang (L-44) link memakai host aplikasi dengan /t/<kode>, yang tetap terbuka sesudahnya.
 - F-04.2 Tampil: nomor tiket, perangkat, tahap saat ini, riwayat tahap + waktu, kelengkapan dititipkan, garansi jasa dan garansi sparepart, tombol chat WA dan rute Google Maps workshop, serta teks pemberitahuan privasi (jika diisi Pemilik). Nama pelanggan dan nama teknisi tidak ditampilkan (P18.8). Riwayat hanya memuat nama tahap dan waktunya (P27.1). Tombol Rute menuju titik workshop dari Pengaturan; titik kosong = Maps mencari alamat toko, dan tombol tidak tampil bila titik dan alamat sama-sama kosong (P27.2). Garansi dihitung dari hari tiket menjadi Selesai dan tampil sebagai tanggal berakhir (0 = "Tanpa garansi") (P18.11).
 - F-04.3 Tidak tampil: nomor WA, password/pola, kondisi fisik, catatan (termasuk catatan penanganan di riwayat), diagnosa, estimasi, biaya, pembayaran, nama staf. Server tidak mengirimnya sama sekali, bukan sekadar tidak dirender (migrasi 0114).
 - F-04.4 Tiket yang belum Diambil dan bukan Dibatalkan: link selalu aktif. Setelah Diambil: aktif sampai 30 hari setelah yang lebih akhir antara garansi terpanjang berakhir dan hari Diambil (garansi 0 atau garansi yang sudah habis sebelum Diambil = 30 hari setelah Diambil; P18.11, P27.3). Tiket Dibatalkan atau Dikembalikan: aktif sampai 30 hari setelah Dibatalkan. Garansi dihitung dari hari Selesai. Tanggal menurut WIB dan hari terakhirnya masih aktif.
@@ -185,7 +185,7 @@ Prioritas: P0 = wajib rilis, P1 = sebaiknya ada, P2 = jika sempat. Karena rilis 
 - F-09.9 Sparepart bisa ditambahkan ke tiket langsung dari daftar tiket (S-04) dan dari daftar tiket Teknisi di beranda (S-03) lewat dialog cepat, tanpa membuka detail tiket; aturan F-09.3 dan F-09.4 tetap berlaku.
 
 **F-10 Absensi staf**
-- F-10.1 Staf menekan Masuk/Pulang; waktu diambil dari server (WIB).
+- F-10.1 Staf menekan Masuk/Pulang; waktu diambil dari server (WIB), juga bila staf menulis absen tanpa lewat tombol (L-83).
 - F-10.2 Lokasi HP dicek terhadap titik workshop (Pengaturan). Absen masuk dan pulang hanya diterima dalam radius 100 m (tetap, tidak bisa diubah); di luar radius ditolak (teks di AFD F-10). Yang disimpan hanya jarak (meter), bukan koordinat; koordinat lama dikosongkan saat migrasi 0115 dan jaraknya dihitung dulu (P29.1).
 - F-10.3 Izin lokasi ditolak atau GPS tidak terbaca: absen tetap tersimpan dengan tanda "lokasi tidak terverifikasi" (terlihat Pemilik di rekap).
 - F-10.4 Terlambat jika jam masuk melewati jadwal hari itu + toleransi menit dari Pengaturan; jumlah menit terlambat dihitung dari jam masuk jadwal. Hari libur atau staf tanpa jadwal: tercatat hadir, tidak pernah terlambat (P29.2).

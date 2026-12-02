@@ -259,6 +259,32 @@ for (const theme of ['light']) {
       await page.keyboard.press('Escape');
       await page.locator('a[href^="/services/"]').first().click();
     }],
+    // L-83: dialog Fase C di detail tiket Selesai bersisa tagihan (Oppo Reno 8 di data contoh):
+    // Diskon (L-74), Serah dengan sisa tagihan (L-74b), Mundur tahap (L-72b); lalu form Express (L-72).
+    ['Servis-Diskon', async () => {
+      await page.getByRole('link', { name: /^Servis/ }).first().click();
+      await page.waitForTimeout(900);
+      // Tautan daftar berisi nomor tiket; FM-0007 = Oppo Reno 8 di dev/seed.ts (Selesai, Rp350.000, tanpa DP).
+      await page.locator('a[href^="/services/"]', { hasText: 'FM-0007' }).first().click();
+      await page.waitForTimeout(900);
+      await page.getByRole('button', { name: /^(Beri|Ubah) diskon$/ }).first().click();
+    }],
+    ['Servis-Serah', async () => {
+      await page.keyboard.press('Escape');
+      await page.getByRole('button', { name: /^Tandai Diambil$/ }).first().click();
+    }],
+    ['Servis-Mundur', async () => {
+      await page.keyboard.press('Escape');
+      await page.getByRole('button', { name: /^Mundurkan tahap$/ }).first().click();
+    }],
+    ['Servis-Express', async () => {
+      await page.keyboard.press('Escape');
+      await page.getByRole('link', { name: /^Servis/ }).first().click();
+      await page.waitForTimeout(700);
+      await page.getByRole('button', { name: /Servis Baru/ }).first().click();
+      await page.getByRole('combobox', { name: 'Jenis tiket' }).first().click();
+      await page.getByRole('option', { name: 'Express', exact: true }).first().click();
+    }],
     // Kasir dengan keranjang terisi. Menu Kasir di atas hanya memindai keranjang
     // kosong, sehingga status pembayaran (1,5:1 di tema terang) lolos sampai
     // critique Kasir 27 Sep 2026.
@@ -266,6 +292,7 @@ for (const theme of ['light']) {
     // lewat dialog saat barang pertama ditambahkan, dan tombol jual adalah
     // area tambah di dalam kartu (kartunya sendiri <article>).
     ['Kasir-Keranjang', async () => {
+      await page.keyboard.press('Escape');
       await page.getByRole('link', { name: /^Kasir/ }).first().click();
       await page.waitForTimeout(900);
       await page.locator('main article > button:not([disabled])').first().click();

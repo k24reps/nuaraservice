@@ -64,6 +64,7 @@ import { toast } from '@/stores/toast';
 import type { Organization, ReceiptSettings, ServiceTerms } from '@/data/types';
 import { sampleSale, sampleService } from './receiptSample';
 import { SETTINGS_GROUP, SaveFoot, SettingsCard, SettingsHint, SettingsSection } from './settingsUi';
+import { trackOrigin } from '@/lib/trackHost';
 
 /**
  * Pengaturan › Nota & Struk: satu rumah untuk semua yang menentukan isi dan
@@ -112,6 +113,9 @@ const cleanDraft = (d: TextDraft): TextDraft => ({
   note: cleanReceiptText(d.note, PUBLIC_NOTE_MAX),
   privacy: cleanPrivacyNotice(d.privacy),
 });
+
+/** Kode lacak contoh untuk pratinjau nota (bukan kode tiket sungguhan). */
+const SAMPLE_TRACK_CODE = 'K7M2Q9XP4B';
 
 export function ReceiptTab() {
   const org = useSessionStore((s) => s.org);
@@ -765,6 +769,9 @@ function PreviewCard({ draft, terms }: { draft: TextDraft; terms: TermsDraft }) 
     if (which === 'service')
       return serviceReceiptDoc(sampleService(text), previewOrg, window.location.origin, outlets, {
         terms: previewTerms,
+        // Kode contoh: tanpa kode nota tak memuat QR (L-83), padahal saklar QR dan alamat ada di tab ini.
+        trackCode: SAMPLE_TRACK_CODE,
+        trackOrigin: trackOrigin(),
       });
     const { sale, change } = sampleSale(text);
     return saleReceiptDoc(sale, previewOrg, {

@@ -124,8 +124,8 @@ export const id = {
   'dashboard.technicianPerformance': 'Performa Teknisi',
   'dashboard.noPerformance': 'Belum ada data',
   'dashboard.noPerformanceDescription':
-    'Performa muncul setelah ada servis selesai dengan teknisi.',
-  'dashboard.completed': 'selesai',
+    'Performa muncul setelah unit yang dikerjakan teknisi diambil pelanggan.',
+  'dashboard.completed': 'diambil',
   'dashboard.branch': 'Cabang',
   'dashboard.allBranches': 'Semua cabang',
   'dashboard.today': 'Hari ini',
@@ -948,6 +948,7 @@ export const id = {
   'notify.sendWa': 'Kirim WhatsApp',
   'notify.message': 'Pesan',
   'notify.copyLink': 'Salin tautan lacak',
+  'notify.linkPending': 'Kode lacak belum termuat. Pesan Diterima bisa dikirim setelah tautannya ada.',
   'partWarranty.changed': 'Daftar sparepart berubah. Tutup lalu buka kembali jendela ini.',
   'partWarranty.saved': 'Garansi sparepart diperbarui',
   'partWarranty.failed': 'Gagal menyimpan garansi sparepart',

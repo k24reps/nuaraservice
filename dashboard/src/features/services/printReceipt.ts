@@ -311,8 +311,10 @@ export function receiptPreviewHtml(org: Organization, o: ReceiptDoc): string {
  * ditandai kotak BATAL yang sama dengan struk batal dan tanpa ucapan kaki.
  */
 export interface ServiceReceiptOptions {
-  /** Kode lacak (0100). Tanpa kode, alamat lama `?org=&no=` yang tercetak. */
+  /** Kode lacak (0100). Tanpa kode, nota tercetak tanpa QR dan alamat lacak (L-83). */
   trackCode?: string | null;
+  /** Host lacak publik (`VITE_TRACK_ORIGIN`); kosong = host aplikasi dengan `/t/<kode>`. */
+  trackOrigin?: string | null;
   /** Dokumen berjenis sama sudah pernah dicetak — lihat `isServiceReprint`. */
   reprint?: boolean;
   /** Hanya untuk tes; default sekarang. */
@@ -347,7 +349,7 @@ export function serviceReceiptDoc(
   );
   const cancelled = service.status === 'batal';
   const terms = opts.terms ?? null;
-  const track = trackingUrl(origin, org.id, service.serviceNo, opts.trackCode);
+  const track = trackingUrl(origin, opts.trackCode ?? null, opts.trackOrigin ?? null);
   // Kertas batal sudah berkotak BATAL; salinannya tak perlu penanda kedua.
   const reprint = opts.reprint && !cancelled ? reprintMarkHtml(reprintStamp(opts.now ?? new Date())) : '';
   const note = (org.settings?.publicNote ?? '').trim();
@@ -383,7 +385,7 @@ export function serviceReceiptDoc(
     garansi
       ? `<div class="block"><p class="block-label">${escapeHtml(receiptText('receipt.block.warranty'))}</p>${garansi}</div>`
       : '',
-    cancelled ? '' : trackBlockHtml(track, paper, cfg.showQr, cfg.showTrackUrl, !!terms),
+    cancelled || !track ? '' : trackBlockHtml(track, paper, cfg.showQr, cfg.showTrackUrl, !!terms),
     note ? `<div class="note">${escapeHtml(note)}</div>` : '',
     plan.signature ? signBoxHtml() : '',
     cancelled ? '' : `<div class="fine">${fine}${terms ? termsLineHtml(terms) : ''}</div>`,

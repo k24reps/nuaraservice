@@ -68,7 +68,9 @@ select uji_coba('Tiket Express langsung di Selesai: ditolak', '22222222-2222-422
 select uji_coba('Teknisi membuat tiket Express: ditolak (L-71b tetap berlaku)', '33333333-3333-4333-8333-333333333333', $q$insert into services (id, org_id, service_no, device, customer_name, status, is_express) values ('70000000-0000-4000-8000-000000000008', current_setting('uji.org')::uuid, 'U7-08', 'HP Uji', 'Pelanggan Uji', 'pengerjaan', true)$q$, false, 'Hanya Admin atau Pemilik yang bisa membuat tiket');
 select uji_coba('Klaim garansi lahir Disetujui otomatis', '22222222-2222-4222-8222-222222222222', $q$insert into services (id, org_id, service_no, device, customer_name, status, warranty_claim_of) values ('70000000-0000-4000-8000-000000000009', current_setting('uji.org')::uuid, 'U7-09', 'HP Uji', 'Pelanggan Uji', 'diterima', '50000000-0000-4000-8000-000000000001')$q$, true);
 select uji_hitung('Tiket klaim berstatus Disetujui', '22222222-2222-4222-8222-222222222222', $q$select count(*) from services where id = '70000000-0000-4000-8000-000000000009' and estimate_decision = 'disetujui'$q$, 1);
+-- [hanya-saat-migrasi] pengisian data lama saat 0107 dipasang
 select uji_hitung('Tiket lama (Pengerjaan) dianggap Disetujui oleh "Data lama"', '11111111-1111-4111-8111-111111111111', $q$select count(*) from services where service_no in ('NS-0001','NS-0002','NS-0003') and estimate_decision = 'disetujui' and estimate_decided_by_name = 'Data lama' and not is_express$q$, 3);
+-- [/hanya-saat-migrasi]
 select uji_coba('Biasa Diterima -> Pengerjaan: ditolak, wajib Konfirmasi biaya', '22222222-2222-4222-8222-222222222222', $q$update services set status = 'pengerjaan' where id = '70000000-0000-4000-8000-000000000001'$q$, false, 'Tiket biasa harus melewati Konfirmasi biaya dan disetujui dulu.');
 select uji_coba('Biasa Diterima -> Tunggu part: ditolak', '22222222-2222-4222-8222-222222222222', $q$update services set status = 'tunggu' where id = '70000000-0000-4000-8000-000000000001'$q$, false, 'Tiket biasa harus melewati Konfirmasi biaya');
 select uji_coba('Biasa Diterima -> Selesai: ditolak', '22222222-2222-4222-8222-222222222222', $q$update services set status = 'selesai' where id = '70000000-0000-4000-8000-000000000001'$q$, false, 'Selesai hanya bisa dari tahap Pengerjaan.');
@@ -98,7 +100,9 @@ select uji_coba('Keputusan diubah di luar Konfirmasi biaya: ditolak', '22222222-
 select uji_coba('Pengerjaan -> Tunggu part', '22222222-2222-4222-8222-222222222222', $q$update services set status = 'tunggu' where id = '70000000-0000-4000-8000-000000000001'$q$, true);
 select uji_coba('Tunggu part -> Pengerjaan lagi', '22222222-2222-4222-8222-222222222222', $q$update services set status = 'pengerjaan' where id = '70000000-0000-4000-8000-000000000001'$q$, true);
 select uji_coba('Pengerjaan -> Selesai', '22222222-2222-4222-8222-222222222222', $q$update services set status = 'selesai' where id = '70000000-0000-4000-8000-000000000001'$q$, true);
+-- [hanya-saat-migrasi] "buka lagi" Selesai -> Pengerjaan diganti mundur tahap beralasan oleh 0108 (P21.3); dibuktikan uji-0108
 select uji_coba('Selesai dibuka lagi -> Pengerjaan', '22222222-2222-4222-8222-222222222222', $q$update services set status = 'pengerjaan' where id = '70000000-0000-4000-8000-000000000001'$q$, true);
+-- [/hanya-saat-migrasi]
 select uji_coba('Stempel tidak berubah oleh pembaruan lain', '22222222-2222-4222-8222-222222222222', $q$update services set complaint = 'Diperiksa' where id = '70000000-0000-4000-8000-000000000001'$q$, true);
 select uji_hitung('Stempel Pemilik masih utuh', '22222222-2222-4222-8222-222222222222', $q$select count(*) from services where id = '70000000-0000-4000-8000-000000000001' and estimate_decided_by_name = 'Pemilik Uji'$q$, 1);
 select uji_coba('Biasa Diterima -> Konfirmasi biaya (Diagnosa dilewati)', '22222222-2222-4222-8222-222222222222', $q$update services set status = 'konfirmasi' where id = '70000000-0000-4000-8000-000000000002'$q$, true);

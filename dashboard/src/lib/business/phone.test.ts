@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canonicalIdPhone, displayIdPhone } from './phone';
+import { canonicalIdPhone, displayIdPhone, searchablePhone } from './phone';
 import { normalizePhone } from './customers';
 
 describe('canonicalIdPhone (F-01.3, L-75)', () => {
@@ -72,5 +72,15 @@ describe('displayIdPhone (nota, L-78, P28.1)', () => {
   it('nomor yang tak bisa diseragamkan dicetak apa adanya (dipangkas)', () => {
     expect(displayIdPhone('  12345 ')).toBe('12345');
     expect(displayIdPhone('021-555')).toBe('021-555');
+  });
+});
+
+describe('searchablePhone (L-83)', () => {
+  it('hanya digit, awalan 62 disamakan dengan 0', () => {
+    expect(searchablePhone('+62 812-3456-7890')).toBe('081234567890');
+    expect(searchablePhone('6281234567890')).toBe('081234567890');
+    expect(searchablePhone('0812 3456')).toBe('08123456');
+    expect(searchablePhone('812')).toBe('812');
+    expect(searchablePhone('')).toBe('');
   });
 });

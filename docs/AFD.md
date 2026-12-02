@@ -1,6 +1,6 @@
 # AFD (App Flow Document) - Nuara Dashboard
 
-> Versi: 0.3 | Diperbarui: 2026-12-01 | Merujuk: PRD.md (F-xx, peran)
+> Versi: 0.4 | Diperbarui: 2026-12-02 | Merujuk: PRD.md (F-xx, peran)
 
 > [!note] Sejak 2026-11-21 (wawancara P13)
 > Layar S-xx di sini adalah target. Aplikasi sekarang memakai layar dan rute FixMaster (mis. `/services`, `/t/<kode>`); selisihnya dicatat di IPD "Daftar Selisih". Teks pesan baru tetap ditulis di sini lebih dulu.
@@ -157,7 +157,7 @@ flowchart TD
 4. Masa aktif link (L-77, G-24, P18.11, P27.3): belum Diambil dan bukan Dibatalkan = aktif. Sesudah Diambil = aktif sampai 30 hari setelah tanggal yang lebih akhir antara garansi terpanjang (jasa atau sparepart, dihitung dari Selesai) dan hari Diambil; jadi garansi 0 atau garansi yang habis sebelum Diambil = 30 hari setelah Diambil. Dibatalkan atau Dikembalikan = aktif sampai 30 hari setelah Dibatalkan. Tanggal dihitung menurut WIB dan hari terakhirnya masih aktif. Link yang lewat masa aktif, kode yang tak terdaftar, dan kode yang salah bentuk dijawab server dengan bentuk yang sama (tanpa data tiket, hanya kontak toko), sehingga pelanggan tidak bisa membedakannya.
 
 **Alur alternatif / gagal:**
-- Kode salah atau link kedaluwarsa (masa aktif di F-04.4; garansi dari Selesai, P18.11) -> "Link ini tidak ditemukan atau sudah tidak aktif." + "Tanyakan status servismu lewat WhatsApp." + tombol "Chat WhatsApp" (pesan awal "Halo <toko>, saya ingin menanyakan status servis saya. Link lacak saya sudah tidak aktif.") + petunjuk mencocokkan kode dengan nota. Bila toko belum mengisi nomor WA, tombol dan kalimat "Tanyakan ..." tidak tampil, hanya petunjuk mencocokkan kode (L-77). Berlaku untuk alamat kode (`/t/<kode>`); alamat nomor (`/track?org=&no=`, nota lama) tetap "Nomor <x> tidak ditemukan." untuk nomor yang tak ada, tetapi tiket yang lewat masa aktifnya juga menampilkan pesan link tidak aktif.
+- Kode salah atau link kedaluwarsa (masa aktif di F-04.4; garansi dari Selesai, P18.11) -> "Link ini tidak ditemukan atau sudah tidak aktif." + "Tanyakan status servismu lewat WhatsApp." + tombol "Chat WhatsApp" (pesan awal "Halo <toko>, saya ingin menanyakan status servis saya. Link lacak saya sudah tidak aktif.") + petunjuk mencocokkan kode dengan nota. Bila toko belum mengisi nomor WA, tombol dan kalimat "Tanyakan ..." tidak tampil, hanya petunjuk mencocokkan kode (L-77). Berlaku untuk semua alamat lacak (`lacak.nuaraservice.my.id/<kode>` dan `/t/<kode>`). Alamat nomor urut (`/track?org=&no=`) dihapus di L-83 (P31.2); di host lacak, jalur yang bukan kode (mis. `/`, `/masuk`) juga dijawab dengan pesan ini.
 - Koneksi putus -> halaman terakhir tetap tampil + "Koneksi terputus. Muat ulang untuk melihat status terbaru."
 - Sesi habis -> Tidak berlaku (tanpa login).
 
@@ -166,7 +166,7 @@ flowchart TD
 - Lembar nota: judul "Nota Servis"; isian "Perangkat" dan "Jenis"; satu cap bulat berisi tahap sekarang dan "Diperbarui <kapan>"; satu kalimat langkah berikut per tahap, mis. "Unit sedang ditangani teknisi. Tidak ada yang perlu kamu lakukan. Buka halaman ini lagi nanti untuk perkembangan terbaru." dan "Menunggu persetujuanmu atas estimasi biaya. Hubungi toko untuk melanjutkan atau membatalkan pengerjaan."
 - Lembar pelanggan: "Garansi" dengan baris Jasa dan Sparepart ("s/d <tanggal>" atau "Tanpa garansi"). Rangkap teal: "Alur servis". Kartu: "Kontak Toko" dengan tombol "Chat WhatsApp", "Catatan Toko", dan "Syarat & Ketentuan" (tertutup).
 - Teks baru L-77 (kunci `tracking.*`): isian "Kelengkapan dititipkan" di lembar nota, di bawah Perangkat dan Jenis, hanya bila diisi; tombol "Rute" di kartu Kontak Toko di samping "Chat WhatsApp" (membuka Google Maps ke titik lokasi workshop dari Pengaturan > Outlet; titik kosong = Maps mencari alamat toko; tombol tidak tampil bila titik dan alamat sama-sama kosong, P27.2); blok "Pemberitahuan privasi" di bagian paling bawah kartu Kontak Toko berisi teks yang ditulis Pemilik (Pengaturan > Nota & Struk, L-70), tidak tampil bila kosong. Tiket Dibatalkan yang sudah dikembalikan: cap "Sudah Dikembalikan", riwayat "Dikembalikan" dan "Tanda dikembalikan dibatalkan", dan kalimat langkah "Unit sudah dikembalikan dari toko. Tidak ada lagi yang perlu kamu lakukan."
-- Gagal: "Status servis belum bisa dimuat." + "Biasanya karena koneksi internet sedang lemah. Nomor yang kamu masukkan tidak berubah, cukup coba lagi." + tombol "Coba lagi". Batas laju: "Terlalu banyak permintaan lacak dari jaringan ini." + "Tunggu sekitar satu menit, lalu coba lagi. Kodenya tidak salah." Tidak ditemukan: "Nomor <x> tidak ditemukan." + petunjuk mencocokkan dengan nota (alamat nomor). Untuk alamat kode, kalimat "Link ini tidak ditemukan atau sudah tidak aktif." di atas yang berlaku sejak L-77 (menggantikan "Kode <x> tidak ditemukan.").
+- Gagal: "Status servis belum bisa dimuat." + "Biasanya karena koneksi internet sedang lemah. Nomor yang kamu masukkan tidak berubah, cukup coba lagi." + tombol "Coba lagi". Batas laju: "Terlalu banyak permintaan lacak dari jaringan ini." + "Tunggu sekitar satu menit, lalu coba lagi. Kodenya tidak salah." Untuk alamat kode, kalimat "Link ini tidak ditemukan atau sudah tidak aktif." berlaku sejak L-77 (menggantikan "Kode <x> tidak ditemukan."); "Nomor <x> tidak ditemukan." hanya tersisa di pratinjau lokal `/dev/lacak` sejak alamat nomor urut dihapus (L-83).
 - Teks Syarat & Ketentuan memakai kunci `terms.*` yang sama dengan nota cetak dan masih menyapa "Anda" (G-07).
 
 ### F-05 Kabar status ke WA
@@ -182,6 +182,7 @@ flowchart TD
 - Link ulasan belum diisi -> tab "Minta ulasan" tidak tampil; Pemilik melihat "Isi link ulasan Google di Pengaturan." di dialog WhatsApp (L-76, P26.2). "Minta ulasan" adalah tab terpisah; pesan "Diambil" tetap ucapan terima kasih dan garansi.
 - WhatsApp tidak terbuka -> tombol "Salin pesan" menyalin teks lengkap (notifikasi "Pesan disalin"; bila gagal "Gagal menyalin pesan"). Menyalin tidak dihitung sebagai terkirim.
 - Koneksi putus -> pencatatan gagal: "Belum tercatat. Cek koneksi, lalu tekan lagi." (WhatsApp tidak dibuka).
+- Kode lacak belum termuat (L-83) -> pesan Diterima belum bisa dikirim: "Kode lacak belum termuat. Pesan Diterima bisa dikirim setelah tautannya ada." Pesan lain tetap bisa dikirim; template yang memuat `{tautan}` kehilangan baris tautannya, bukan berisi alamat kosong. Tombol "Salin tautan lacak" nonaktif selama itu.
 
 ### F-06 Cetak tanda terima
 **Layar:** S-06, S-08
@@ -193,6 +194,7 @@ flowchart TD
 
 **Alur alternatif / gagal:**
 - Printer gagal -> tutup dialog, tekan "Cetak ulang" di S-06 kapan saja.
+- Kode lacak belum termuat (L-83) -> tombol cetak menunggu sebentar; bila kodenya gagal dimuat, nota tetap tercetak tanpa QR dan alamat lacak (alamat nomor urut tidak dicetak lagi, P31.2). QR dan alamat memakai host lacak `lacak.nuaraservice.my.id/<kode>` bila sudah dipasang (L-44), selain itu `<host aplikasi>/t/<kode>`.
 - Koneksi putus -> S-08 tidak termuat: "Tidak ada koneksi. Coba lagi."
 - Sesi habis -> ke S-01, lalu kembali ke S-08.
 
@@ -269,6 +271,7 @@ flowchart TD
 - Izin lokasi ditolak/GPS gagal -> absen tetap tersimpan, notifikasi "Masuk 08.02, lokasi tidak terverifikasi" dan tanda "Lokasi tidak terverifikasi" di riwayat (tanpa pesan galat). Berlaku juga untuk absen pulang.
 - Di luar radius -> absen ditolak "Posisi <jarak> m dari workshop. Absen hanya bisa dalam radius 100 m." (masuk dan pulang). Radius tetap 100 m, tidak bisa diubah di Pengaturan > Outlet.
 - Sudah absen masuk -> "Sudah absen masuk pukul <jam>."
+- Absen ditulis tanpa tombol (lewat API, bukan "Absen masuk"/"Absen pulang") oleh staf selain Pemilik (L-83) -> jam masuk dan pulang tetap jam server, bertanda "Lokasi tidak terverifikasi"; tanggal selain hari ini ditolak "Absen hanya untuk hari ini."
 - Titik workshop belum diset -> absen tersimpan tanpa verifikasi (tanda "Lokasi tidak terverifikasi"); di Pengaturan > Outlet kartu titik lokasi memuat "Titik lokasi workshop belum diatur. Absen tersimpan tanpa verifikasi lokasi."
 - Jadwal salah isi di Pengaturan > Tim -> "Isi jam masuk dan pulang, atau kosongkan keduanya." dan "Jam pulang harus sesudah jam masuk."; tersimpan -> "Jadwal kerja disimpan".
 - Koneksi putus / sesi habis -> sama dengan F-02.
@@ -285,6 +288,7 @@ flowchart TD
 - Salah input -> "Batalkan" + alasan, lalu catat ulang.
 - Koreksi saldo tanpa alasan -> "Tulis alasan koreksi saldo."
 - Koreksi yang membuat saldo minus -> "Saldo <akun> tidak boleh minus."
+- Saldo akun, pemasukan, dan pengeluaran ditulis langsung lewat API, bukan lewat layar Keuangan (L-83) -> ditolak "Saldo akun hanya berubah lewat transaksi di menu Keuangan." atau "Pemasukan dan pengeluaran hanya dicatat lewat menu Keuangan."; akun kas baru dengan saldo awal minus -> "Saldo awal akun tidak boleh minus."
 - Koneksi putus / sesi habis -> sama dengan F-02.
 
 ### F-12 Laporan keuangan bulanan
@@ -298,7 +302,7 @@ flowchart TD
 5. Kartu "Unit Menunggu Diambil" tetap memuat tiket Selesai dan Lunas yang belum diambil serta tiket Dibatalkan yang belum dikembalikan; kolom status tiket batal menulis "Belum dikembalikan" (P30.2). Keterangan kartu: "Unit selesai atau batal yang belum diambil pelanggan, tertua dulu".
 **Alur alternatif / gagal:**
 - Bulan tanpa data -> "Belum ada data untuk <bulan>."
-- Admin/Teknisi membuka -> S-21 "Halaman ini khusus Pemilik."
+- Admin/Teknisi membuka -> S-21 "Halaman ini khusus Pemilik." Server juga menolak laba per kategori bagi selain Pemilik: "Laba per kategori hanya untuk Pemilik."; piutang dan belanja pelanggan bagi Teknisi: "Hanya Admin atau Pemilik." (L-83, P31.1).
 - Koneksi putus / sesi habis -> sama dengan F-02.
 
 ### F-13 Beranda ringkasan
@@ -306,6 +310,7 @@ flowchart TD
 **Pemicu:** Login atau menu Beranda.
 **Alur utama:**
 1. Isi sesuai peran (PRD F-13.1-F-13.3); setiap kartu "perlu tindakan" membuka S-04 dengan filter terkait.
+   Papan "Performa Teknisi · bulan ini" menghitung unit DIAMBIL dalam periode, sama dengan Laporan (P30.1, L-83): baris "<n> diambil" (Admin dan Pemilik juga melihat nilai servisnya); kosong: "Belum ada data" + "Performa muncul setelah unit yang dikerjakan teknisi diambil pelanggan." Laba servis di panel kas hanya untuk Pemilik.
 2. Angka berubah sendiri lewat sinyal realtime.
 
 **Alur alternatif / gagal:**
@@ -403,4 +408,5 @@ flowchart TD
   - Tiket Selesai -> semua Admin + Pemilik: "NS-0012 selesai. Kabari pelanggan."
   - Diserahkan dengan sisa tagihan (L-74b, P23.4, P24.1) -> kartu S-03 Pemilik "unit diserahkan, belum lunas" (hitungan, dengan umur tertua; berbentuk hitungan seperti kartu lain, bukan per tiket). Hilang sendiri saat tiketnya Lunas, tanpa tombol "sudah dilihat". Membuka S-04 dengan saringan "Diserahkan, belum lunas" (chip yang bisa dilepas); alasannya ada di Log tiket. Tidak ada antre izin dan tidak ada kartu untuk tiket Dibatalkan.
 - Nada teks: dashboard netral tanpa sapaan (tanpa "kamu", "Anda", "-mu"); hanya S-07 yang menyapa "kamu".
+- Pesan galat server warisan FixMaster dinetralkan di aplikasi sebelum tampil (L-83): "Outlet di luar penugasan Anda" -> "Cabang ini di luar penugasan akun ini."; "Langganan tidak aktif" -> "Toko sedang tidak aktif. Hubungi Pemilik."; batas paket lama -> "Batas jumlah cabang tercapai (<n>).", "Batas jumlah akun kas tercapai (<n>).", "Batas jumlah pengguna tercapai (<n>)."; penolakan peran tanpa pesan khusus -> "Ditolak: tindakan ini memerlukan peran owner/admin." (istilah peran mengikuti selisih yang belum diputuskan, bukan diubah di L-83). Gagal terhubung saat masuk -> "Gagal terhubung. Periksa koneksi internet."
 - Pesan WA ke pelanggan (dikirim staf lewat wa.me): Diterima (nomor tiket + link tracking), Selesai (siap diambil), Diambil (permintaan ulasan + link ulasan). Teks dari Pengaturan (F-16).

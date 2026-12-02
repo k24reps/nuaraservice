@@ -163,6 +163,9 @@ export const RESTORE_TABLE_MAP: Record<string, string> = {
   activity: 'activity_logs',
   taskTemplates: 'task_templates',
   taskInstances: 'task_instances',
+  // Kode lacak tiket: hanya ada di cadangan otomatis (0118); restore_org_data menyisipkannya
+  // sesudah tiket supaya QR nota yang sudah dicetak tetap hidup di database baru.
+  serviceTracking: 'service_tracking',
 };
 
 const camelToSnakeKey = (s: string) => s.replace(/[A-Z]/g, (m) => '_' + m.toLowerCase());

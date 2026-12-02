@@ -72,6 +72,11 @@ export function initErrorTracking(): void {
         // Keep volume (and cost) low by default; opt into more via env later.
         tracesSampleRate: 0,
         environment: import.meta.env.MODE,
+        sendDefaultPii: false,
+        // Kode lacak adalah kunci akses tiket, dan query string REST memuat filter (L-83): keduanya
+        // dibuang sebelum keluar dari browser (CLAUDE.md butir 10).
+        beforeSend: (event) => scrubEvent(event),
+        beforeBreadcrumb: (crumb) => scrubBreadcrumb(crumb),
       });
       setErrorReporter((err, ctx) => {
         Sentry.captureException(err, { extra: ctx as Record<string, unknown> });
@@ -82,3 +87,45 @@ export function initErrorTracking(): void {
       console.error('[Nuara] Failed to init error tracking:', e);
     });
 }
+
+// ---------------------------------------------------------------------------
+// Penyaring data pribadi untuk pelapor galat (L-83)
+
+const TRACK_CODE_SEGMENT = /\/(t\/)?[0-9A-HJKMNP-TV-Z]{10}(?=\/|$)/g;
+
+/** URL tanpa query string, fragmen, dan kode lacak di jalurnya. Teks yang bukan URL dikembalikan apa adanya. */
+export function scrubUrl(raw: string): string {
+  const cut = raw.split(/[?#]/)[0];
+  return cut.replace(TRACK_CODE_SEGMENT, (_m, t: string | undefined) => `/${t ?? ''}[kode]`);
+}
+
+interface ScrubbableEvent {
+  request?: { url?: string; query_string?: unknown; cookies?: unknown; headers?: unknown };
+  breadcrumbs?: ScrubbableCrumb[];
+}
+interface ScrubbableCrumb {
+  data?: Record<string, unknown>;
+  message?: string;
+}
+
+export function scrubBreadcrumb<T extends ScrubbableCrumb>(crumb: T): T {
+  if (!crumb.data) return crumb;
+  const data = { ...crumb.data };
+  for (const key of ['url', 'from', 'to']) {
+    if (typeof data[key] === 'string') data[key] = scrubUrl(data[key] as string);
+  }
+  return { ...crumb, data };
+}
+
+export function scrubEvent<T extends ScrubbableEvent>(event: T): T {
+  const out = { ...event };
+  if (out.request) {
+    out.request = { ...out.request, url: out.request.url ? scrubUrl(out.request.url) : out.request.url };
+    delete out.request.query_string;
+    delete out.request.cookies;
+    delete out.request.headers;
+  }
+  if (out.breadcrumbs) out.breadcrumbs = out.breadcrumbs.map(scrubBreadcrumb);
+  return out;
+}
+

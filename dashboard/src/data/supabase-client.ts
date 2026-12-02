@@ -6,6 +6,7 @@ import {
   HEALTH_IDLE_MS,
 } from '@/lib/business/realtime-timing';
 import { mapAuthError } from '@/lib/business/authError';
+import { neutralServerMessage } from '@/lib/business/serverMessage';
 import type { ServiceSummary } from '@/lib/business/dashboard';
 import type { ServiceDocKind, ServicePrintMeta } from './types';
 
@@ -168,7 +169,7 @@ export async function clockIn(args: {
     p_lat: args.lat ?? null,
     p_lng: args.lng ?? null,
   });
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(neutralServerMessage(error.message));
   return data as string;
 }
 
@@ -191,7 +192,7 @@ export async function clockOut(args: {
     p_lat: args.lat ?? null,
     p_lng: args.lng ?? null,
   });
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(neutralServerMessage(error.message));
   return Number(data ?? 0);
 }
 
@@ -208,7 +209,7 @@ export async function voidSale(saleId: string, reason: string): Promise<void> {
     p_sale_id: saleId,
     p_reason: reason,
   });
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(neutralServerMessage(error.message));
 }
 
 /**
@@ -251,30 +252,6 @@ export interface TrackServiceResult {
   publicHistory: { status: string; at: string; note?: string; internal?: boolean; terms?: unknown }[];
 }
 
-/**
- * Public, no-login service tracking via the `track_service` RPC. This RPC is
- * `security definer` and granted to `anon`, so it works for customers opening
- * the link on any device/browser — UNLIKE a direct `services` table read,
- * which RLS (`services_select` = is_org_member) blocks for anonymous visitors.
- * The RPC also returns only safe fields + internal-filtered history, store
- * contact, and warranty info (NO pricing), and is throttled server-side
- * (60/min per org). Returns null when not found.
- */
-export async function trackService(
-  orgId: string,
-  serviceNo: string,
-): Promise<TrackServiceResult | null> {
-  const c = getSupabase();
-  if (!c) throw new Error('Supabase tidak terkonfigurasi');
-  const { data, error } = await c.rpc('track_service', {
-    p_org_id: orgId,
-    p_service_no: serviceNo,
-  });
-  if (error) throw new Error(error.message);
-  const row = Array.isArray(data) ? data[0] : data;
-  return row ? toTrackResult(row as TrackRow) : null;
-}
-
 /** Batas lacak per IP terlampaui (0100). Bukan "tidak ditemukan": cukup menunggu. */
 export class TrackRateLimitedError extends Error {
   constructor() {
@@ -285,7 +262,7 @@ export class TrackRateLimitedError extends Error {
 
 /**
  * Lacak lewat kode acak per tiket (`/t/<kode>`, RPC `track_service_by_code`,
- * 0100). Bentuk hasilnya sama dengan {@link trackService}. Server membalas
+ * 0100). Satu-satunya jalur lacak publik sejak L-83 (alamat nomor urut ditutup). Server membalas
  * HTTP 429 (SQLSTATE PT429) bila IP ini melewati 30 permintaan per menit; itu
  * dilempar sebagai {@link TrackRateLimitedError} supaya halaman bisa
  * membedakannya dari kode yang tak terdaftar (nol baris → null).
@@ -298,7 +275,7 @@ export async function trackServiceByCode(code: string): Promise<TrackServiceResu
     if (status === 429 || error.code === 'PT429' || error.message === 'rate_limited') {
       throw new TrackRateLimitedError();
     }
-    throw new Error(error.message);
+    throw new Error(neutralServerMessage(error.message));
   }
   const row = Array.isArray(data) ? data[0] : data;
   return row ? toTrackResult(row as TrackRow) : null;
@@ -442,7 +419,7 @@ export async function processSale(args: {
     p_outlet_id: args.outletId,
     p_customer_id: args.customerId ?? null,
   });
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(neutralServerMessage(error.message));
   const id = data as string;
   // Nomor ditetapkan server (bisa berbeda dari usulan saat bentrok) — ambil yang tersimpan.
   const { data: row } = await c.from('sales').select('sale_no').eq('id', id).maybeSingle();
@@ -466,7 +443,7 @@ export async function adjustInventoryStock(args: {
     p_item_id: args.itemId,
     p_delta: args.delta,
   });
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(neutralServerMessage(error.message));
   return Number(data);
 }
 
@@ -492,7 +469,7 @@ export async function purchaseInventoryStock(args: {
     p_outlet_id: args.outletId,
     p_wallet_id: args.walletId,
   });
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(neutralServerMessage(error.message));
   return Number(data);
 }
 
@@ -504,7 +481,7 @@ export async function syncCustomerToServices(args: { orgId: string; customerId: 
     p_org_id: args.orgId,
     p_customer_id: args.customerId,
   });
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(neutralServerMessage(error.message));
 }
 
 /** Statistik servis per pelanggan dari SEMUA tiket (0069). */
@@ -514,7 +491,7 @@ export async function fetchCustomerServiceStats(
   const c = getSupabase();
   if (!c) throw new Error('Supabase tidak terkonfigurasi');
   const { data, error } = await c.rpc('customer_service_stats', { p_org_id: orgId });
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(neutralServerMessage(error.message));
   return ((data ?? []) as Record<string, unknown>[]).map((r) => ({
     customerId: String(r.customer_id),
     count: Number(r.services),
@@ -560,7 +537,7 @@ export async function settleService(args: {
       ? { p_refund_amount: args.refundAmount, p_refund_wallet_id: args.refundWalletId ?? null }
       : {}),
   });
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(neutralServerMessage(error.message));
 }
 
 /**
@@ -601,7 +578,7 @@ export async function cancelService(args: {
     p_fee_amount: args.feeAmount ?? 0,
     p_fee_wallet_id: args.feeWalletId ?? null,
   });
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(neutralServerMessage(error.message));
 }
 
 /**
@@ -627,7 +604,7 @@ export async function recordDownPayment(args: {
     p_amount: args.amount,
     p_outlet_id: args.outletId,
   });
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(neutralServerMessage(error.message));
 }
 
 /**
@@ -652,7 +629,7 @@ export async function correctServiceCost(args: {
     p_wallet_id: args.walletId,
     p_history: args.history,
   });
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(neutralServerMessage(error.message));
 }
 
 /**
@@ -676,7 +653,7 @@ export async function setServiceSecretRpc(args: {
     p_kind: args.kind,
     p_secret: args.secret,
   });
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(neutralServerMessage(error.message));
 }
 
 /** Baca kunci layar — server hanya mengizinkan teknisi tiket & owner/admin (0094). */
@@ -690,7 +667,7 @@ export async function getServiceSecretRpc(args: {
     p_org_id: args.orgId,
     p_service_id: args.serviceId,
   });
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(neutralServerMessage(error.message));
   const row = ((data ?? []) as { kind: 'pin' | 'pola' | 'sandi'; secret: string }[])[0];
   return row ? { kind: row.kind, secret: row.secret } : null;
 }
@@ -707,7 +684,7 @@ export async function updateServiceParts(args: {
     p_service_id: args.serviceId,
     p_spareparts: args.spareparts,
   });
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(neutralServerMessage(error.message));
 }
 
 /**
@@ -730,7 +707,7 @@ export async function addServiceModal(args: {
     p_amount: args.amount,
     p_wallet_id: args.walletId,
   });
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(neutralServerMessage(error.message));
   return data as string;
 }
 
@@ -752,7 +729,7 @@ export async function updateServiceModal(args: {
     p_amount: args.amount,
     p_wallet_id: args.walletId,
   });
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(neutralServerMessage(error.message));
 }
 
 export async function removeServiceModal(args: {
@@ -767,7 +744,7 @@ export async function removeServiceModal(args: {
     p_service_id: args.serviceId,
     p_expense_id: args.expenseId,
   });
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(neutralServerMessage(error.message));
 }
 
 /**
@@ -800,7 +777,7 @@ export async function createWarrantyClaim(args: {
     p_loss_wallet_id: args.lossWalletId,
     p_claimed_items: args.claimedItems,
   });
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(neutralServerMessage(error.message));
   return data as { id: string; serviceNo: string };
 }
 
@@ -821,7 +798,7 @@ export async function deleteFinanceEntry(args: {
     p_kind: args.kind,
     p_id: args.id,
   });
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(neutralServerMessage(error.message));
 }
 
 /**
@@ -843,7 +820,7 @@ export async function fetchServiceSummary(args: {
     p_from: args.from,
     p_to: args.to,
   });
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(neutralServerMessage(error.message));
   const r = data as Record<string, unknown>;
   return {
     total: Number(r.total),
@@ -900,7 +877,7 @@ export async function recordFinanceEntry(args: {
     p_outlet_id: args.outletId,
     p_employee_id: args.employeeId ?? null,
   });
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(neutralServerMessage(error.message));
   return data as string;
 }
 
@@ -911,7 +888,7 @@ export async function fetchPayrollOverview(
   const c = getSupabase();
   if (!c) throw new Error('Supabase tidak terkonfigurasi');
   const { data, error } = await c.rpc('payroll_overview', { p_org_id: orgId });
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(neutralServerMessage(error.message));
   return ((data ?? []) as { employee_id: string; advance_outstanding: number; last_salary: number | null }[]).map(
     (r) => ({
       employeeId: r.employee_id,
@@ -936,7 +913,7 @@ export async function setFinanceEntryEmployeeRpc(args: {
     p_id: args.id,
     p_employee_id: args.employeeId,
   });
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(neutralServerMessage(error.message));
 }
 
 /** Bayar gaji: Gaji penuh + potongan kasbon + saldo, satu transaksi (0098). */
@@ -962,7 +939,7 @@ export async function paySalaryRpc(args: {
     p_date: args.date,
     p_description: args.description,
   });
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(neutralServerMessage(error.message));
 }
 
 /** Ubah transaksi keuangan manual + rekonsiliasi saldo, satu transaksi (0071). */
@@ -988,7 +965,7 @@ export async function updateFinanceEntry(args: {
     p_wallet_id: args.walletId,
     p_description: args.description,
   });
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(neutralServerMessage(error.message));
 }
 
 /**
@@ -1006,7 +983,7 @@ export async function purgeActivityLogs(args: {
     p_org_id: args.orgId,
     p_keep_days: args.keepDays,
   });
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(neutralServerMessage(error.message));
   return Number(data ?? 0);
 }
 
@@ -1026,7 +1003,7 @@ export async function fetchServiceReceivables(args: {
     p_org_id: args.orgId,
     p_outlet_id: args.outletId,
   });
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(neutralServerMessage(error.message));
   return ((data ?? []) as Record<string, unknown>[]).map((r) => ({
     serviceId: String(r.service_id),
     serviceNo: String(r.service_no ?? ''),
@@ -1054,7 +1031,7 @@ export async function fetchServiceStageCounts(args: {
     p_to: args.to,
     p_outlet_id: args.outletId,
   });
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(neutralServerMessage(error.message));
   const out = { masuk: 0, selesai: 0, diambil: 0, dibatalkan: 0, dikembalikan: 0 };
   for (const r of (data ?? []) as { stage: string; n: number | string }[]) {
     if (r.stage in out) out[r.stage as keyof typeof out] = Number(r.n ?? 0);
@@ -1077,7 +1054,7 @@ export async function fetchCategoryProfit(args: {
     p_to: args.to,
     p_outlet_id: args.outletId,
   });
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(neutralServerMessage(error.message));
   return ((data ?? []) as Record<string, unknown>[]).map((r) => ({
     category: String(r.category ?? 'Lainnya'),
     count: Number(r.units ?? 0),
@@ -1103,7 +1080,7 @@ export async function createPurchaseOrder(args: {
     p_note: args.note,
     p_outlet_id: args.outletId,
   });
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(neutralServerMessage(error.message));
   const row = data as { id: string; poNumber: string };
   return { id: row.id, poNumber: row.poNumber };
 }
@@ -1125,7 +1102,7 @@ export async function updatePurchaseOrder(args: {
     p_lines: args.lines,
     p_note: args.note,
   });
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(neutralServerMessage(error.message));
 }
 
 export async function receiveGoodsWithFinance(args: {
@@ -1150,7 +1127,7 @@ export async function receiveGoodsWithFinance(args: {
     p_wallet_id: args.walletId,
     p_amount: args.amount,
   });
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(neutralServerMessage(error.message));
 }
 
 /**
@@ -1170,7 +1147,7 @@ export async function voidPurchaseOrder(args: {
     p_po_id: args.poId,
     p_outlet_id: args.outletId,
   });
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(neutralServerMessage(error.message));
 }
 
 /**
@@ -1196,7 +1173,7 @@ export async function transferWallet(args: {
     p_amount: args.amount,
     p_note: args.note ?? '',
   });
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(neutralServerMessage(error.message));
   return data as string;
 }
 
@@ -1219,7 +1196,7 @@ export async function updateWalletTransfer(args: {
     p_amount: args.amount,
     p_note: args.note,
   });
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(neutralServerMessage(error.message));
 }
 
 /** Batalkan transfer (0086): saldo kembali, barisnya tetap ada berstatus void. */
@@ -1235,7 +1212,7 @@ export async function voidWalletTransfer(args: {
     p_transfer_id: args.transferId,
     p_reason: args.reason ?? '',
   });
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(neutralServerMessage(error.message));
 }
 
 // ============================================================
@@ -1278,7 +1255,7 @@ export async function inviteMember(args: {
     p_role: args.role,
     p_outlet_ids: args.outletIds ?? [],
   });
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(neutralServerMessage(error.message));
   return {
     id: data.id,
     orgId: data.org_id,
@@ -1302,7 +1279,7 @@ export async function setMemberOutlets(
     p_member_id: memberId,
     p_outlet_ids: outletIds,
   });
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(neutralServerMessage(error.message));
 }
 
 /** List a member's assigned outlet ids. */
@@ -1313,7 +1290,7 @@ export async function getMemberOutlets(memberId: string): Promise<string[]> {
     .from('membership_outlets')
     .select('outlet_id')
     .eq('membership_id', memberId);
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(neutralServerMessage(error.message));
   return (data ?? []).map((r) => r.outlet_id as string);
 }
 
@@ -1331,7 +1308,7 @@ export async function getOrgMemberOutlets(
     .from('membership_outlets')
     .select('membership_id, outlet_id')
     .eq('org_id', orgId);
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(neutralServerMessage(error.message));
   const map: Record<string, string[]> = {};
   for (const r of data ?? []) {
     const mid = r.membership_id as string;
@@ -1350,7 +1327,7 @@ export async function listPendingInvites(orgId: string): Promise<PendingInvite[]
     .eq('org_id', orgId)
     .is('claimed_at', null)
     .order('created_at', { ascending: false });
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(neutralServerMessage(error.message));
   return (data ?? []).map((d) => ({
     id: d.id,
     orgId: d.org_id,
@@ -1368,7 +1345,7 @@ export async function revokeInvite(inviteId: string): Promise<void> {
   const c = getSupabase();
   if (!c) throw new Error('Supabase tidak terkonfigurasi');
   const { error } = await c.from('pending_invites').delete().eq('id', inviteId);
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(neutralServerMessage(error.message));
 }
 
 /**
@@ -1379,7 +1356,7 @@ export async function claimInvite(): Promise<string | null> {
   const c = getSupabase();
   if (!c) return null;
   const { data, error } = await c.rpc('claim_invite');
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(neutralServerMessage(error.message));
   return (data as string | null) ?? null;
 }
 
@@ -1391,7 +1368,7 @@ export async function setMemberRole(memberId: string, role: string): Promise<voi
     p_member_id: memberId,
     p_role: role,
   });
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(neutralServerMessage(error.message));
 }
 
 /** Manager deactivates a member (refuses the last active owner). */
@@ -1399,7 +1376,7 @@ export async function deactivateMember(memberId: string): Promise<void> {
   const c = getSupabase();
   if (!c) throw new Error('Supabase tidak terkonfigurasi');
   const { error } = await c.rpc('deactivate_member', { p_member_id: memberId });
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(neutralServerMessage(error.message));
 }
 
 /**
@@ -1414,7 +1391,7 @@ export async function deleteMember(memberId: string): Promise<void> {
   const c = getSupabase();
   if (!c) throw new Error('Supabase tidak terkonfigurasi');
   const { error } = await c.rpc('delete_member', { p_member_id: memberId });
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(neutralServerMessage(error.message));
 }
 
 /**
@@ -1432,7 +1409,7 @@ export async function deleteServiceTicketRpc(args: {
     p_org_id: args.orgId,
     p_service_id: args.serviceId,
   });
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(neutralServerMessage(error.message));
   return { refunded: Boolean((data as { refunded?: boolean } | null)?.refunded) };
 }
 

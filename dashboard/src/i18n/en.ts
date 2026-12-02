@@ -123,8 +123,8 @@ export const en: Dictionary = {
   'dashboard.technicianPerformance': 'Technician Performance',
   'dashboard.noPerformance': 'No data yet',
   'dashboard.noPerformanceDescription':
-    'Performance appears after a technician completes a service.',
-  'dashboard.completed': 'completed',
+    'Performance appears after a unit a technician worked on is picked up.',
+  'dashboard.completed': 'picked up',
   'dashboard.branch': 'Branch',
   'dashboard.allBranches': 'All branches',
   'dashboard.today': 'Today',
@@ -933,6 +933,7 @@ export const en: Dictionary = {
   'notify.sendWa': 'Send WhatsApp',
   'notify.message': 'Message',
   'notify.copyLink': 'Copy tracking link',
+  'notify.linkPending': 'Tracking code not loaded yet. The Received message can be sent once the link is ready.',
   'partWarranty.changed': 'The parts list changed. Reopen and set it again.',
   'partWarranty.saved': 'Parts warranty updated',
   'partWarranty.failed': 'Could not save the parts warranty',

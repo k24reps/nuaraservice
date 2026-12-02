@@ -7,6 +7,10 @@ created: 2026-06-04
 
 # 🎛️ Sidebar — "Live Diagnostic Rail"
 
+> [!warning] Nuara Dashboard: digantikan (L-47)
+> Rail diagnostik, LED kanal, dan motif "bench" sidebar FixMaster dibuang saat kerangka dipindah ke dens-ui. Kerangka Nuara (sidebar,
+> laci tablet, navigasi bawah) dijelaskan di `dashboard/AGENTS.md` bagian 4 dan IPD L-47. Catatan ini tinggal sebagai sejarah keputusan.
+
 Bagian dari [[00 - FixMaster MOC]].
 
 Sidebar bukan sekadar daftar menu, melainkan **panel kendali bench yang hidup**. Konsep terpilih: **arah B (Live Diagnostic Rail) + active-as-channel**. Sejak 7 Nov 2026 kanal dibagi tiga grup **tanpa judul** yang dipisah sambungan bertitik (lihat [[#Kanal aktif & tanda gulir (7 Nov 2026)]]).

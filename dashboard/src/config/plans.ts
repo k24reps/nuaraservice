@@ -1,15 +1,14 @@
 import type { PlanType, Role } from '@/data/types';
 
 /*
- * Sejak harga per unit (14 Nov 2026, migrasi 0101) tidak ada lagi paket yang
- * membedakan fitur atau kuota: semua toko mendapat semua modul, pengguna, dan
- * outlet. Harga tinggal di config/pricing.ts. Enum plan_type di Postgres tetap
- * ('free','standard','enterprise','trial','suspended') karena terkunci, tetapi
- * nilainya kini hanya bermakna untuk 'suspended': toko yang ditangguhkan
- * operator tidak bisa menulis apa pun.
+ * Nuara Dashboard adalah satu workshop tanpa paket atau harga (migrasi 0105): semua
+ * modul, pengguna, dan cabang tersedia. Enum plan_type di Postgres tetap ada karena
+ * warisan skema FixMaster ('free','standard','enterprise','trial','suspended'); toko
+ * Nuara dibuat 'standard', dan hanya 'suspended' yang bermakna (server menolak semua
+ * penulisan). Tidak ada jalur di aplikasi ini yang menyetelnya.
  */
 
-/** Toko ditangguhkan operator: server menolak semua penulisan. */
+/** Toko berstatus 'suspended': server menolak semua penulisan. */
 export function isSuspended(plan: PlanType | null | undefined): boolean {
   return plan === 'suspended';
 }

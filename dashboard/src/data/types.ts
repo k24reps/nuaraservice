@@ -42,7 +42,7 @@ export interface Organization {
    * `src/data/storage.ts`. Null = no logo (initial-letter fallback shown).
    */
   logoDataUrl: string | null;
-  servicePrefix: string; // e.g. "FM"
+  servicePrefix: string; // e.g. "NS"
   /** Sejak 0101 hanya bermakna untuk 'suspended'; lihat config/plans.ts. */
   planType: PlanType;
   trialStartedAt: ISODateTime | null;

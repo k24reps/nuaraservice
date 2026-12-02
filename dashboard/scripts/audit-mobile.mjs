@@ -113,16 +113,19 @@ for (const w of WIDTHS) {
   const page = await browser.newPage({
     viewport: { width: w, height: 900 }, deviceScaleFactor: 2, hasTouch: true, isMobile: MOBILE,
   });
-  await page.goto(`${BASE}/demo`, { waitUntil: 'networkidle' });
-  await page.evaluate(() => {
-    localStorage.setItem('fixmaster-theme', 'dark');
-    document.documentElement.setAttribute('data-theme', 'dark');
-  });
+  // Nuara hanya bertema terang (DBD P9.5); probe FixMaster lama memaksa tema gelap di sini (dibuang L-83).
   await page.goto(`${BASE}/demo`, { waitUntil: 'networkidle' });
   await page.waitForSelector('a[href="/services"]', { timeout: 20000 });
   await page.waitForTimeout(500);
   for (const p of PAGES) {
     await gotoInApp(page, p, w);
+    // Tunggu tautan menu halaman itu aktif: dulu 800 ms saja, dan sekali-sekali /services terukur
+    // dengan isi Beranda yang belum berganti (audit 2 Des 2026). Tab Pengaturan tak punya tautan menu.
+    if (!p.includes('?')) {
+      await page
+        .waitForFunction((path) => !!document.querySelector(`a[href="${path}"][aria-current="page"]`), p, { timeout: 5000 })
+        .catch(() => console.log(`${w} ${p.padEnd(12)} (tautan aktif tak terlihat, diukur setelah jeda)`));
+    }
     await page.waitForTimeout(800);
     const r = await page.evaluate(probe);
     rows.push({ w, page: p, ...r });

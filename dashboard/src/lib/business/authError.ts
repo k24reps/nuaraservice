@@ -11,7 +11,7 @@ const RULES: { match: RegExp; msg: string }[] = [
   { match: /password should be at least|weak.?password/i, msg: 'Password terlalu lemah: minimal 8 karakter, kombinasi huruf & angka.' },
   { match: /rate limit|only request this after|too many requests/i, msg: 'Terlalu banyak percobaan. Coba lagi beberapa saat.' },
   { match: /unable to validate email|invalid email|email address.*invalid/i, msg: 'Format email tidak valid.' },
-  { match: /failed to fetch|networkerror|fetch failed|network request failed/i, msg: 'Gagal terhubung. Periksa koneksi internetmu.' },
+  { match: /failed to fetch|networkerror|fetch failed|network request failed/i, msg: 'Gagal terhubung. Periksa koneksi internet.' },
   { match: /new password should be different/i, msg: 'Password baru harus berbeda dari yang lama.' },
 ];
 

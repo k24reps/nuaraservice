@@ -182,23 +182,16 @@ d('Tier 2 — restore_org_data (owner-only + anti lintas-tenant)', () => {
   });
 });
 
-d('Tier 2 — track_service (publik, anon) membocorkan hanya field aman', () => {
-  it('anon BISA melihat status tapi TIDAK melihat history internal', async () => {
+d('Tier 2 — halaman lacak publik hanya lewat kode acak (0118, P31.2)', () => {
+  it('anon TIDAK bisa membuka alamat nomor urut (track_service): nomor tiket bisa ditebak', async () => {
+    // Isi payload yang aman (tanpa catatan internal, harga, nama staf) dibuktikan untuk jalur kode
+    // di tier3u (track_service_by_code); jalur nomor ditutup seluruhnya sejak 0118.
     const anon = makeAnon();
-    const { data, error } = await anon.rpc('track_service', {
+    const { error } = await anon.rpc('track_service', {
       p_org_id: ctx.orgA,
       p_service_no: ctx.serviceANo,
     });
-    expect(error).toBeNull();
-    expect(Array.isArray(data)).toBe(true);
-    const row = (data as Array<{ public_history: unknown; device: string }>)[0];
-    expect(row).toBeTruthy();
-    const serialized = JSON.stringify(row.public_history);
-    expect(serialized).not.toContain('CATATAN-RAHASIA-INTERNAL'); // internal disaring
-    // 0060: garansi per sparepart ikut dikirim, tapi hanya nama + tanggal — tanpa harga.
-    expect(Array.isArray((row as unknown as { part_warranties: unknown }).part_warranties)).toBe(true);
-    const whole = JSON.stringify(row);
-    expect(whole).not.toMatch(/costPrice|sellPrice|cost_price|sell_price|final_cost/);
+    expect(error).not.toBeNull();
   });
 
   it('anon TIDAK bisa SELECT tabel services langsung', async () => {
@@ -216,8 +209,8 @@ d('Tier 2 — track_service (publik, anon) membocorkan hanya field aman', () => 
  * PUBLIC. Jadi kesalahan ini bisa terulang di migrasi mana pun — berkas ini
  * penjaganya.
  *
- * check_rate_limit adalah satu-satunya pengaman track_service terhadap penebakan
- * nomor servis yang berurutan. Sebelum 0082, anon bisa mengosongkan bucket
+ * check_rate_limit adalah pengaman RPC lacak publik terhadap penebakan (dulu juga nomor
+ * servis berurutan lewat track_service, yang ditutup sejak 0118). Sebelum 0082, anon bisa mengosongkan bucket
  * sebuah toko dengan jendela waktu negatif. Terbukti di replika self-host yang
  * ACL-nya identik dengan produksi: `200 true`.
  */
@@ -238,15 +231,21 @@ d('Tier 2 — fungsi pembantu internal tertutup bagi anon', () => {
     expect(error).not.toBeNull();
   });
 
-  it('track_service TETAP bisa dipanggil anon — ia memanggil pembatasnya dari dalam', async () => {
-    // Perbaikan ini tidak boleh mematikan halaman pelacakan pelanggan:
-    // track_service SECURITY DEFINER, jadi ia memanggil check_rate_limit
-    // dengan hak pemiliknya, bukan hak anon.
+  it('track_service_by_code TETAP bisa dipanggil anon — ia memanggil pembatasnya dari dalam', async () => {
+    // Perbaikan ini tidak boleh mematikan halaman pelacakan pelanggan: RPC kode lacak
+    // SECURITY DEFINER, jadi ia memanggil check_rate_limit dengan hak pemiliknya, bukan hak anon.
+    // (Alamat nomor urut, track_service, ditutup sejak 0118.)
     const anon = makeAnon();
-    const { error } = await anon.rpc('track_service', {
-      p_org_id: ctx.orgA,
-      p_service_no: ctx.serviceANo,
-    });
+    const { error } = await anon.rpc('track_service_by_code', { p_code: 'ABCDEFGHJK' });
     expect(error).toBeNull();
+  });
+
+  it('anon TIDAK bisa menulis Log Aktivitas lewat fm_log (0118)', async () => {
+    const anon = makeAnon();
+    const { error } = await anon.rpc('fm_log', {
+      p_org_id: ctx.orgA, p_action: 'service.delete', p_entity_type: 'service', p_entity_id: 'x',
+      p_label: 'palsu', p_meta: {}, p_outlet_id: null,
+    });
+    expect(error).not.toBeNull();
   });
 });

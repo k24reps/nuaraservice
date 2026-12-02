@@ -1,5 +1,5 @@
 // ============================================================
-// FixMaster — Edge Function: auto-backup
+// Nuara Dashboard (dari FixMaster) — Edge Function: auto-backup
 //
 // Membuat snapshot JSON penuh untuk SETIAP organisasi aktif, mengunggahnya ke
 // bucket privat `org-backups`, memangkas riwayat ke RETENTION berkas terbaru,
@@ -20,6 +20,7 @@
 // ============================================================
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { isLastPage, pageRange, withServicePhones } from '../_shared/backupRows.ts';
 
 /** Versi format berkas — harus sama dengan BACKUP_VERSION di src/lib/business/backup.ts. */
 const BACKUP_VERSION = 1;
@@ -55,6 +56,15 @@ const TABLE_TO_COLLECTION: Record<string, string> = {
   activity_logs: 'activity',
   task_templates: 'taskTemplates',
   task_instances: 'taskInstances',
+};
+
+/**
+ * Tabel tanpa kolom `deleted_at` dan tanpa `id` yang ikut dicadangkan (L-83, migrasi 0118):
+ * `service_tracking` membawa kode lacak tiket supaya QR di nota yang sudah dicetak tetap hidup
+ * sesudah pemulihan ke database baru. Kuncinya untuk urutan halaman = `service_id`.
+ */
+const EXTRA_TABLES: Record<string, string> = {
+  service_tracking: 'serviceTracking',
 };
 
 const snakeToCamel = (s: string) => s.replace(/_([a-z])/g, (_m, c) => c.toUpperCase());
@@ -135,16 +145,33 @@ Deno.serve(async (req) => {
 
     try {
       // ---- 1) Kumpulkan seluruh koleksi ----
+      // Dibaca per halaman: PostgREST memotong satu permintaan di `max_rows` (1000) tanpa galat,
+      // dan cadangan yang terpotong diam-diam lebih buruk daripada tidak ada cadangan.
+      const readAll = async (table: string, key: string, softDelete: boolean) => {
+        const rows: Record<string, unknown>[] = [];
+        for (let page = 0; ; page += 1) {
+          const [from, to] = pageRange(page);
+          let q = admin.from(table).select('*').eq('org_id', orgId).order(key).range(from, to);
+          if (softDelete) q = q.is('deleted_at', null);
+          const { data, error } = await q;
+          if (error) throw new Error(`${table}: ${error.message}`);
+          rows.push(...((data ?? []) as Record<string, unknown>[]));
+          if (isLastPage(data?.length ?? 0)) return rows;
+        }
+      };
+
       const collections: Record<string, unknown[]> = {};
       for (const [table, collection] of Object.entries(TABLE_TO_COLLECTION)) {
-        const { data, error } = await admin
-          .from(table)
-          .select('*')
-          .eq('org_id', orgId)
-          .is('deleted_at', null);
-        if (error) throw new Error(`${table}: ${error.message}`);
-        collections[collection] = (data ?? []).map(fromRow);
-        recordCount += data?.length ?? 0;
+        let data = await readAll(table, 'id', true);
+        // Nomor WA tiket ada di service_contacts (0106), bukan di kolom tiket.
+        if (table === 'services') data = withServicePhones(data, await readAll('service_contacts', 'service_id', false) as { service_id: unknown; phone: unknown }[]);
+        collections[collection] = data.map(fromRow);
+        recordCount += data.length;
+      }
+      for (const [table, collection] of Object.entries(EXTRA_TABLES)) {
+        const data = await readAll(table, 'service_id', false);
+        collections[collection] = data.map(fromRow);
+        recordCount += data.length;
       }
 
       // ---- 2) Rakit berkas dalam format BackupFile v1 ----

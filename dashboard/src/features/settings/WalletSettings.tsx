@@ -241,8 +241,9 @@ function WalletRow({ wallet, outletLabel, outlets }: { wallet: Wallet; outletLab
     if (!name.trim()) return toast.error(t('settingsPage.namaWalletWajibDiisi'));
     setBusy(true);
     try {
-      await repository.put('wallets', {
-        ...wallet,
+      // Hanya kolom yang diubah (L-83): upsert baris penuh membawa saldo dari salinan layar yang bisa
+      // basi, dan server menolak perubahan saldo di luar transaksi (0118).
+      await repository.patch('wallets', wallet.id, {
         name: name.trim(),
         // Cabang & tunai bisa diatur belakangan — wallet lama lahir "Bersama".
         outletId: outletId || null,

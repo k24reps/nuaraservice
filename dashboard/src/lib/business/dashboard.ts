@@ -13,6 +13,7 @@ import {
   visibleServices,
   followUpReason,
   netCost,
+  PICKUP_NOTE,
 } from './services';
 import { isLinkUnsent } from './waLog';
 import { operatingIncomes, operatingExpenses } from './finance';
@@ -57,21 +58,23 @@ export interface TechStat {
   /** technicianId, atau nama untuk tiket lama tanpa id. */
   key: string;
   name: string;
+  /** Unit yang DIAMBIL dalam periode (P30.1, L-83); nama field tetap supaya bentuk RPC tak berubah. */
   completed: number;
-  /** Biaya final tiket yang sudah Lunas saja. */
+  /** Nilai servis (biaya final - diskon) unit yang diambil. Teknisi menerima 0 dari server (0118). */
   revenue: number;
 }
 
-/** Waktu tiket selesai dikerjakan: entri riwayat Selesai/Lunas pertama. */
-function completedAt(s: Service): number {
-  const entry = (s.history ?? []).find((h) => h.status === 'selesai' || h.status === 'lunas');
-  return Date.parse(entry?.at ?? s.updatedAt);
+/** Waktu unit diambil: `pickedUpAt`, selain itu entri riwayat penanda ambil terakhir, selain itu `updatedAt`. */
+function pickedUpAtMs(s: Service): number {
+  const entry = [...(s.history ?? [])].reverse().find((h) => h.status === 'edit' && h.note === PICKUP_NOTE);
+  return Date.parse(s.pickedUpAt ?? entry?.at ?? s.updatedAt);
 }
 
 /**
- * Tiket yang selesai dikerjakan dalam [fromISO, toISO), per teknisi. Klaim
- * garansi tidak dihitung (kerja ulang, bukan pekerjaan baru). Cermin dari
- * `service_summary` (0063) untuk mode lokal/demo.
+ * Unit yang DIAMBIL dalam [fromISO, toISO), per teknisi: himpunan yang sama dengan Performa Teknisi di
+ * Laporan (L-80) dan `category_profit`, supaya Beranda dan Laporan menyebut satu angka (P30.1). Klaim
+ * garansi tidak dihitung (kerja ulang, bukan pekerjaan baru). Cermin `service_summary` (0118) untuk mode
+ * lokal/demo.
  */
 export function technicianLeaderboard(services: Service[], fromISO: string, toISO: string): TechStat[] {
   const from = Date.parse(fromISO);
@@ -80,14 +83,15 @@ export function technicianLeaderboard(services: Service[], fromISO: string, toIS
   for (const s of services) {
     if (!s.technicianName || s.warrantyClaimOf) continue;
     if (s.status !== 'selesai' && s.status !== 'lunas') continue;
-    const at = completedAt(s);
+    if (!s.pickedUp) continue;
+    const at = pickedUpAtMs(s);
     if (!(at >= from && at < to)) continue;
     const key = s.technicianId ?? s.technicianName;
     const cur = map.get(key) ?? { key, name: s.technicianName, completed: 0, revenue: 0, at };
     // Nama terbaru menang bila teknisi berganti nama.
     if (at >= cur.at) Object.assign(cur, { name: s.technicianName, at });
     cur.completed += 1;
-    if (s.status === 'lunas') cur.revenue += netCost(s);
+    cur.revenue += netCost(s);
     map.set(key, cur);
   }
   return [...map.values()]

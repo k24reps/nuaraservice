@@ -1,6 +1,6 @@
 # Log Wawancara - Dashboard Nuara Service
 
-> Status: selesai | Putaran terakhir selesai: P30 (2026-12-01, Laporan L-80; P19 sampai P29 per langkah L-71 sampai L-79) | Pertanyaan dijawab: 319 (222 sampai 2026-11-04 + 8 di P13 + 5 di P14 + 4 di P15 + 2 di P16 + 3 di P17 + 44 di P18 + 3 di P19 + 3 di P20 + 3 di P21 + 3 di P22 + 4 di P23 + 1 di P24 + 2 di P25 + 2 di P26 + 3 di P27 + 2 di P28 + 3 di P29 + 2 di P30) | Sumber terserah: 16, semuanya sudah disetujui atau diubah user; [ASUMSI] tersisa: 0 | Diperbarui: 2026-12-01
+> Status: selesai | Putaran terakhir selesai: P31 (2026-12-02, perbaikan hasil audit L-83; P19 sampai P30 per langkah L-71 sampai L-80) | Pertanyaan dijawab: 323 (222 sampai 2026-11-04 + 8 di P13 + 5 di P14 + 4 di P15 + 2 di P16 + 3 di P17 + 44 di P18 + 3 di P19 + 3 di P20 + 3 di P21 + 3 di P22 + 4 di P23 + 1 di P24 + 2 di P25 + 2 di P26 + 3 di P27 + 2 di P28 + 3 di P29 + 2 di P30 + 4 di P31) | Sumber terserah: 16, semuanya sudah disetujui atau diubah user; [ASUMSI] tersisa: 0 | Diperbarui: 2026-12-02
 <!-- Status: berjalan -> siap-tulis (P12 dikonfirmasi) -> selesai (dokumen ditulis).
 Sumber: user = dipilih atau diketik user (termasuk memilih opsi Rekomendasi);
 terserah = user menyerahkan, AI memakai rekomendasi -> [ASUMSI];
@@ -284,6 +284,10 @@ Konteks repo (Fase 1): landing page statis di root (index.html, style.css, scrip
 | P29.3 | L-79 pemecahan langkah | Satu langkah: database, jadwal di Pengaturan > Tim, tombol absen, dan rekap Pemilik | user | IPD L-79 |
 | P30.1 | L-80 angka Beranda | Setelah simulasi (HP Pak Budi Rp450.000, Selesai 28 Nov, Diambil 3 Des): Beranda ikut aturan Diambil, sama dengan Laporan; satu angka di seluruh aplikasi, laba servis tak naik di hari tiket selesai sampai unit diambil | user | PRD F-12.2; AFD F-12; IPD L-80 |
 | P30.2 | L-80 kartu Unit Menunggu Diambil | Setelah simulasi (NS-0031 Printer Bu Rina dibatalkan 20 Nov, masih di rak; NS-0042 HP Pak Budi Selesai belum diambil): tetap memuat keduanya, tiket batal berstatus "Belum dikembalikan" | user | AFD F-12; IPD L-80 |
+| P31.1 | L-83 laba dan modal di server | Audit 2 Des: server mengirim laba dan modal ke Admin dan Teknisi, hanya layar yang menyembunyikan. Setelah simulasi (HP Pak Budi biaya Rp450.000, modal LCD Rp300.000): hanya Pemilik yang menerima laba Rp150.000; Admin Sari tetap melihat unit diambil dan uang masuk; Teknisi Rizal di papan Performa hanya jumlah unit. Harga modal di baris sparepart tiket tetap terbaca (utang teknis) | user | PRD 4, F-12.1; IPD L-83; migrasi 0118 |
+| P31.2 | L-83 alamat link lacak | Setelah simulasi (QR nota Pak Budi): link berbentuk lacak.nuaraservice.my.id/<kode> (PRD F-04.1), link app.../t/<kode> tetap terbuka, alamat nomor urut /track?org=&no= dihapus (pemegang nota NS-0001 tak bisa membuka NS-0002); sebelum DNS lacak di L-44, QR memakai app.../t/<kode> | user | PRD F-04.1; AFD F-04, S-07; IPD L-83, L-44; migrasi 0118 |
+| P31.3 | L-83 status langkah Fase C | Langkah L-71b sampai L-81 tetap [x]; bukti di Supabase Nuara (tier3m sampai tier3y dan uji keadaan akhir) menjadi syarat selesai L-44; kepala Fase C menyebut bahwa bagian server baru dibuktikan di PostgreSQL 16 lokal | user | IPD Fase C, L-44 |
+| P31.4 | L-83 commit | Perbaikan dicatat sebagai L-83, commit "L-83: ..." lalu push ke branch kerja setelah build, test, lint, simulasi, dan probe UI lolos | user | IPD L-83 |
 
 ## Perubahan (mode update)
 | Tanggal | Kode | Perubahan | Jawaban | Dokumen terdampak |
@@ -322,3 +326,4 @@ Konteks repo (Fase 1): landing page statis di root (index.html, style.css, scrip
 | 2026-12-01 | A32 (P28) | L-78: nomor WA di nota berbentuk lokal; teks privasi blok berjudul PRIVASI di bawah S&K | wawancara P28 | IPD L-78; AFD F-06; PRD F-06.2 |
 | 2026-12-01 | A33 (P29) | L-79: koordinat absen lama dihapus setelah dikonversi jadi jarak; hari libur atau tanpa jadwal tak pernah terlambat; satu langkah | wawancara P29 | IPD L-79; AFD F-10; PRD F-10.2, F-10.4 |
 | 2026-12-01 | A34 (P30) | L-80: Beranda ikut aturan Diambil; kartu Unit Menunggu Diambil memuat tiket batal sebagai "Belum dikembalikan" | wawancara P30 | IPD L-80; AFD F-12; PRD F-12.2 |
+| 2026-12-02 | A35 (P31) | L-83 (perbaikan hasil audit): laba dan modal hanya Pemilik di server; link lacak hanya kode, di host lacak.nuaraservice.my.id, alamat nomor urut dihapus; langkah Fase C tetap [x] dengan bukti Supabase sebagai syarat L-44 | wawancara P31 | IPD L-83, L-44; PRD 4, F-04.1, F-12.1; AFD F-04, S-07; TRD 5 |

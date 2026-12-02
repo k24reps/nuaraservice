@@ -45,7 +45,8 @@ const svc = (over: Partial<Service>): Service =>
     ...over,
   }) as unknown as Service;
 
-const html = (s: Service) => serviceReceiptDoc(s, org, 'https://app.test').body;
+// Nota dengan kode lacak (0100); tanpa kode nota tak memuat blok lacak (L-83).
+const html = (s: Service) => serviceReceiptDoc(s, org, 'https://app.test', [], { trackCode: '7K3M9QXR2D' }).body;
 const text = (body: string) => {
   const el = document.createElement('div');
   el.innerHTML = body;
@@ -278,12 +279,12 @@ describe('serviceReceiptDoc: setelan toko', () => {
   const withReceipt = (receipt: Record<string, unknown>, extra: Record<string, unknown> = {}) =>
     ({ ...org, settings: { receipt, ...extra } }) as unknown as Organization;
   const docWith = (receipt: Record<string, unknown>, s: Service = svc({ technicianName: 'Rudi' })) =>
-    serviceReceiptDoc(s, withReceipt(receipt), 'https://app.test');
+    serviceReceiptDoc(s, withReceipt(receipt), 'https://app.test', [], { trackCode: '7K3M9QXR2D' });
 
   it('tanpa setelan: kertas sama seperti sebelum fitur ada (QR, URL, IMEI; tanpa teknisi atau jam)', () => {
-    const doc = serviceReceiptDoc(svc({ technicianName: 'Rudi' }), org, 'https://app.test');
+    const doc = serviceReceiptDoc(svc({ technicianName: 'Rudi' }), org, 'https://app.test', [], { trackCode: '7K3M9QXR2D' });
     expect(doc.body).toContain('<svg');
-    expect(text(doc.body)).toContain('app.test/track?org=org-1&no=FM-0123');
+    expect(text(doc.body)).toContain('app.test/t/7K3M9QXR2D');
     expect(text(doc.body)).toContain('IMEI/SN');
     expect(text(doc.body)).not.toContain('Teknisi');
     expect(doc.date).not.toMatch(/\d{2}:\d{2}/);
@@ -298,7 +299,7 @@ describe('serviceReceiptDoc: setelan toko', () => {
     expect(doc.body).not.toContain('<svg');
     expect(text(doc.body)).toContain('Cek status & garansi di:');
     expect(text(doc.body)).not.toContain('Pindai');
-    expect(text(doc.body)).toContain('app.test/track?org=org-1&no=FM-0123');
+    expect(text(doc.body)).toContain('app.test/t/7K3M9QXR2D');
   });
 
   it('alamat lacak dimatikan: QR tetap, tak ada teks tautan', () => {
@@ -443,6 +444,7 @@ describe('serviceReceiptDoc: kode lacak dan cetak ulang (0100)', () => {
   const now = new Date(2026, 10, 12, 9, 5); // 12 Nov 2026 09:05 lokal
   const doc = (s: Service, opts: Parameters<typeof serviceReceiptDoc>[4]) =>
     serviceReceiptDoc(s, org, 'https://app.test', [], opts);
+  const withCode = { trackCode: '7K3M9QXR2D' };
 
   it('kode lacak: alamat pendek tercetak tanpa skema, tanpa nomor tiket maupun id toko', () => {
     const t = text(doc(svc({}), { trackCode: '7K3M9QXR2D' }).body);
@@ -451,14 +453,22 @@ describe('serviceReceiptDoc: kode lacak dan cetak ulang (0100)', () => {
     expect(t).not.toContain('org=');
   });
 
-  it('tanpa kode (0100 belum diterapkan): alamat lama, juga tanpa skema', () => {
-    const t = text(doc(svc({}), {}).body);
-    expect(t).toContain('app.test/track?org=org-1&no=FM-0123');
-    expect(t).not.toContain('https://');
+  it('tanpa kode (L-83): tanpa QR dan tanpa alamat lacak, bukan alamat nomor urut', () => {
+    const d = doc(svc({}), {});
+    expect(d.body).not.toContain('<svg');
+    expect(text(d.body)).not.toContain('/track');
+    expect(text(d.body)).not.toContain('org=');
+    expect(text(d.body)).not.toContain('Cek status');
+  });
+
+  it('host lacak: alamat <host lacak>/<kode> tanpa skema', () => {
+    const t = text(doc(svc({}), { trackCode: '7K3M9QXR2D', trackOrigin: 'https://lacak.nuaraservice.my.id' }).body);
+    expect(t).toContain('lacak.nuaraservice.my.id/7K3M9QXR2D');
+    expect(t).not.toContain('/t/');
   });
 
   it('cetak ulang: kotak CETAK ULANG berisi jam cetak, paling atas di isi nota', () => {
-    const body = doc(svc({}), { reprint: true, now }).body;
+    const body = doc(svc({}), { ...withCode, reprint: true, now }).body;
     expect(body).toContain('class="reprint"');
     expect(text(body)).toContain('CETAK ULANG');
     expect(text(body)).toContain('12 Nov 2026 09:05');
@@ -523,16 +533,12 @@ describe('serviceReceiptDoc: blok lacak ringkas, QR besar di tengah', () => {
     expect(Number(svg?.getAttribute('width'))).toBeLessThanOrEqual(paperSpec(58).contentPx);
   });
 
-  it('alamat lama yang panjang tetap muat selebar isi 58 mm', () => {
-    const svg = trackOf(58, null)?.querySelector('svg');
-    expect(Number(svg?.getAttribute('width'))).toBeLessThanOrEqual(paperSpec(58).contentPx);
+  it('tanpa kode lacak (L-83): tak ada blok lacak, bukan alamat nomor urut', () => {
+    expect(trackOf(58, null)).toBeNull();
   });
 
-  it('alamat lacak punya titik patah setelah "/" dan sebelum "?"/"&": kode tak dibelah', () => {
+  it('alamat lacak punya titik patah setelah "/": kode tak dibelah', () => {
     expect(trackOf()?.querySelector('.track-url')?.innerHTML).toBe('app.test/<wbr>t/<wbr>7K3M9QXR2D');
-    expect(trackOf(58, null)?.querySelector('.track-url')?.innerHTML).toBe(
-      'app.test/<wbr>track<wbr>?org=org-1<wbr>&amp;no=FM-0123',
-    );
   });
 });
 
@@ -589,7 +595,7 @@ describe('serviceReceiptDoc: Syarat & Ketentuan', () => {
   it('kalimat di bawah QR menyebut S&K; QR mati: ajakan membuka alamat', () => {
     expect(text(body(svc({}), { terms }))).toContain('Pindai untuk cek status, garansi & S&K');
     const noQr = { ...org, settings: { receipt: { showQr: false } } } as unknown as Organization;
-    const t = text(serviceReceiptDoc(svc({}), noQr, 'https://app.test', [], { terms }).body);
+    const t = text(serviceReceiptDoc(svc({}), noQr, 'https://app.test', [], { terms, trackCode: '7K3M9QXR2D' }).body);
     expect(t).toContain('Cek status, garansi & S&K di:');
   });
 

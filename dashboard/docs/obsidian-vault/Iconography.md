@@ -7,6 +7,10 @@ created: 2026-06-04
 
 # 🔣 Iconography
 
+> [!warning] Nuara Dashboard: digantikan (L-68)
+> Komponen `Icon` (`src/components/ui/Icon.tsx`, Phosphor) sudah dihapus. Nuara memakai `lucide-react` di semua UI; satu-satunya
+> Phosphor yang tersisa adalah logo WhatsApp (`components/dens/whatsapp-icon.tsx`). Catatan ini tinggal sebagai sejarah keputusan.
+
 Bagian dari [[00 - FixMaster MOC]].
 
 ## Migrasi: Font Awesome → Phosphor

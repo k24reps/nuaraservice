@@ -3,7 +3,8 @@
   "trailingSlash": false,
   "rewrites": [
     {
-      "source": "/track",
+      "source": "/:path*",
+      "has": [{ "type": "host", "value": "lacak.nuaraservice.my.id" }],
       "destination": "/index.html"
     },
     {

@@ -1,6 +1,6 @@
 # TRD (Technical Requirements Document) - Nuara Dashboard
 
-> Versi: 0.7 | Diperbarui: 2026-11-21 | Merujuk: PRD.md, IPD.md, `dashboard/AGENTS.md`
+> Versi: 0.8 | Diperbarui: 2026-12-02 | Merujuk: PRD.md, IPD.md, `dashboard/AGENTS.md`
 <!-- Proyek existing: landing page statis di root repo tetap apa adanya. Dashboard ada di folder dashboard/.
 Versi 0.2 (Next.js + Drizzle, dibangun dari nol) dibatalkan 2026-11-21 (wawancara P13): dasar kode diganti salinan FixMaster. Isi versi 0.2 ada di riwayat git (commit 215e799). -->
 
@@ -11,7 +11,7 @@ Versi 0.2 (Next.js + Drizzle, dibangun dari nol) dibatalkan 2026-11-21 (wawancar
 | Frontend | Vite + React + TypeScript, react-router, Zustand, TanStack Query | Vite 8, React 19 | Bawaan FixMaster; SPA tanpa server sendiri. |
 | UI | Halaman lama: CSS Modules + token FixMaster. Halaman yang dipindah (Fase B): Tailwind CSS + komponen dens-ui v0.2.0 (`radix-ui`, `class-variance-authority`, `tailwind-merge`, `lucide-react`) di `src/components/dens/`, ditambah `sonner`, `vaul`, `cmdk`; font Figtree (`@fontsource-variable/figtree`) + JetBrains Mono; tema `src/styles/nuara-theme.css` dengan warna DBD | Tailwind 4 | Keputusan Pemilik (P13.3, P13.7, P14): dens-ui, warna Nuara, dipindah per halaman. |
 | Backend | Supabase: Postgres + RLS per `org_id`, RPC `security definer` untuk operasi uang dan stok, Edge Functions (Deno) untuk backup | Postgres 17 | Bawaan FixMaster; aturan akses ditegakkan database, bukan hanya UI. |
-| Database | Proyek Supabase milik Nuara, region Singapura; migrasi `dashboard/supabase/migrations/` 0001 s.d. 0105 | - | 0105 khusus Nuara: satu toko, tanpa saldo unit (P13.5). |
+| Database | Proyek Supabase milik Nuara, region Singapura; migrasi `dashboard/supabase/migrations/` 0001 s.d. 0118 | - | 0105 khusus Nuara: satu toko, tanpa saldo unit (P13.5). 0106 sampai 0117: Fase C (L-71b sampai L-81). 0118: perbaikan hasil audit (L-83). |
 | Auth | Supabase Auth email + password; staf bergabung lewat undangan email Pemilik. Login PIN karyawan hanya ada di mode lokal tanpa Supabase dan tidak dipakai di Nuara (mode cloud) | - | Bawaan FixMaster. Diputuskan 2026-11-26 (P18.6): tetap email dan undangan, bukan username tanpa email seperti PRD awal. |
 | Hosting | Vercel paket Hobby, proyek kedua, Root Directory `dashboard/` | - | Sudah dipakai landing page; risiko Hobby di bagian 9. |
 | Pihak ketiga | Supabase Realtime (`postgres_changes`), WhatsApp `wa.me`, Sentry (opsional, aktif bila DSN diisi), Vercel Web Analytics, Resend untuk email backup (opsional) | - | Semua punya paket gratis; tanpa API WhatsApp berbayar. |
@@ -24,7 +24,7 @@ SPA statis di Vercel. Browser memakai `@supabase/supabase-js` dengan kunci publi
 - Lapisan data: pola repository (`src/data/`). `useCollection('<koleksi>')` untuk baca, `repository` untuk tulis. Adapter Supabase dipakai bila env Supabase diisi; tanpa env, adapter IndexedDB di browser (mode lokal untuk pengembangan).
 - Realtime: langganan `postgres_changes` per tabel organisasi; cache TanStack Query diinvalidasi saat ada perubahan.
 - Satu toko: skema tetap multi-organisasi (tidak dibongkar, P13.5), tetapi `create_organization` menolak toko kedua (0105). Akun pertama yang menyelesaikan wizard menjadi Pemilik.
-- Tracking pelanggan: rute publik `/t/<kode>` (kode acak per tiket, migrasi 0100) dan `/track`, dilayani host yang sama dengan dashboard, lewat RPC `track_service_by_code` yang bisa dipanggil anon dengan kolom terbatas.
+- Tracking pelanggan: host `lacak.nuaraservice.my.id` (`VITE_TRACK_ORIGIN`, PRD F-04.1) dengan alamat `/<kode>`; di host itu router hanya memuat halaman lacak dan jalur lain dijawab link tidak aktif (`src/lib/trackHost.ts`, `src/app/router.tsx`, rewrite host di `vercel.json`). Host dashboard tetap melayani `/t/<kode>` (kode acak per tiket, migrasi 0100). Satu-satunya RPC lacak publik adalah `track_service_by_code` (kolom terbatas, 0114); alamat nomor urut `/track?org=&no=` dan RPC `track_service` ditutup di 0118 (P31.2).
 - Backup: `auto-backup` (pg_cron harian) menyimpan salinan JSON per toko di Storage; `backup-email` (pg_cron Senin) mengirim tautan unduh ke Pemilik bila Resend diisi.
 - Toast: helper `src/stores/toast.ts` (`toast.success/error/warning/info`) meneruskan ke sonner; `<AppToaster />` dirender lewat portal ke body (P15.2).
 - Tema: hanya terang; `data-theme="light"` di index.html (P14.1).
@@ -58,8 +58,8 @@ dashboard/
     styles/               # app.css (pintu masuk), base.css, layout-tokens.css, nuara-theme.css, dens-base.css
     stores/ hooks/ i18n/ config/
     dev/                  # data contoh, DevSandbox (/demo), ComponentShowcase (/dev/komponen), AuthPreview (/dev/layar); hanya dev
-  supabase/migrations/    # 0001 s.d. 0105
-  supabase/functions/     # auto-backup, backup-email, health
+  supabase/migrations/    # 0001 s.d. 0118
+  supabase/functions/     # auto-backup, backup-email, health; _shared/ (logika murni, diuji Vitest)
   tests/integration/      # tes RLS/RPC ke staging Supabase Nuara
   scripts/                # foto Playwright, probe audit-*, render-nuara-icons.sh
   docs/obsidian-vault/    # pengetahuan teknis warisan FixMaster
@@ -73,7 +73,10 @@ Aturan lengkap di `dashboard/AGENTS.md` bagian 4. Ringkasnya: TypeScript `strict
 - Akses data: RLS aktif di semua tabel organisasi; peran (owner, admin, karyawan) dibaca dari `memberships` di dalam kebijakan RLS dan RPC, bukan dari JWT. Operasi uang dan stok lewat RPC yang memeriksa peran dan mengunci baris.
 - Kunci di browser hanya kunci publik Supabase. Kunci `service_role` hanya untuk Edge Function dan runner tes integrasi; tidak pernah diberi prefix `VITE_`.
 - Satu toko: `create_organization` (0105) mengunci tabel lalu menolak toko kedua.
-- Permukaan anon: `track_service`, `track_service_by_code`, `check_rate_limit`. RPC lead demo ditutup (0105).
+- Permukaan anon: hanya `track_service_by_code`. `check_rate_limit` dicabut di 0039/0082; `track_service` (alamat nomor urut) dan `fm_log` (tulis Log Aktivitas) dicabut dari anon dan authenticated di 0118; RPC lead demo ditutup (0105). Supabase memberi hak eksekusi fungsi baru ke `anon` dan `authenticated` secara langsung, jadi `revoke ... from public` saja tidak cukup: cabut dari kedua peran itu.
+- Uang dan modal (0118): saldo akun hanya berubah lewat RPC definer (trigger `wallets_guard_balance`); pemasukan dan pengeluaran tak bisa ditulis klien langsung (`money_rows_rpc_only`); kolom uang wajib bulat (CHECK `*_rupiah`); laba per kategori hanya Pemilik, piutang dan belanja pelanggan hanya Admin dan Pemilik, `service_summary` tak mengirim rupiah ke Teknisi. Harga modal di baris sparepart tiket masih terbaca Teknisi (utang, IPD L-83).
+- Data pribadi di jalur teknis: nomor WA dicari lewat RPC POST `service_ids_by_phone` (bukan query string GET); pelapor galat (Sentry, bila DSN diisi) membuang query string, cookie, header, dan kode lacak dari URL (`src/lib/report.ts`); Log Aktivitas tak memuat nomor WA pelanggan.
+- Cadangan otomatis (`auto-backup`) dibaca per halaman 1000 baris dan memuat nomor WA tiket (`service_contacts`) serta kode lacak (`service_tracking`); `restore_org_data` memulihkan keduanya (0118).
 - Password/pola unit disimpan terpisah lewat RPC `set_service_secret`/`get_service_secret` dan dihapus server saat unit diambil.
 - Header keamanan di `dashboard/vercel.json`: CSP, HSTS, `X-Frame-Options: DENY`, `nosniff`, `Permissions-Policy` (geolocation untuk absensi), `X-Robots-Tag: noindex, nofollow` untuk semua rute.
 
@@ -82,7 +85,7 @@ Aturan lengkap di `dashboard/AGENTS.md` bagian 4. Ringkasnya: TypeScript `strict
 |---|---|---|---|
 | local | pengembangan | http://localhost:5173 | Tanpa env Supabase: IndexedDB. `/demo`: data contoh. |
 | staging | tes integrasi + uji manual | URL preview Vercel | Proyek Supabase tes milik Nuara (dibuat di L-44). |
-| production | dipakai workshop | https://app.nuaraservice.my.id (rencana) | Proyek Vercel kedua; proyek Supabase produksi dibuat saat rilis. |
+| production | dipakai workshop | https://app.nuaraservice.my.id dan https://lacak.nuaraservice.my.id (rencana) | Proyek Vercel kedua dengan dua domain; proyek Supabase produksi dibuat saat rilis. |
 
 Variabel lingkungan aplikasi (`dashboard/.env.example`):
 | Nama | Untuk |
@@ -90,6 +93,7 @@ Variabel lingkungan aplikasi (`dashboard/.env.example`):
 | VITE_SUPABASE_URL | URL proyek Supabase |
 | VITE_SUPABASE_ANON_KEY | Kunci publik Supabase (aman di browser; RLS menegakkan akses) |
 | VITE_SENTRY_DSN | Opsional, pelacakan error |
+| VITE_TRACK_ORIGIN | Opsional sampai L-44: host publik halaman lacak (`https://lacak.nuaraservice.my.id`); kosong = link `/t/<kode>` di host aplikasi |
 
 Secret Vault Supabase (dibaca pg_cron untuk memanggil Edge Function backup): `project_url` dan `backup_cron_secret`. Secret Edge Function: `BACKUP_CRON_SECRET` (sama dengan `backup_cron_secret`), `RESEND_API_KEY` dan `MAIL_FROM` (opsional; kosong = email backup hanya dicatat), `MAIL_REPLY_TO` (opsional), `SUPABASE_PUBLIC_URL`.
 
@@ -98,7 +102,7 @@ Tes integrasi (`dashboard/.env.test.local`, tidak di-commit): `TEST_SUPABASE_URL
 Migrasi diterapkan dengan Supabase CLI dari folder `dashboard/`: `supabase link --project-ref <ref proyek Nuara>` lalu `supabase db push`.
 
 CI/CD:
-- `.github/workflows/dashboard-ci.yml`: saat push ke `main` atau PR yang mengubah `dashboard/**`: `npm ci`, lint, build (type-check), tes unit.
+- `.github/workflows/dashboard-ci.yml`: saat push ke `main` atau PR yang mengubah `dashboard/**`: `npm ci`, lint, build (type-check), tes unit; job kedua menjalankan `scripts/simulasi/jalankan-akhir.sh` di runner `ubuntu-24.04` (PostgreSQL 16 bawaan runner; L-83).
 - Vercel: proyek kedua dengan Root Directory `dashboard/`. Landing page tetap di proyek Vercel lama; `.vercelignore` root mengecualikan `dashboard` dan `.github`.
 
 ## 7. Perintah & Testing
@@ -113,6 +117,7 @@ CI/CD:
 | Migrasi DB | `supabase db push` (setelah `supabase link` ke proyek Nuara) |
 | Probe UI | `BASE_URL=http://localhost:5173 node scripts/audit-mobile.mjs` dan `scripts/audit-zoom.mjs` (dev server jalan; di container cloud tambah `PW_CHROMIUM=/opt/pw-browsers/chromium`) |
 | Uji migrasi lokal | `bash scripts/simulasi/jalankan.sh <migrasi.sql> <uji.sql>` (PostgreSQL 16 sementara dengan tiruan Supabase; pengganti staging sampai L-44, contoh: `0106_teknisi_role_hardening.sql scripts/simulasi/uji-0106.sql`) |
+| Uji keadaan akhir | `bash scripts/simulasi/jalankan-akhir.sh` (semua migrasi dipasang, lalu setiap `uji-*.sql` dijalankan; menangkap migrasi baru yang merusak jaminan migrasi lama; keluar bukan 0 bila ada yang gagal) |
 | Katalog komponen | `npm run dev`, buka `/dev/komponen` |
 | Ikon | `npm run brand:render` (butuh ImageMagick) |
 

@@ -5,6 +5,7 @@ import {
   interpolate,
   trackingUrl,
   trackingUrlLabel,
+  withoutTrackLine,
   serviceReceiptLines,
   serviceVars,
   DEFAULT_WA_TEMPLATES,
@@ -56,26 +57,30 @@ describe('interpolate', () => {
 });
 
 describe('trackingUrl', () => {
-  it('builds an encoded tracking URL', () => {
-    const url = trackingUrl('https://app.test', 'org 1', 'FM-1');
-    expect(url).toBe('https://app.test/track?org=org%201&no=FM-1');
-  });
-
   // Sejak 0100 QR nota menunjuk kode acak; nomor tiket berikutnya tak bisa
   // ditebak dari nota yang sedang dipegang.
-  it('memakai alamat pendek /t/<kode> bila kode lacak ada', () => {
-    expect(trackingUrl('https://app.test', 'org 1', 'FM-1', '7K3M9QXR2D')).toBe(
-      'https://app.test/t/7K3M9QXR2D',
+  it('memakai alamat pendek /t/<kode> di host aplikasi', () => {
+    expect(trackingUrl('https://app.test', '7K3M9QXR2D')).toBe('https://app.test/t/7K3M9QXR2D');
+  });
+
+  it('host lacak (PRD F-04.1): <host lacak>/<kode>', () => {
+    expect(trackingUrl('https://app.test', '7K3M9QXR2D', 'https://lacak.nuaraservice.my.id')).toBe(
+      'https://lacak.nuaraservice.my.id/7K3M9QXR2D',
     );
   });
 
-  it('kode kosong atau null jatuh ke alamat lama', () => {
-    expect(trackingUrl('https://app.test', 'o', 'FM-1', null)).toBe(
-      'https://app.test/track?org=o&no=FM-1',
-    );
-    expect(trackingUrl('https://app.test', 'o', 'FM-1', '')).toBe(
-      'https://app.test/track?org=o&no=FM-1',
-    );
+  // L-83 (P31.2): alamat nomor urut `/track?org=&no=` dihapus; tanpa kode tak ada link sama sekali.
+  it('tanpa kode: tak ada link, bukan alamat nomor urut', () => {
+    expect(trackingUrl('https://app.test', null)).toBe('');
+    expect(trackingUrl('https://app.test', '')).toBe('');
+    expect(trackingUrl('https://app.test', undefined, 'https://lacak.nuaraservice.my.id')).toBe('');
+  });
+});
+
+describe('withoutTrackLine', () => {
+  it('membuang baris yang memuat {tautan}, baris lain utuh', () => {
+    expect(withoutTrackLine('Halo {nama}\nPantau di: {tautan}\nTerima kasih')).toBe('Halo {nama}\nTerima kasih');
+    expect(withoutTrackLine('Tanpa tautan')).toBe('Tanpa tautan');
   });
 });
 

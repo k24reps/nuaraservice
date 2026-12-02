@@ -268,20 +268,31 @@ export function resolveWaTemplates(
 }
 
 /**
- * Alamat lacak publik. Dengan kode (0100): `/t/<kode>`, tanpa UUID organisasi,
- * sehingga muat satu baris di kertas 58 mm dan nomor tiket yang berurutan tak
- * lagi cukup untuk menebak tiket lain. Tanpa kode (migrasi belum diterapkan,
- * atau gagal dimuat): alamat lama `?org=&no=`, yang tetap dilayani untuk nota
- * yang sudah beredar.
+ * Alamat lacak publik: kode acak per tiket (0100), tanpa UUID organisasi, muat satu baris di kertas 58 mm.
+ * Dengan host lacak (`publicOrigin`, dari `VITE_TRACK_ORIGIN`, PRD F-04.1): `<host lacak>/<kode>`; tanpanya
+ * `<host aplikasi>/t/<kode>`.
  */
 export function trackingUrl(
-  origin: string,
-  orgId: string,
-  serviceNo: string,
-  trackCode?: string | null,
+  appOrigin: string,
+  trackCode: string | null | undefined,
+  publicOrigin: string | null = null,
 ): string {
-  if (trackCode) return `${origin}/t/${encodeURIComponent(trackCode)}`;
-  return `${origin}/track?org=${encodeURIComponent(orgId)}&no=${encodeURIComponent(serviceNo)}`;
+  // Hanya kode acak (P31.2): tanpa kode tak ada link. Alamat nomor urut (`/track?org=&no=`) dihapus di
+  // L-83 karena siapa pun yang memegang satu nota bisa menebak nomor tiket berikutnya.
+  if (!trackCode) return '';
+  const code = encodeURIComponent(trackCode);
+  return publicOrigin ? `${publicOrigin}/${code}` : `${appOrigin}/t/${code}`;
+}
+
+/**
+ * Template pesan tanpa baris yang memuat `{tautan}`: dipakai bila kode lacak belum ada (mode lokal, atau
+ * RPC kode belum menjawab), supaya pesan tidak berisi "Pantau status servis di:" tanpa alamat.
+ */
+export function withoutTrackLine(template: string): string {
+  return template
+    .split('\n')
+    .filter((line) => !line.includes('{tautan}'))
+    .join('\n');
 }
 
 /** Alamat untuk dicetak dan diketik: tanpa `https://`. QR tetap memuat alamat lengkap. */

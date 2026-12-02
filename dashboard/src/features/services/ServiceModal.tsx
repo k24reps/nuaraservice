@@ -453,7 +453,7 @@ export function ServiceModal({
         // Tiket baru hanya dibuat Admin/Pemilik, yang selalu lewat langkah pelanggan di atas.
         if (!customer) throw new Error('Pelanggan tiket baru tidak terbentuk');
         const serviceNo = nextDocNumber(
-          org?.servicePrefix ?? 'FM',
+          org?.servicePrefix ?? 'NS',
           services.map((s) => s.serviceNo),
         );
         const record: Service = {

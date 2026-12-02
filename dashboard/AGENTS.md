@@ -116,7 +116,16 @@ tetap relevan, tetapi bagian merek, harga, dan infrastruktur FixMaster tidak ber
   dan sidebar mengubah ruang konten tanpa menggeser media query). Detail di vault,
   `Decisions & Bug Fixes.md`.
 - **Uang integer rupiah; data uang dan stok tidak diedit atau dihapus, hanya dibatalkan.**
-- **Data pribadi pelanggan** (nomor WA, password/pola unit) tidak boleh masuk log atau URL.
+- **Data pribadi pelanggan** (nomor WA, password/pola unit) tidak boleh masuk log atau URL: juga bukan `meta` Log Aktivitas,
+  bukan query string GET ke Supabase (cari nomor lewat RPC POST `service_ids_by_phone`), dan bukan data Sentry (`lib/report.ts`
+  menyaringnya). Link lacak hanya berbentuk kode (`trackingUrl`, `lib/trackHost.ts`); tak ada alamat nomor urut (L-83).
+- **Pesan galat dari server** tampil lewat `neutralServerMessage` (`lib/business/serverMessage.ts`), dipasang di semua galat RPC
+  (`data/supabase-client.ts`) dan tulis tabel (`rethrowWrite`). Pesan server baru ditulis netral di migrasinya; pemeta hanya untuk
+  pesan warisan FixMaster.
+- **Uang di cloud hanya lewat RPC.** Saldo akun, pemasukan, dan pengeluaran tak bisa ditulis langsung (0118); ubah akun kas lewat
+  `patch` (kolom yang diubah saja), jangan upsert baris penuh yang membawa saldo basi. Laba dan modal hanya untuk Pemilik di server.
+- **Trigger INSERT tiket** yang membersihkan kolom dari klien harus melewati baris yang sudah ada (`exists (select 1 from services
+  where id = new.id)`, upsert) dan RPC definer (`current_user <> 'authenticated'`, mis. pemulihan cadangan).
 
 ## 5. Verifikasi (default setelah perubahan)
 
@@ -135,7 +144,15 @@ Migrasi yang menyentuh akses atau RLS dibuktikan di PostgreSQL 16 lokal selama p
 bash scripts/simulasi/jalankan.sh 0106_teknisi_role_hardening.sql scripts/simulasi/uji-0106.sql
 ```
 
-Skrip memasang tiruan Supabase, menjalankan semua migrasi sebelum target, mengisi satu toko berisi staf dan tiket lama (`satu-toko.sql`), menjalankan berkas uji (satu transaksi + ROLLBACK, akhir yang diharapkan `UJI nnnn LULUS`), lalu menerapkan target dua kali (idempoten). Yang tidak teruji di sana: PostgREST (termasuk sematan tabel), GoTrue, realtime. Uji penting: rusak-kan migrasinya sebentar dan pastikan ujinya gagal.
+Skrip memasang tiruan Supabase, menjalankan semua migrasi sebelum target, mengisi satu toko berisi staf dan tiket lama (`satu-toko.sql`), menjalankan berkas uji (satu transaksi + ROLLBACK, akhir yang diharapkan `UJI nnnn LULUS`), lalu menerapkan target dua kali (idempoten). Keluar bukan 0 bila uji tak lulus atau penerapan gagal (L-83). Yang tidak teruji di sana: PostgREST (termasuk sematan tabel dan upsert `supabase-js`), GoTrue, realtime. Uji penting: rusak-kan migrasinya sebentar (di salinan, bukan berkas repo) dan pastikan ujinya gagal.
+
+Setiap migrasi baru juga dijalankan di **keadaan akhir**, karena migrasi baru bisa merusak jaminan migrasi lama tanpa ketahuan uji per migrasi (contoh nyata: 0107 menolak upsert yang dijamin 0106, audit 2 Des 2026):
+
+```bash
+bash scripts/simulasi/jalankan-akhir.sh
+```
+
+Blok uji yang hanya berlaku saat migrasinya dipasang (pengisian data lama, atau perilaku yang sengaja diganti migrasi sesudahnya) dibungkus `-- [hanya-saat-migrasi] <alasan>` ... `-- [/hanya-saat-migrasi]`; jangan memakainya untuk menyembunyikan regresi. Helper uji yang membaca baris sebelum JWT dipasang (argumen fungsi dievaluasi lebih dulu) harus `security definer`, atau RLS menyembunyikan barisnya.
 
 > [!warning] Tes integrasi membuat dan menghapus pengguna sungguhan
 > `.env.test.local` harus menunjuk proyek Supabase **staging milik Nuara**. Jangan pernah
@@ -155,7 +172,8 @@ harness (tidak ada di build produksi): `/demo` = aplikasi berisi data contoh
 `/dev/layar?layar=masuk|daftar|lupa|pin|reset|reset-form|wizard` = layar sebelum aplikasi
 (`src/dev/AuthPreview.tsx`), yang di mode lokal tidak pernah tampil, dan
 `/dev/lacak?no=FM-0001..FM-0008[&kode=X][&gagal=1][&terburuk=1][&rute=titik|alamat|tidak][&privasi=0][&mati=1][&kembali=1][&rahasia=1]`
-= halaman lacak publik dengan data contoh (`src/dev/TrackingPreview.tsx`; `/track` tak terjangkau dari `/demo`;
+= halaman lacak publik dengan data contoh (`src/dev/TrackingPreview.tsx`; mode nomor hanya hidup di pratinjau lokal ini, karena alamat
+nomor urut `/track` dihapus dari aplikasi di L-83 dan di cloud halaman lacak selalu mode kode;
 parameter L-77: titik workshop terisi/hanya alamat/kosong, tanpa teks privasi, link di luar masa aktif, tiket batal yang
 dikembalikan, dan penanda RAHASIA di semua catatan riwayat untuk membuktikan catatan dan nama staf tak pernah tampil).
 Di emulasi ponsel, ukur DOM **sebelum** `screenshot({ fullPage: true })`: sesudahnya media

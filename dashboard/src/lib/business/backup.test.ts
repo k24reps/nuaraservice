@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { isLastPage, pageRange, withServicePhones } from '../../../supabase/functions/_shared/backupRows.ts';
 import {
   prunableBackups,
   backupEmailStatus,
@@ -134,6 +135,38 @@ describe('buildRestorePayload (cloud)', () => {
     const payload = buildRestorePayload(b);
     expect(payload.customers).toBeUndefined();
     expect(payload.sales).toBeUndefined();
+  });
+});
+
+describe('cadangan otomatis memuat nomor WA dan kode lacak (L-83, 0118)', () => {
+  it('nomor tiket dari service_contacts masuk ke customer_phone; tiket tanpa nomor tetap kosong', () => {
+    const rows = withServicePhones(
+      [
+        { id: 's1', service_no: 'NS-0001', customer_phone: '' },
+        { id: 's2', service_no: 'NS-0002', customer_phone: '' },
+      ],
+      [{ service_id: 's1', phone: '6281234567890' }, { service_id: 'x', phone: '0899' }],
+    );
+    expect(rows.map((r) => r.customer_phone)).toEqual(['6281234567890', '']);
+  });
+
+  it('kode lacak dari cadangan otomatis ikut ke payload restore sebagai service_tracking', () => {
+    const b = buildBackup(
+      { services: [{ id: 's1', customerPhone: '6281234567890' }], serviceTracking: [{ serviceId: 's1', trackCode: 'K7M2Q9XP4B' }] },
+      { id: 'o1' },
+      'o1',
+    );
+    const payload = buildRestorePayload(b);
+    expect(payload.services[0]).toEqual({ id: 's1', customer_phone: '6281234567890' });
+    expect(payload.service_tracking[0]).toEqual({ service_id: 's1', track_code: 'K7M2Q9XP4B' });
+  });
+
+  it('dibaca per halaman 1000 baris: halaman penuh berarti masih ada lanjutannya', () => {
+    expect(pageRange(0)).toEqual([0, 999]);
+    expect(pageRange(2)).toEqual([2000, 2999]);
+    expect(isLastPage(1000)).toBe(false);
+    expect(isLastPage(999)).toBe(true);
+    expect(isLastPage(0)).toBe(true);
   });
 });
 

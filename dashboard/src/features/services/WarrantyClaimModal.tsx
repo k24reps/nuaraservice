@@ -98,7 +98,7 @@ export function WarrantyClaimModal({ open, onClose, origin, services, onSaved }:
 
     try {
       const serviceNo = nextDocNumber(
-        org?.servicePrefix ?? 'FM',
+        org?.servicePrefix ?? 'NS',
         services.map((s) => s.serviceNo),
       );
       let claimNo: string;

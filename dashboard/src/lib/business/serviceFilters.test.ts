@@ -60,6 +60,17 @@ describe('matchesQuery', () => {
     expect(matchesQuery(svc, 'reno')).toBe(true);
   });
 
+  it('nomor tersimpan 628xx (L-75) ditemukan dengan nomor lokal yang diucapkan pelanggan (L-83)', () => {
+    const baru = { ...svc, customerPhone: '6281234567890' };
+    expect(matchesQuery(baru, '0812 3456 7890')).toBe(true);
+    expect(matchesQuery(baru, '0812')).toBe(true);
+    expect(matchesQuery(baru, '+62 812-3456')).toBe(true);
+    expect(matchesQuery(baru, '3456 7890')).toBe(true);
+    // Nomor lama 08xx tetap ditemukan dengan bentuk 628.
+    expect(matchesQuery(svc, '62812345')).toBe(true);
+    expect(matchesQuery(baru, '0813')).toBe(false);
+  });
+
   it('kueri no. servis tidak ikut mencocokkan digit di nomor HP', () => {
     expect(matchesQuery({ ...svc, serviceNo: 'FM-0002' }, 'FM-3456')).toBe(false);
   });

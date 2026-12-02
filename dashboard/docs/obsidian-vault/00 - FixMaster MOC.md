@@ -23,11 +23,11 @@ created: 2026-06-04
 
 - [[Domain & Scope]] — **APA itu FixMaster** (anti salah-konteks) — baca paling awal
 - [[Conventions]] — penamaan, struktur folder, perintah build/test/lint
-- [[Design System]] — identitas visual "Precision Electronics Bench", token, tipografi
+- [[Design System]] — identitas visual FixMaster ("Precision Electronics Bench"); di Nuara digantikan dens-ui + `nuara-theme.css` (L-69), warna dan komponen Nuara di `../../docs/DBD.md`
 - [[Tech Stack]] — React 19 + Vite + TypeScript + Zustand + TanStack Query
 - [[Data Layer]] — pola repository, koleksi, adapter IndexedDB/Supabase
-- [[Self-Hosting]] — runbook pindah dari Supabase cloud ke self-host, beserta jebakannya
-- [[Iconography]] — migrasi Font Awesome → Phosphor lewat satu komponen `Icon`
+- [[Self-Hosting]] — runbook self-host milik FixMaster (Nuara belum self-host; rencana setelah rilis, IPD)
+- [[Iconography]] — sejarah ikon FixMaster (komponen `Icon` Phosphor dihapus di L-68; Nuara memakai `lucide-react`)
 
 ## 🎛️ Navigasi & Layout
 

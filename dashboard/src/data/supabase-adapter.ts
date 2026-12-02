@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { FORBIDDEN_MESSAGE, neutralServerMessage } from '@/lib/business/serverMessage';
 import { getSupabase, subscribeOrgTables } from './supabase-client';
 import { useRealtimeStore } from '@/stores/realtime';
 import { useSessionStore } from '@/stores/session';
@@ -95,13 +96,12 @@ const LIST_PAGE = 1000;
  */
 function rethrowWrite(error: { code?: string; message?: string }): never {
   if (error.code === '42501') {
-    throw new Error(
-      'Ditolak: tindakan ini memerlukan peran owner/admin, atau akun toko sedang ditangguhkan.',
-    );
+    throw Object.assign(new Error(FORBIDDEN_MESSAGE), { code: error.code });
   }
   // Error sungguhan (bukan objek polos), supaya pesan dari server — mis. trigger
-  // "No. HP sudah terdaftar" — sampai ke toast alih-alih pesan umum.
-  throw Object.assign(new Error(error.message ?? 'Gagal menyimpan data'), { code: error.code });
+  // "No. HP sudah terdaftar" — sampai ke toast alih-alih pesan umum. Pesan server
+  // warisan yang menyapa atau menyebut paket dinetralkan dulu (L-83).
+  throw Object.assign(new Error(neutralServerMessage(error.message ?? 'Gagal menyimpan data')), { code: error.code });
 }
 
 const camelToSnake = (s: string) => s.replace(/[A-Z]/g, (m) => '_' + m.toLowerCase());
@@ -495,14 +495,12 @@ export class SupabaseAdapter implements Repository {
   private async phoneMatchIds(term: string): Promise<string[]> {
     const digits = term.replace(/\D/g, '');
     if (!/^[\d\s+().-]+$/.test(term.trim()) || digits.length < 3) return [];
-    const { data, error } = await this.client
-      .from('service_contacts')
-      .select('service_id')
-      .eq('org_id', this.orgId)
-      .ilike('phone', `%${digits.split('').join('%')}%`)
-      .limit(200);
-    if (error || !data) return [];
-    return data.map((r) => String(r.service_id)).filter((id) => UUID_RE.test(id));
+    // RPC (POST, 0118): nomor tidak masuk URL atau log URL API, dan 08xx = 628xx di server.
+    const { data, error } = await this.client.rpc('service_ids_by_phone', { p_org_id: this.orgId, p_query: term });
+    if (error || !Array.isArray(data)) return [];
+    return (data as unknown[])
+      .map((r) => (typeof r === 'string' ? r : String((r as Record<string, unknown>)?.service_ids_by_phone ?? '')))
+      .filter((id) => UUID_RE.test(id));
   }
 
   async getServiceByClientKey(key: string): Promise<EntityMap['services'] | null> {

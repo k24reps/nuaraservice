@@ -65,7 +65,9 @@ $$;
 
 
 
+-- [hanya-saat-migrasi] pengisian data lama saat 0113 dipasang
 select uji_hitung('Data lama dianggap sudah dikabari: tiket seed punya link_sent_at', '22222222-2222-4222-8222-222222222222', $q$select count(*) from services where service_no like 'NS-%' and link_sent_at is not null$q$, 3);
+-- [/hanya-saat-migrasi]
 
 set local role authenticated;
 

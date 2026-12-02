@@ -20,6 +20,7 @@ insert into outlets (id, org_id, name, address, is_primary, lat, lng, geofence_r
 values ('d0000000-0000-4000-8000-0000000000a1', current_setting('uji.org')::uuid, 'Workshop', '', true, -6.9175, 107.5321, 200);
 select set_config('uji.outlet', 'd0000000-0000-4000-8000-0000000000a1', true);
 
+-- [hanya-saat-migrasi] absen lama berkoordinat: kolomnya dibuang 0115
 -- Rizal (5 hari lalu): masuk 22 m dari titik, pulang 44 m dari titik. Dimas: tanpa koordinat.
 insert into attendance (id, org_id, outlet_id, employee_id, employee_name, date, status, check_in, check_out, note,
                         check_in_lat, check_in_lng, check_out_lat, check_out_lng)
@@ -32,6 +33,7 @@ values ('e0000000-0000-4000-8000-000000000001', current_setting('uji.org')::uuid
        ('e0000000-0000-4000-8000-000000000003', current_setting('uji.org')::uuid, null,
         'a0000000-0000-4000-8000-000000000003', 'Rizal Pratama', fm_local_now()::date - 6, 'hadir', '09:00', null, '',
         -6.9175, 107.5323, null, null);
+-- [/hanya-saat-migrasi]
 
 \i /tmp/0115_attendance_schedule_and_distance.sql
 
@@ -95,11 +97,13 @@ select set_config('uji.pemilik', :'uji_pemilik', true);
 -- ---------- koordinat lama jadi jarak, lalu dibuang ----------
 select uji_nilai('Kolom koordinat lama tak ada lagi', $q$select count(*)::text from information_schema.columns where table_name = 'attendance' and column_name in ('check_in_lat','check_in_lng','check_out_lat','check_out_lng')$q$, '0');
 select uji_nilai('Kolom baru ada', $q$select count(*)::text from information_schema.columns where table_name = 'attendance' and column_name in ('late_minutes','location_unverified','check_in_distance_m','check_out_distance_m')$q$, '4');
+-- [hanya-saat-migrasi] konversi koordinat lama saat 0115 dipasang
 select uji_nilai('Jarak masuk lama dihitung dari koordinatnya (22 m)', $q$select (check_in_distance_m between 20 and 24)::text from attendance where id = 'e0000000-0000-4000-8000-000000000001'$q$, 'true');
 select uji_nilai('Jarak pulang lama dihitung (44 m)', $q$select (check_out_distance_m between 42 and 46)::text from attendance where id = 'e0000000-0000-4000-8000-000000000001'$q$, 'true');
 select uji_nilai('Absen lama tanpa outlet memakai titik outlet utama (22 m)', $q$select (check_in_distance_m between 20 and 24)::text from attendance where id = 'e0000000-0000-4000-8000-000000000003'$q$, 'true');
 select uji_nilai('Absen lama tanpa koordinat tak mendapat jarak', $q$select (check_in_distance_m is null)::text from attendance where id = 'e0000000-0000-4000-8000-000000000002'$q$, 'true');
 select uji_nilai('Jam dan total jam absen lama tak berubah', $q$select check_in || '|' || check_out || '|' || total_hours::text || '|' || note from attendance where id = 'e0000000-0000-4000-8000-000000000001'$q$, '08:55|17:05|8.17|lama');
+-- [/hanya-saat-migrasi]
 do $$ begin
   begin
     insert into attendance (org_id, employee_id, date, check_in_lat) values (current_setting('uji.org')::uuid, 'a0000000-0000-4000-8000-000000000003', '2026-12-01', -6.9);
@@ -181,7 +185,9 @@ select uji_coba('Rizal menulis jadwal sendiri ke pengaturan toko', '33333333-333
   $q$update organizations set settings = settings || '{"workSchedules":{}}'::jsonb$q$, true);
 reset role;
 select uji_nilai('Tulis langsung: tertanda tak terverifikasi, tanpa jarak', $q$select uji_baris('a0000000-0000-4000-8000-000000000003', '2026-12-14', 'location_unverified') || '|' || coalesce(uji_baris('a0000000-0000-4000-8000-000000000003', '2026-12-14', 'check_in_distance_m'), 'null')$q$, 'true|null');
+-- [hanya-saat-migrasi] sejak 0118 tulis langsung staf memakai jam server, bukan 09.30 kiriman klien; dibuktikan uji-0118
 select uji_nilai('Tulis langsung 09.30 Senin: terlambat tetap dihitung database (30)', $q$select uji_baris('a0000000-0000-4000-8000-000000000003', '2026-12-14', 'late_minutes')$q$, '30');
+-- [/hanya-saat-migrasi]
 select uji_nilai('Bukti Selasa tak bisa diubah staf (tetap tak terverifikasi, tanpa jarak pulang)', $q$select uji_baris('a0000000-0000-4000-8000-000000000003', '2026-12-08', 'location_unverified') || '|' || coalesce(uji_baris('a0000000-0000-4000-8000-000000000003', '2026-12-08', 'check_out_distance_m'), 'null')$q$, 'true|null');
 select uji_nilai('Jadwal Rizal tak bisa ditimpa Rizal (RLS pengaturan toko)', $q$select (settings -> 'workSchedules' ? 'a0000000-0000-4000-8000-000000000003')::text from organizations limit 1$q$, 'true');
 

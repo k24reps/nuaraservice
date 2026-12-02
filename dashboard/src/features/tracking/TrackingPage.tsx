@@ -21,8 +21,9 @@ import {
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { repository, isSupabaseConfigured } from '@/data';
+import { isCloudMode } from '@/stores/demo';
+import { trackPath } from '@/lib/trackHost';
 import {
-  trackService,
   trackServiceByCode,
   TrackRateLimitedError,
   type TrackServiceResult,
@@ -193,24 +194,25 @@ function Notice({
 /**
  * Public, no-login service tracking page, in two modes:
  *
- * - `/t/<kode>` (QR nota sejak 0100): kode acak per tiket lewat RPC
- *   `track_service_by_code`. Kodenya sendiri yang menunjuk toko dan tiket, jadi
- *   nomor tiket berikutnya tak bisa ditebak dari nota yang sedang dipegang.
- * - `/track?org=&no=`: nota dan pesan WhatsApp lama tetap terbuka, lewat RPC
- *   `track_service`.
+ * - `/t/<kode>` (QR nota sejak 0100) dan `<host lacak>/<kode>` (PRD F-04.1, L-83): kode acak per tiket
+ *   lewat RPC `track_service_by_code`. Kodenya sendiri yang menunjuk toko dan tiket, jadi nomor tiket
+ *   berikutnya tak bisa ditebak dari nota yang sedang dipegang.
+ * - Alamat nomor urut (`/track?org=&no=`) DITUTUP sejak L-83 (P31.2): di cloud setiap alamat tanpa kode
+ *   dijawab seperti kode tak terdaftar (link tidak aktif + chat WA toko). Mode nomor hanya tersisa untuk
+ *   pratinjau lokal (`/dev/lacak`, adapter di memori), yang membaca repository.
  *
- * Cloud reads go through security-definer RPCs granted to `anon` — a direct
- * `services` table read is blocked by RLS for anonymous visitors. Local/dev
- * mode (no Supabase) reads the IndexedDB repository, scoped by the org query
- * param, and has no codes at all (data/servicePrint).
+ * Cloud reads go through a security-definer RPC granted to `anon` — a direct `services` table read is
+ * blocked by RLS for anonymous visitors.
  */
 export function TrackingPage() {
   const t = useT();
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const { code: routeCode } = useParams<{ code?: string }>();
-  const codeMode = routeCode !== undefined;
-  const trackCode = codeMode ? normalizeTrackCode(routeCode) : null;
+  // Cloud: selalu mode kode. Alamat tanpa kode (mis. `/` atau `/masuk` di host lacak) ditanyakan sebagai
+  // kode kosong, dan server menjawabnya seperti kode tak terdaftar (F-04.7, AFD 396).
+  const codeMode = routeCode !== undefined || isCloudMode();
+  const trackCode = codeMode ? normalizeTrackCode(routeCode ?? '') : null;
   // Tracking is inherently org-scoped (service numbers like FM-0001 repeat
   // across shops). Prefer the ?org= param from a shared link; if absent (e.g.
   // an owner opening /track directly while logged in), fall back to the
@@ -250,7 +252,7 @@ export function TrackingPage() {
         return;
       }
       setSearchOpen(false);
-      navigate('/t/' + next);
+      navigate(trackPath(next));
       return;
     }
     if (!orgId) {
@@ -276,9 +278,7 @@ export function TrackingPage() {
     retry: (count, err) => !(err instanceof TrackRateLimitedError) && count < 3,
     queryFn: async () => {
       if (codeMode) return fromCloud(await trackServiceByCode(trackCode ?? routeCode ?? ''));
-      // Cloud: public RPC bypasses RLS safely for anonymous visitors.
-      if (isSupabaseConfigured) return fromCloud(await trackService(orgId, searchNo.trim()));
-      // Local/dev: read the IndexedDB repository, scoped to the org param.
+      // Pratinjau lokal (`/dev/lacak`): baca repository, dibatasi org dari param.
       repository.setScope(orgId, null);
       const [org, services, outlets] = await Promise.all([
         repository.getSingleton('organization'),

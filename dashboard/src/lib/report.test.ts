@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { reportError, setErrorReporter, initErrorTracking, type ErrorReporter } from './report';
+import { reportError, setErrorReporter, initErrorTracking, scrubUrl, scrubEvent, scrubBreadcrumb, type ErrorReporter } from './report';
 
 afterEach(() => {
   // Restore the default console reporter between tests.
@@ -46,3 +46,28 @@ describe('initErrorTracking', () => {
     expect(spy).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('penyaring Sentry (L-83)', () => {
+  it('kode lacak di jalur diganti, query string dan fragmen dibuang', () => {
+    expect(scrubUrl('https://app.nuaraservice.my.id/t/7K3M9QXR2D')).toBe('https://app.nuaraservice.my.id/t/[kode]');
+    expect(scrubUrl('https://lacak.nuaraservice.my.id/7K3M9QXR2D')).toBe('https://lacak.nuaraservice.my.id/[kode]');
+    expect(scrubUrl('https://x.supabase.co/rest/v1/services?select=*&customer_name=ilike.*Budi*')).toBe(
+      'https://x.supabase.co/rest/v1/services',
+    );
+    expect(scrubUrl('/services/50000000-0000-4000-8000-000000000001#log')).toBe('/services/50000000-0000-4000-8000-000000000001');
+  });
+
+  it('event: URL permintaan disaring, query string, cookie, dan header dibuang; remah ikut disaring', () => {
+    const out = scrubEvent({
+      request: { url: 'https://app.test/t/7K3M9QXR2D?x=1', query_string: 'x=1', cookies: 'a', headers: { a: 'b' } },
+      breadcrumbs: [{ data: { url: 'https://x.supabase.co/rest/v1/rpc/service_ids_by_phone?p=0812', method: 'POST' } }],
+    });
+    expect(out.request).toEqual({ url: 'https://app.test/t/[kode]' });
+    expect(out.breadcrumbs?.[0].data).toEqual({ url: 'https://x.supabase.co/rest/v1/rpc/service_ids_by_phone', method: 'POST' });
+  });
+
+  it('remah navigasi (from/to) disaring', () => {
+    expect(scrubBreadcrumb({ data: { from: '/t/7K3M9QXR2D', to: '/services?q=0812' } }).data).toEqual({ from: '/t/[kode]', to: '/services' });
+  });
+});
+

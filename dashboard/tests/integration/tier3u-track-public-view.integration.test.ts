@@ -160,15 +160,10 @@ d('tier3u: isi publik halaman lacak (0114)', () => {
     expect((await lookup(dead.code))?.active).toBe(false);
   });
 
-  it('alamat nomor (nota lama) memakai bentuk yang sama: tiket mati dijawab tanpa data tiket', async () => {
+  it('alamat nomor urut (nota lama) ditutup sejak 0118 (P31.2): hanya kode acak', async () => {
     const dead = await ticket({ picked_up: true, picked_up_at: noonWib(45) });
     const r = await makeAnon().rpc('track_service', { p_org_id: ctx.orgA, p_service_no: dead.no });
-    expect(r.error).toBeNull();
-    const row = first<Row>(r.data);
-    expect(row?.active).toBe(false);
-    expect(row?.service_no).toBeNull();
-    const none = await makeAnon().rpc('track_service', { p_org_id: ctx.orgA, p_service_no: 'TIDAK-ADA' });
-    expect(none.data ?? []).toHaveLength(0);
+    expect(r.error).not.toBeNull();
   });
 
   it('tiket terhapus dijawab seperti kode tak terdaftar', async () => {

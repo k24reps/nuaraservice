@@ -57,7 +57,7 @@ export function useReceivables() {
  * Sebelumnya tanggal Selesai (0074), dan sebelum itu tanggal tiket MASUK. Unit yang
  * selesai tetapi belum diambil belum masuk omzet.
  */
-export function useCategoryProfit(from: string, to: string) {
+export function useCategoryProfit(from: string, to: string, enabled = true) {
   const orgId = useSessionStore((s) => s.org?.id ?? null);
   const outletId = useSessionStore((s) => s.activeOutletId);
 
@@ -78,6 +78,8 @@ export function useCategoryProfit(from: string, to: string) {
       return profitByDeviceCategory(done);
     },
     NO_CATEGORIES,
+    // Laba dan modal hanya untuk Pemilik (P31.1); server menolak peran lain (0118).
+    enabled,
   );
 }
 
@@ -150,7 +152,7 @@ export function usePickedUpServices(from: string, to: string) {
  * tanggalnya sendiri di dalam periode (L-80, P18.39). Cloud menghitung di server (0116, dari
  * seluruh tiket); lokal/demo memakai cermin murninya.
  */
-export function useStageCounts(from: string, to: string) {
+export function useStageCounts(from: string, to: string, enabled = true) {
   const orgId = useSessionStore((s) => s.org?.id ?? null);
   const outletId = useSessionStore((s) => s.activeOutletId);
 
@@ -168,6 +170,7 @@ export function useStageCounts(from: string, to: string) {
       return stageCounts(await repository.list('services'), from, to);
     },
     NO_STAGE_COUNTS,
+    enabled,
   );
 }
 

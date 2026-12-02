@@ -13,6 +13,7 @@ interface Call {
   select?: string;
   ilike?: [string, string];
   or?: string;
+  rpc?: { name: string; args: Record<string, unknown> };
 }
 const calls: Call[] = [];
 let rowsByTable: Record<string, unknown> = {};
@@ -43,7 +44,13 @@ function builder(table: string) {
 
 vi.mock('./supabase-client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./supabase-client')>()),
-  getSupabase: () => ({ from: (t: string) => builder(t) }),
+  getSupabase: () => ({
+    from: (t: string) => builder(t),
+    rpc: (name: string, args: Record<string, unknown>) => {
+      calls.push({ table: `rpc:${name}`, rpc: { name, args } });
+      return Promise.resolve({ data: rowsByTable[`rpc:${name}`] ?? [], error: null });
+    },
+  }),
   subscribeOrgTables: () => () => {},
 }));
 
@@ -139,25 +146,26 @@ describe('menulis tiket', () => {
 });
 
 describe('pencarian server', () => {
-  it('kata kunci berbentuk nomor: id tiket dicari di service_contacts per digit, lalu masuk ke filter', async () => {
-    rowsByTable.service_contacts = [{ service_id: ID1 }, { service_id: 'bukan-uuid' }];
+  it('kata kunci berbentuk nomor: id tiket dicari lewat RPC POST (bukan URL), lalu masuk ke filter', async () => {
+    rowsByTable['rpc:service_ids_by_phone'] = [ID1, 'bukan-uuid'];
     await adapter.queryServices({ term: '0812-3456', limit: 50 });
-    const contacts = calls.find((c) => c.table === 'service_contacts');
-    expect(contacts?.select).toBe('service_id');
-    expect(contacts?.ilike).toEqual(['phone', '%0%8%1%2%3%4%5%6%']);
+    const rpc = calls.find((c) => c.table === 'rpc:service_ids_by_phone');
+    expect(rpc?.rpc?.args).toEqual({ p_org_id: expect.any(String), p_query: '0812-3456' });
+    // Dulu `ilike` per digit di query string GET: nomor masuk URL dan log API.
+    expect(calls.some((c) => c.table === 'service_contacts')).toBe(false);
     const services = calls.filter((c) => c.table === 'services').at(-1);
     expect(services?.or).toContain(`id.in.(${ID1})`);
     expect(services?.or).not.toContain('customer_phone');
     expect(services?.or).not.toContain('bukan-uuid');
   });
 
-  it('kata kunci biasa tidak menyentuh service_contacts', async () => {
+  it('kata kunci biasa tidak mencari nomor', async () => {
     await adapter.queryServices({ term: 'samsung', limit: 50 });
-    expect(calls.some((c) => c.table === 'service_contacts')).toBe(false);
+    expect(calls.some((c) => c.table === 'rpc:service_ids_by_phone' || c.table === 'service_contacts')).toBe(false);
   });
 
   it('Teknisi (tabel tak terbaca): pencarian nomor tetap berjalan, tanpa id tambahan', async () => {
-    rowsByTable.service_contacts = [];
+    rowsByTable['rpc:service_ids_by_phone'] = [];
     await adapter.queryServices({ term: '081234', limit: 50 });
     const services = calls.filter((c) => c.table === 'services').at(-1);
     expect(services?.or).not.toContain('id.in.');

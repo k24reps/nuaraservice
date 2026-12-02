@@ -45,3 +45,16 @@ jobs:
 
       - name: Test
         run: npm run test
+
+  migrations:
+    # L-83: semua migrasi dipasang di PostgreSQL 16 sementara (tiruan Supabase), lalu setiap
+    # scripts/simulasi/uji-*.sql dijalankan di keadaan akhir. Menangkap migrasi baru yang merusak
+    # jaminan migrasi lama (contoh: 0107 menolak upsert yang dijamin 0106). Tanpa PostgREST.
+    name: Simulasi migrasi (PostgreSQL 16)
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Uji keadaan akhir
+        run: bash scripts/simulasi/jalankan-akhir.sh
