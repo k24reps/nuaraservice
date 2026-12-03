@@ -1,9 +1,12 @@
 /**
  * TIER 2b — Gerbang auth Edge Function (kasus aman / negatif saja).
  *
- * Memanggil fungsi edge ter-deploy di staging via fetch mentah dengan HANYA
- * header `apikey` (lolos gateway) TANPA `Authorization` user → fungsi harus
- * menolak (401). Tidak mengubah state apa pun (berhenti di gerbang auth).
+ * Memanggil fungsi edge ter-deploy via fetch mentah dengan HANYA header `apikey`
+ * (tanpa `Authorization` user dan tanpa `x-cron-secret`) → fungsi harus menolak.
+ * Tidak mengubah state apa pun (berhenti di gerbang auth).
+ *
+ * Fungsi Nuara: health, auto-backup, backup-email. `delete-account` dibuang saat
+ * salinan dari FixMaster (hapus akun permanen di luar scope), jadi tak boleh ada.
  *
  * Gateway langganan tidak termasuk: sejak 0047 pembayaran dikonfirmasi manual
  * oleh operator dan tidak memakai Edge Function publik.
@@ -21,9 +24,15 @@ async function callNoAuth(fn: string, body: unknown) {
   });
 }
 
-d('Tier 2b — Edge function menolak tanpa JWT', () => {
-  it('delete-account tanpa Authorization → 401', async () => {
+d('Tier 2b — Edge function menolak tanpa kredensial', () => {
+  it('delete-account sudah tidak ada → 404', async () => {
     const res = await callNoAuth('delete-account', {});
-    expect(res.status).toBe(401);
+    expect(res.status).toBe(404);
+  });
+
+  // Ditolak di gateway (401, JWT) atau di fungsi (403, x-cron-secret); keduanya sah, 200 tidak.
+  it.each(['auto-backup', 'backup-email'])('%s tanpa Authorization dan x-cron-secret → ditolak', async (fn) => {
+    const res = await callNoAuth(fn, {});
+    expect([401, 403]).toContain(res.status);
   });
 });
