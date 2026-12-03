@@ -140,7 +140,8 @@ d('tier3n — persetujuan estimasi, Express, urutan tahap (0107)', () => {
         'Keputusan estimasi hanya bisa diubah selama tiket di Konfirmasi biaya.',
       );
       expect((await update(ctx.adminA, id, { status: 'selesai' })).error).toBeNull();
-      expect((await update(ctx.adminA, id, { status: 'pengerjaan' })).error).toBeNull(); // buka lagi
+      // Buka lagi dari Selesai adalah mundur tahap sejak 0108: alasan wajib, dan diuji lengkap di tier3o.
+      expect((await update(ctx.adminA, id, { status: 'pengerjaan' })).error?.message).toContain('Isi alasan memundurkan tahap.');
     });
   });
 

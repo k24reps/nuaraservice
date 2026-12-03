@@ -115,6 +115,8 @@ d('tier3v: jadwal, terlambat, lokasi (0115)', () => {
     // "tepat waktu" tak bisa dipalsukan lewat jam kiriman. Hari ini menurut WIB, sama dengan fm_local_now().
     const today = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
     const forgedIn = '00:00';
+    // Satu absen per karyawan per hari (0054): tes clock_in di atas sudah membuat baris hari ini.
+    await ctx.admin.from('attendance').delete().eq('org_id', ctx.orgA).eq('employee_id', ctx.karyawanA.membershipId).eq('date', today);
     const forged = await ctx.karyawanA.client
       .from('attendance')
       .insert({

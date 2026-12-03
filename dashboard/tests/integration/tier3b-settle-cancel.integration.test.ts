@@ -185,9 +185,9 @@ d('Tier 3B — settle_service split + cancel_service (RPC 0029)', () => {
     const { data: incomes } = await ctx.admin.from('incomes').select('id').eq('service_id', svc!.id);
     expect(incomes ?? []).toHaveLength(0);
 
-    // Status kerja biasa tetap boleh untuk karyawan (buka lagi dari Selesai).
+    // Sejak 0108 "buka lagi" dari Selesai adalah mundur tahap: hanya Admin atau Pemilik, Teknisi ditolak.
     const { error: reopenErr } = await ctx.karyawan.client.from('services').update({ status: 'pengerjaan' }).eq('id', svc!.id);
-    expect(reopenErr).toBeNull();
+    expect(reopenErr?.message).toContain('Hanya Admin atau Pemilik yang bisa memundurkan tahap.');
   });
 
   it('owner BISA cancel_service dengan refund DP PARSIAL: expense refund + income DP tetap', async () => {
@@ -306,7 +306,8 @@ d('Tier 3B — settle_service split + cancel_service (RPC 0029)', () => {
     const no = `SVC-DP-${Date.now().toString(36)}`;
     const { data: svc } = await ctx.admin
       .from('services')
-      .insert({ org_id: ctx.orgId, service_no: no, device: 'iPad', status: 'diagnosa', outlet_id: ctx.outlet1, final_cost: 0, down_payment: 0 })
+      // Sejak 0106 Teknisi hanya mengubah tiket yang ditugaskan kepadanya.
+      .insert({ org_id: ctx.orgId, service_no: no, device: 'iPad', status: 'diagnosa', outlet_id: ctx.outlet1, final_cost: 0, down_payment: 0, technician_id: ctx.karyawan.membershipId, technician_name: 'Karyawan Uji' })
       .select('id')
       .single();
     const { data: wBefore } = await ctx.admin.from('wallets').select('balance').eq('id', ctx.walletB).single();
@@ -451,7 +452,8 @@ d('Tier 3B — settle_service split + cancel_service (RPC 0029)', () => {
     const prefix = `T${Date.now().toString(36).toUpperCase()}`;
     // Tiket Outlet 2 — tidak terlihat oleh karyawan Outlet 1.
     await seedService({ service_no: `${prefix}-0001`, outlet_id: ctx.outlet2, status: 'diterima' });
-    const { data, error } = await ctx.karyawan.client
+    // Sejak 0106 hanya Admin atau Pemilik yang membuat tiket; penomoran server tak bergantung siapa pembuatnya.
+    const { data, error } = await ctx.ownerClient
       .from('services')
       .insert({ org_id: ctx.orgId, service_no: `${prefix}-0001`, device: 'Laptop', status: 'diterima', outlet_id: ctx.outlet1 })
       .select('service_no')
@@ -556,8 +558,8 @@ d('Tier 3B — settle_service split + cancel_service (RPC 0029)', () => {
       confirmation: number;
       leaderboard: { key: string; name: string; completed: number; revenue: number }[];
     };
-    const summary = async () => {
-      const { data, error } = await ctx.karyawan.client.rpc('service_summary', {
+    const summary = async (client: typeof ctx.karyawan.client = ctx.karyawan.client) => {
+      const { data, error } = await client.rpc('service_summary', {
         p_org_id: ctx.orgId,
         p_outlet_id: null,
         p_from: from,
@@ -569,21 +571,27 @@ d('Tier 3B — settle_service split + cancel_service (RPC 0029)', () => {
     const before = await summary();
     const tech = `Teknisi-${Date.now().toString(36)}`;
     const history = [{ status: 'selesai', at: new Date().toISOString() }];
-    const paid = await seedService({ status: 'lunas', final_cost: 90000, technician_name: tech, history });
-    await seedService({ status: 'selesai', final_cost: 40000, technician_name: tech, history }); // belum bayar: dihitung, nilainya tidak
-    await seedService({ status: 'lunas', final_cost: 0, technician_name: tech, warranty_claim_of: paid.id, history });
+    // Sejak 0116 dan 0118 papan menghitung tiket yang DIAMBIL dalam periode. technician_id null supaya kunci papan = nama.
+    const taken = { technician_id: null, technician_name: tech, picked_up: true, picked_up_at: new Date().toISOString() };
+    const paid = await seedService({ status: 'lunas', final_cost: 90000, ...taken, history });
+    await seedService({ status: 'selesai', final_cost: 40000, ...taken, history });
+    await seedService({ status: 'lunas', final_cost: 0, ...taken, warranty_claim_of: paid.id, history });
     await seedService({
       status: 'lunas',
       final_cost: 70000,
-      technician_name: tech,
-      history: [{ status: 'selesai', at: '2026-01-10T03:00:00Z' }], // selesai di luar periode
+      ...taken,
+      picked_up_at: '2026-01-10T03:00:00Z', // diambil di luar periode
+      history: [{ status: 'selesai', at: '2026-01-10T03:00:00Z' }],
     });
     await seedService({ status: 'konfirmasi', outlet_id: ctx.outlet2 }); // cabang lain: tak terlihat karyawan
 
     const after = await summary();
     expect(after.total - before.total).toBe(4);
     expect(after.confirmation).toBe(before.confirmation);
-    expect(after.leaderboard.find((t) => t.name === tech)).toEqual({ key: tech, name: tech, completed: 2, revenue: 90000 });
+    // Teknisi menerima rupiah 0 (P31.1); Pemilik melihat 90.000 + 40.000 (biaya final setelah diskon, klaim garansi tak dihitung).
+    expect(after.leaderboard.find((t) => t.name === tech)).toEqual({ key: tech, name: tech, completed: 2, revenue: 0 });
+    const asOwner = await summary(ctx.ownerClient);
+    expect(asOwner.leaderboard.find((t) => t.name === tech)).toEqual({ key: tech, name: tech, completed: 2, revenue: 130000 });
   });
 
   // ---- 0064: sparepart servis & klaim garansi ----
@@ -1192,21 +1200,29 @@ d('Tier 3B — settle_service split + cancel_service (RPC 0029)', () => {
     });
 
   it('0071: transaksi keuangan atomik; bulan lalu terkunci; karyawan ditolak', async () => {
+    // Sejak 0117 uang keluar tak boleh melebihi saldo akun: akun diisi dulu, dan penolakan diuji.
     await ctx.admin.from('wallets').update({ balance: 0 }).eq('id', ctx.walletA);
+    const over = await ctx.ownerClient.rpc('record_finance_entry', {
+      p_org_id: ctx.orgId, p_kind: 'expense', p_date: today(), p_category: 'Operasional',
+      p_amount: 50000, p_wallet_id: ctx.walletA, p_description: 'Uji 0071 melebihi saldo', p_outlet_id: ctx.outlet1,
+    });
+    expect(over.error?.message).toContain('Saldo Tunai tidak cukup');
+    expect(await balanceOf(ctx.walletA)).toBe(0);
+    await ctx.admin.from('wallets').update({ balance: 100000 }).eq('id', ctx.walletA);
 
     const rec = await ctx.ownerClient.rpc('record_finance_entry', {
       p_org_id: ctx.orgId, p_kind: 'expense', p_date: today(), p_category: 'Operasional',
       p_amount: 50000, p_wallet_id: ctx.walletA, p_description: 'Uji 0071', p_outlet_id: ctx.outlet1,
     });
     expect(rec.error).toBeNull();
-    expect(await balanceOf(ctx.walletA)).toBe(-50000);
+    expect(await balanceOf(ctx.walletA)).toBe(50000);
 
     const upd = await ctx.ownerClient.rpc('update_finance_entry', {
       p_org_id: ctx.orgId, p_kind: 'expense', p_id: rec.data as string, p_date: today(),
       p_category: 'Operasional', p_amount: 20000, p_wallet_id: ctx.walletA, p_description: 'Diubah',
     });
     expect(upd.error).toBeNull();
-    expect(await balanceOf(ctx.walletA)).toBe(-20000); // sekali kurang, bukan dobel
+    expect(await balanceOf(ctx.walletA)).toBe(80000); // sekali kurang, bukan dobel
 
     // Karyawan bukan manager: keuangan ditolak.
     const staff = await ctx.karyawan.client.rpc('record_finance_entry', {
@@ -1241,6 +1257,8 @@ d('Tier 3B — settle_service split + cancel_service (RPC 0029)', () => {
     const po = await makePo(supplier, [{ itemId: item, qty: 2, costPrice: 1000 }]);
     expect(po.error).toBeNull();
     const poId = (po.data as { id: string }).id;
+    // Sejak 0117 pembelian PO tak boleh melebihi saldo akun.
+    await ctx.admin.from('wallets').update({ balance: 10000 }).eq('id', ctx.walletA);
 
     const recv = await ctx.ownerClient.rpc('receive_goods_v2', {
       p_org_id: ctx.orgId, p_po_id: poId,
@@ -1449,7 +1467,8 @@ d('Tier 3B — settle_service split + cancel_service (RPC 0029)', () => {
     expect((await ctx.ownerClient.rpc('void_sale', { p_sale_id: saleId, p_reason: 'uji' })).error).toBeNull();
     expect((await logsFor('sale.void')).some((l) => l.entity_id === saleId)).toBe(true);
 
-    // Pengeluaran → dihapus.
+    // Pengeluaran → dihapus (akun diisi dulu: uang keluar tak boleh melebihi saldo sejak 0117).
+    await ctx.admin.from('wallets').update({ balance: 20000 }).eq('id', ctx.walletA);
     const rec = await ctx.ownerClient.rpc('record_finance_entry', {
       p_org_id: ctx.orgId, p_kind: 'expense', p_date: today(), p_category: 'Operasional',
       p_amount: 5000, p_wallet_id: ctx.walletA, p_description: 'Uji log', p_outlet_id: ctx.outlet1,
@@ -1468,7 +1487,7 @@ d('Tier 3B — settle_service split + cancel_service (RPC 0029)', () => {
     expect((await logsFor('wallet.transfer')).length).toBeGreaterThan(0);
   });
 
-  it('0074: piutang dari seluruh tabel, dan laba per kategori menurut tanggal selesai', async () => {
+  it('0074: piutang dari seluruh tabel, dan laba per kategori menurut tanggal diambil', async () => {
     const no = `SVC-R-${Date.now().toString(36)}`;
     const old = new Date();
     old.setMonth(old.getMonth() - 3);
@@ -1479,6 +1498,9 @@ d('Tier 3B — settle_service split + cancel_service (RPC 0029)', () => {
       spareparts: [{ itemId: null, name: 'LCD', qty: 1, costPrice: 50000, sellPrice: 0, deducted: true }],
       history: [{ at: doneAt, status: 'selesai', by: '', byName: 'Sistem', note: '', internal: false }],
       created_at: doneAt,
+      // Sejak 0116 laba per kategori menurut tanggal DIAMBIL, jadi tiket uji diambil di bulan yang sama.
+      picked_up: true,
+      picked_up_at: doneAt,
     });
 
     // Tiket ini dibuat & selesai TIGA BULAN lalu — dulu tak pernah muncul di
@@ -1493,7 +1515,7 @@ d('Tier 3B — settle_service split + cancel_service (RPC 0029)', () => {
     expect(mine).toBeTruthy();
     expect(Number(mine!.outstanding)).toBe(200000);
 
-    // Laba masuk ke bulan SELESAI-nya, bukan bulan ini.
+    // Laba masuk ke bulan DIAMBIL-nya (0116), bukan bulan ini.
     const winFrom = new Date(old.getFullYear(), old.getMonth(), 1).toISOString();
     const winTo = new Date(old.getFullYear(), old.getMonth() + 1, 1).toISOString();
     const cats = await ctx.ownerClient.rpc('category_profit', {
