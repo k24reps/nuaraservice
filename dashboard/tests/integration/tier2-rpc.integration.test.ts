@@ -15,6 +15,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import {
   hasConfig,
   setupTenants,
+  resetTrackRateLimit,
   teardownTenants,
   makeAnon,
   type TenantCtx,
@@ -27,6 +28,7 @@ let ctx: TenantCtx;
 beforeAll(async () => {
   if (!hasConfig) return;
   ctx = await setupTenants();
+  await resetTrackRateLimit(ctx.admin);
 }, 120000);
 
 afterAll(async () => {

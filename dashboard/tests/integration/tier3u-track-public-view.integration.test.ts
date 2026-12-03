@@ -10,7 +10,7 @@
  * untuk `track_service_by_code`; berkas ini memakai sekitar 12 panggilan.
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { hasConfig, setupTenants, teardownTenants, makeAnon, type TenantCtx } from './helpers';
+import { hasConfig, setupTenants, teardownTenants, makeAnon, resetTrackRateLimit, type TenantCtx } from './helpers';
 
 const d = hasConfig ? describe : describe.skip;
 
@@ -84,6 +84,7 @@ const lookup = async (code: string): Promise<Row | undefined> => {
 d('tier3u: isi publik halaman lacak (0114)', () => {
   beforeAll(async () => {
     ctx = await setupTenants();
+    await resetTrackRateLimit(ctx.admin);
   }, 120_000);
 
   afterAll(async () => {

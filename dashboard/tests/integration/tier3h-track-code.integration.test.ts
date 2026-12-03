@@ -18,7 +18,7 @@
  * tunggu dulu.
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { hasConfig, setupTenants, teardownTenants, makeAnon, type TenantCtx } from './helpers';
+import { hasConfig, setupTenants, teardownTenants, makeAnon, resetTrackRateLimit, type TenantCtx } from './helpers';
 
 const d = hasConfig ? describe : describe.skip;
 
@@ -41,6 +41,7 @@ const first = <T,>(data: unknown): T | undefined =>
 d('tier3h — kode lacak dan jejak cetak (0100)', () => {
   beforeAll(async () => {
     ctx = await setupTenants();
+    await resetTrackRateLimit(ctx.admin);
     const { data, error } = await ctx.admin
       .from('services')
       .select('id')
@@ -52,6 +53,8 @@ d('tier3h — kode lacak dan jejak cetak (0100)', () => {
   }, 120_000);
 
   afterAll(async () => {
+    // Tes batas di atas menghabiskan jatah IP; kosongkan agar berkas sesudahnya tidak ikut kena 429.
+    if (ctx) await resetTrackRateLimit(ctx.admin);
     if (ctx) await teardownTenants(ctx);
   }, 120_000);
 

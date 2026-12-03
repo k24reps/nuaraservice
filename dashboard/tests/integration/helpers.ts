@@ -59,6 +59,17 @@ export function makeAdmin(): SupabaseClient {
   return createClient(SUPABASE_URL, SERVICE_KEY, opts);
 }
 
+/**
+ * Kosongkan jatah batas laju lacak publik (`track_service_by_code`: 30 permintaan per menit per IP, 0100/0114).
+ * Semua tes berjalan dari satu IP, dan tier3h sengaja menghabiskan jatahnya, jadi berkas lain yang memanggil
+ * RPC itu bisa gagal "rate_limited" tergantung urutan jalan. Hanya mengosongkan catatan jatah; batasnya sendiri
+ * tetap diuji di tier3h.
+ */
+export async function resetTrackRateLimit(admin: SupabaseClient): Promise<void> {
+  const { error } = await admin.from('rate_events').delete().like('bucket_key', 'trackcode:%');
+  if (error) throw new Error(`reset batas laju: ${error.message}`);
+}
+
 export interface Actor {
   email: string;
   userId: string;

@@ -9,7 +9,7 @@
  * scripts/simulasi/jalankan-akhir.sh. Berkas ini baru bisa dijalankan setelah proyek Supabase Nuara ada (L-44).
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { hasConfig, makeAnon, setupTenants, teardownTenants, type TenantCtx } from './helpers';
+import { hasConfig, makeAnon, resetTrackRateLimit, setupTenants, teardownTenants, type TenantCtx } from './helpers';
 
 const d = hasConfig ? describe : describe.skip;
 
@@ -31,6 +31,7 @@ async function ticket(fields: Record<string, unknown>): Promise<Record<string, u
 d('tier3y: perbaikan hasil audit (0118)', () => {
   beforeAll(async () => {
     ctx = await setupTenants();
+    await resetTrackRateLimit(ctx.admin);
     const w = await ctx.admin.from('wallets').insert({ org_id: ctx.orgA, name: 'Kas Laci', balance: 300000 }).select('id').single();
     if (w.error || !w.data) throw new Error(`akun uji: ${w.error?.message}`);
     wallet = w.data.id as string;
