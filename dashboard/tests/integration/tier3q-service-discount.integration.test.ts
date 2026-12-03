@@ -96,7 +96,10 @@ d('tier3q — diskon servis (0110)', () => {
   it('pelunasan memakai tagihan setelah diskon; Lunas mengunci diskon', async () => {
     const id = await seed();
     expect((await setDiscount(ctx.adminA, id, 25_000)).error).toBeNull();
-    const { data: wallet } = await ctx.admin.from('wallets').select('id').eq('org_id', ctx.orgA).limit(1).single();
+    // Toko uji dibuat langsung oleh service_role dan belum punya akun kas; lunas butuh satu akun.
+    const walletIns = await ctx.admin.from('wallets').insert({ org_id: ctx.orgA, name: 'Tunai', balance: 0 }).select('id').single();
+    if (walletIns.error) throw new Error(`wallet uji: ${walletIns.error.message}`);
+    const wallet = walletIns.data;
     const history = [entry('diterima'), entry('pengerjaan'), entry('selesai'), entry('lunas')];
     const wrong = await ctx.adminA.client.rpc('settle_service', {
       p_org_id: ctx.orgA,
