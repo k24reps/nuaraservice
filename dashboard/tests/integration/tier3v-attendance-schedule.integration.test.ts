@@ -110,24 +110,42 @@ d('tier3v: jadwal, terlambat, lokasi (0115)', () => {
     expect(Number(row.data?.check_out_distance_m)).toBeLessThanOrEqual(30);
   });
 
-  it('staf yang menulis barisnya sendiri langsung tak bisa mengaku terverifikasi atau tepat waktu', async () => {
+  it('staf yang menulis barisnya sendiri langsung tak bisa mengaku terverifikasi, dan jam diambil dari server', async () => {
+    // Sejak 0118 (G) tulis langsung oleh staf hanya untuk hari ini dan jam masuk dari server, jadi
+    // "tepat waktu" tak bisa dipalsukan lewat jam kiriman. Hari ini menurut WIB, sama dengan fm_local_now().
+    const today = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
+    const forgedIn = '00:00';
     const forged = await ctx.karyawanA.client
       .from('attendance')
       .insert({
         org_id: ctx.orgA,
         employee_id: ctx.karyawanA.membershipId,
         employee_name: 'Karyawan A',
-        date: '2026-01-19',
+        date: today,
         status: 'hadir',
-        check_in: '09:30',
+        check_in: forgedIn,
         location_unverified: false,
         check_in_distance_m: 5,
         late_minutes: 0,
       })
-      .select('late_minutes, location_unverified, check_in_distance_m')
+      .select('check_in, late_minutes, location_unverified, check_in_distance_m')
       .single();
     expect(forged.error).toBeNull();
-    expect(forged.data).toMatchObject({ late_minutes: 30, location_unverified: true, check_in_distance_m: null });
+    expect(forged.data).toMatchObject({ location_unverified: true, check_in_distance_m: null });
+    expect(forged.data?.check_in).toMatch(/^\d{2}:\d{2}/);
+    expect(forged.data?.check_in).not.toBe(forgedIn);
+  });
+
+  it('staf tak bisa menulis absen untuk tanggal lampau lewat REST', async () => {
+    const past = await ctx.karyawanA.client.from('attendance').insert({
+      org_id: ctx.orgA,
+      employee_id: ctx.karyawanA.membershipId,
+      employee_name: 'Karyawan A',
+      date: '2026-01-19',
+      status: 'hadir',
+      check_in: '09:30',
+    });
+    expect(past.error?.message).toContain('Absen hanya untuk hari ini.');
   });
 
   it('koordinat tak lagi punya kolom; pembantu internal tertutup bagi klien', async () => {

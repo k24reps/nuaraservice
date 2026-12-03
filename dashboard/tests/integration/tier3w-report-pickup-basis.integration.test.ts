@@ -79,6 +79,9 @@ d('tier3w: Laporan menurut tanggal Diambil (0116)', () => {
       created_at: '2031-12-02T10:00:00+07:00',
       picked_up: true,
       picked_up_at: '2031-12-12T10:00:00+07:00',
+      // category_profit menyaring tiket batal dengan updated_at >= awal periode (0116). Di data nyata updated_at
+      // tak pernah lebih lama dari entri batal; di sini tahun uji 2031 ada di depan jam sistem, jadi diisi manual.
+      updated_at: '2031-12-12T10:00:00+07:00',
       history: [{ at: '2031-12-10T10:00:00+07:00', status: 'batal', by: '', byName: 'Uji', note: 'Tidak jadi', internal: false, refund: 50000 }],
     });
     const refund = await ctx.admin.from('expenses').insert({ org_id: ctx.orgA, date: '2031-12-10', category: 'Refund', amount: 50000, description: `Refund DP servis RPT-${ctx.runId}-5` });

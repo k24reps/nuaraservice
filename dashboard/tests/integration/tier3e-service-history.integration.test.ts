@@ -62,6 +62,14 @@ beforeAll(async () => {
     .single();
   if (error) throw new Error(`seed service: ${error.message}`);
   serviceId = data.id as string;
+  // Sejak 0106 Teknisi hanya boleh mengubah tiket yang ditugaskan kepadanya;
+  // tiket tanpa teknisi ditolak ("belum ditugaskan"). Tanpa penugasan ini tes
+  // tidak lagi menguji riwayat, hanya penjaga peran.
+  const assign = await ctx.admin
+    .from('services')
+    .update({ technician_id: ctx.karyawanA.membershipId, technician_name: 'Karyawan A' })
+    .eq('id', serviceId);
+  if (assign.error) throw new Error(`assign technician: ${assign.error.message}`);
 }, 120000);
 
 afterAll(async () => {
