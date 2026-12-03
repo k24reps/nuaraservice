@@ -36,6 +36,8 @@ Peringatan konfirmasi email. FixMaster mematikan konfirmasi (`ENABLE_EMAIL_AUTOC
 
 Bila yang dimaksud "komputer saya" adalah PC di rumah, bukan VPS, lihat lampiran A. Pilihan itu berisiko lebih besar.
 
+Bila servernya VPS Windows, ikuti `runbook-selfhost-windows.md` (pelengkap dokumen ini; Supabase jalan di Ubuntu dalam WSL2).
+
 ## 3. Peta tahap
 
 | Tahap | Hasil | Pelaksana |
