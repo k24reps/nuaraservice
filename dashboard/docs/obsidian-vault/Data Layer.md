@@ -59,6 +59,9 @@ pertama harus menyembunyikan angka turunan dan memberi retry. Dijaga 2 unit test
 
 ## Scoping per-outlet (cabang)
 
+> [!note] Cabang arsip (0119, L-84)
+> `outlets.archived_at` menandai cabang yang disingkirkan tanpa menghapus riwayatnya. Hanya RPC `set_outlet_archived` (Pemilik) yang mengubahnya; trigger `outlets_guard_archive` mengembalikan perubahan lewat REST, dan `block_archived_outlet_insert` menolak baris BARU di cabang arsip (upsert baris lama lolos). Di klien, `useCollection('outlets')` menyembunyikan cabang arsip; `{ includeArchived: true }` dipakai Pengaturan > Cabang dan cetak ulang nota supaya alamat cabang lama tetap tercetak. Hapus permanen (0077) tetap hanya untuk cabang yang belum pernah dipakai.
+
 `setScope(orgId, outletId)` menetapkan org **dan** cabang aktif. Aturan filter di `list()`:
 
 - **`outletId` aktif = null** → "Semua Outlet": tampilkan semua record org (perilaku lama, aman).

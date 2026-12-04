@@ -13,6 +13,9 @@ Catatan keputusan desain penting + bug nyata yang ditemukan saat verifikasi.
 
 ## Keputusan desain
 
+### Arsipkan cabang, bukan hapus (L-84, 4 Des 2026)
+Pemilik meminta fitur hapus cabang; yang sudah ada menolak cabang berriwayat (0077). Pilihan: arsip (dipilih), hapus beserta data (bertentangan dengan aturan data uang), atau pindahkan data lalu hapus. Arsip ditolak server bila cabang utama, ada tiket belum Lunas atau Batal, atau ada akun kas bersaldo. Rincian di [[Data Layer]]; bukti `scripts/simulasi/uji-0119.sql`.
+
 ### Persetujuan estimasi, Express, dan urutan tahap (L-72, 30 Nov 2026)
 Mekanisme di [[Data Layer]] (migrasi 0107). Keputusan Pemilik (P20): saklar "Bayar dan serahkan sekaligus" hanya untuk
 tiket Express, jenis tiket tak bisa diubah sesudah dibuat, langkah dipecah (mundur tahap = L-72b).

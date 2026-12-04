@@ -166,3 +166,33 @@ describe('useCollection — cache halaman yang tidak terbuka', () => {
     expect(list).not.toHaveBeenCalled(); // query tak aktif: ditandai basi, bukan di-fetch
   });
 });
+
+describe('useCollection — cabang arsip (0119)', () => {
+  const rows = [
+    { id: 'a', name: 'Utama', archivedAt: null },
+    { id: 'b', name: 'Cabang B', archivedAt: '2026-12-04T03:00:00.000Z' },
+  ];
+  beforeEach(() => list.mockClear());
+  afterEach(cleanup);
+
+  it('outlets: cabang arsip disembunyikan secara bawaan', async () => {
+    list.mockResolvedValueOnce(rows as never[]);
+    const { result } = renderHook(() => useCollection('outlets'), { wrapper });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.data.map((o) => o.id)).toEqual(['a']);
+  });
+
+  it('outlets dengan includeArchived: semua cabang tampil (Pengaturan, riwayat lama)', async () => {
+    list.mockResolvedValueOnce(rows as never[]);
+    const { result } = renderHook(() => useCollection('outlets', { includeArchived: true }), { wrapper });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.data.map((o) => o.id)).toEqual(['a', 'b']);
+  });
+
+  it('koleksi lain tidak disaring', async () => {
+    list.mockResolvedValueOnce([{ id: 'x', archivedAt: 'x' }] as never[]);
+    const { result } = renderHook(() => useCollection('customers'), { wrapper });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.data).toHaveLength(1);
+  });
+});

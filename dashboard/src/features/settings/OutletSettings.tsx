@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Check, Info, LoaderCircle, MapPin, Plus, Store, Trash2 } from 'lucide-react';
+import { Archive, ArchiveRestore, Check, Info, LoaderCircle, MapPin, Plus, Store, Trash2 } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
 import { EmptyValue } from '@/components/ui/EmptyValue';
 import { Badge } from '@/components/dens/badge';
 import { Button } from '@/components/dens/button';
@@ -9,6 +10,8 @@ import { Field } from '@/components/dens/field';
 import { Input } from '@/components/dens/input';
 import { TextInput } from '@/components/dens/text-input';
 import { repository } from '@/data';
+import { isSupabaseConfigured, setOutletArchived } from '@/data/supabase-client';
+import { invalidateCollection } from '@/hooks/useCollection';
 import { getCurrentPosition } from '@/lib/geo';
 import { newId } from '@/lib/id';
 import { interpolate } from '@/lib/business/notify';
@@ -24,6 +27,8 @@ const Spinner = () => <LoaderCircle aria-hidden className="animate-spin motion-r
 /** Tab Outlet (L-66): daftar cabang dan pagar lokasi absensi (geofence). */
 export function OutletSettings({ outlets }: { outlets: Outlet[] }) {
   const t = useT();
+  const active = outlets.filter((o) => !o.archivedAt);
+  const archived = outlets.filter((o) => !!o.archivedAt);
   const orgId = useSessionStore((s) => s.org?.id ?? '');
   const [name, setName] = useState('');
   const [address, setAddress] = useState('');
@@ -58,7 +63,7 @@ export function OutletSettings({ outlets }: { outlets: Outlet[] }) {
   return (
     <SettingsSection>
       <SettingsCard icon={<Store aria-hidden />} title={t('settingsPage.outletCabang')}>
-        {outlets.length === 0 ? (
+        {active.length === 0 ? (
           <EmptyState
             icon={<Store aria-hidden />}
             title={t('settingsPage.belumAdaOutletTambahan')}
@@ -66,10 +71,22 @@ export function OutletSettings({ outlets }: { outlets: Outlet[] }) {
           />
         ) : (
           <ul>
-            {outlets.map((o) => (
+            {active.map((o) => (
               <OutletRow key={o.id} outlet={o} />
             ))}
           </ul>
+        )}
+        {archived.length > 0 && (
+          <div className="mt-4">
+            <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              {t('settingsPage.cabangArsipJudul')}
+            </h3>
+            <ul>
+              {archived.map((o) => (
+                <ArchivedOutletRow key={o.id} outlet={o} />
+              ))}
+            </ul>
+          </div>
         )}
         <div className="mt-3 flex flex-wrap items-start gap-2">
           <div className="min-w-[140px] flex-1">
@@ -85,6 +102,62 @@ export function OutletSettings({ outlets }: { outlets: Outlet[] }) {
         </div>
       </SettingsCard>
     </SettingsSection>
+  );
+}
+
+/** Arsipkan atau pulihkan cabang: RPC di cloud (server memeriksa tiket terbuka dan saldo), tulis langsung di mode lokal. */
+function useOutletArchive(outlet: Outlet) {
+  const queryClient = useQueryClient();
+  const activeOutletId = useSessionStore((s) => s.activeOutletId);
+  const setActiveOutlet = useSessionStore((s) => s.setActiveOutlet);
+  return async (archived: boolean) => {
+    if (isSupabaseConfigured) {
+      await setOutletArchived(outlet.id, archived);
+      invalidateCollection(queryClient, 'outlets');
+    } else {
+      const now = new Date().toISOString();
+      await repository.put('outlets', { ...outlet, archivedAt: archived ? now : null, updatedAt: now });
+    }
+    if (archived && activeOutletId === outlet.id) setActiveOutlet(null);
+  };
+}
+
+function ArchivedOutletRow({ outlet }: { outlet: Outlet }) {
+  const t = useT();
+  const [busy, setBusy] = useState(false);
+  const archive = useOutletArchive(outlet);
+  return (
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-dashed border-border py-3 last:border-b-0">
+      <span className="grid size-[38px] shrink-0 place-items-center rounded-full bg-secondary text-muted-foreground [&>svg]:size-4">
+        <Archive aria-hidden />
+      </span>
+      <div className="min-w-0 flex-1">
+        <strong className="block text-sm font-semibold text-muted-foreground [overflow-wrap:anywhere]">{outlet.name}</strong>
+        <small className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{outlet.address || <EmptyValue />}</small>
+      </div>
+      <Badge variant="secondary">{t('settingsPage.arsipLabel')}</Badge>
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={busy}
+        aria-busy={busy || undefined}
+        onClick={async () => {
+          if (busy) return;
+          setBusy(true);
+          try {
+            await archive(false);
+            toast.success(t('settingsPage.cabangDipulihkan'));
+          } catch (e) {
+            toast.error(e instanceof Error ? e.message : t('settingsPage.restoreBranchFailed'));
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        {busy ? <Spinner /> : <ArchiveRestore aria-hidden />}
+        {t('settingsPage.pulihkanCabang')}
+      </Button>
+    </li>
   );
 }
 
@@ -107,6 +180,8 @@ function OutletRow({ outlet }: { outlet: Outlet }) {
   const [name, setName] = useState(outlet.name);
   const [address, setAddress] = useState(outlet.address ?? '');
   const [confirm, setConfirm] = useState(false);
+  const [confirmArchive, setConfirmArchive] = useState(false);
+  const archive = useOutletArchive(outlet);
 
   const geofenceOn = hasGeofence(outlet);
 
@@ -244,6 +319,12 @@ function OutletRow({ outlet }: { outlet: Outlet }) {
             </Button>
             <span className="flex-1" />
             {!outlet.isPrimary && (
+              <Button variant="ghost" size="sm" onClick={() => setConfirmArchive(true)} disabled={busy}>
+                <Archive aria-hidden />
+                {t('settingsPage.arsipkanCabang')}
+              </Button>
+            )}
+            {!outlet.isPrimary && (
               <Button variant="ghost" size="sm" onClick={() => setConfirm(true)} disabled={busy}>
                 <Trash2 aria-hidden />
                 {t('settingsPage.hapusCabang')}
@@ -261,6 +342,28 @@ function OutletRow({ outlet }: { outlet: Outlet }) {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={confirmArchive}
+        title={t('settingsPage.arsipkanCabang2')}
+        message={interpolate(t('settingsPage.arsipkanCabangPesan'), { name: outlet.name })}
+        confirmLabel={t('settingsPage.arsipkan')}
+        loading={busy}
+        onConfirm={async () => {
+          if (busy) return;
+          setConfirmArchive(false);
+          setBusy(true);
+          try {
+            await archive(true);
+            toast.success(t('settingsPage.cabangDiarsipkan'));
+          } catch (e) {
+            toast.error(e instanceof Error ? e.message : t('settingsPage.archiveBranchFailed'));
+          } finally {
+            setBusy(false);
+          }
+        }}
+        onCancel={() => setConfirmArchive(false)}
+      />
 
       <ConfirmDialog
         open={confirm}

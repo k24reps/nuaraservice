@@ -1282,6 +1282,17 @@ export async function setMemberOutlets(
   if (error) throw new Error(neutralServerMessage(error.message));
 }
 
+/** Pemilik mengarsipkan atau memulihkan cabang (0119); server memeriksa tiket terbuka dan saldo kas. */
+export async function setOutletArchived(outletId: string, archived: boolean): Promise<void> {
+  const c = getSupabase();
+  if (!c) throw new Error('Supabase tidak terkonfigurasi');
+  const { error } = await c.rpc('set_outlet_archived', {
+    p_outlet_id: outletId,
+    p_archived: archived,
+  });
+  if (error) throw new Error(neutralServerMessage(error.message));
+}
+
 /** List a member's assigned outlet ids. */
 export async function getMemberOutlets(memberId: string): Promise<string[]> {
   const c = getSupabase();

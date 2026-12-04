@@ -235,6 +235,8 @@ export interface Outlet extends BaseEntity {
   name: string;
   address: string;
   isPrimary: boolean;
+  /** Waktu cabang diarsipkan (0119); null/kosong = aktif. Hanya diubah lewat RPC `set_outlet_archived`. */
+  archivedAt?: ISODateTime | null;
   /**
    * Titik workshop untuk absensi (opsional). Bila `lat`/`lng` terisi, absen masuk dan pulang
    * hanya diterima dalam radius TETAP 100 m (L-79, P18.7); `geofenceRadiusM` tidak dibaca lagi.

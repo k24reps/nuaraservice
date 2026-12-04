@@ -24,7 +24,7 @@ import { printServiceReceipt } from './printReceipt';
 export function useServicePrint(service: Service | null) {
   const queryClient = useQueryClient();
   const org = useSessionStore((s) => s.org);
-  const { data: outlets } = useCollection('outlets');
+  const { data: outlets } = useCollection('outlets', { includeArchived: true });
   const queryKey = ['service-print-meta', service?.id ?? ''];
   const { data: meta } = useQuery({
     queryKey,

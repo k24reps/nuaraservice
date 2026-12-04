@@ -64,6 +64,7 @@ export function SettingsPage() {
 
   const { data: wallets } = useCollection('wallets');
   const { data: outlets } = useCollection('outlets');
+  const { data: allOutlets } = useCollection('outlets', { includeArchived: true });
   const { data: employees } = useCollection('employees');
 
   // ?tab= membuat kartu terkunci (dan kanal terkunci di sidebar) bisa
@@ -112,7 +113,7 @@ export function SettingsPage() {
       {tab === 'tarif' && isOwner && <QuoteRatesTab />}
       {tab === 'tim' && isOwner && <TeamSettings employees={employees} outlets={outlets} />}
       {tab === 'keuangan' && isOwner && <WalletSettings wallets={wallets} outlets={outlets} />}
-      {tab === 'outlet' && isOwner && <OutletSettings outlets={outlets} />}
+      {tab === 'outlet' && isOwner && <OutletSettings outlets={allOutlets} />}
       {tab === 'navigasi' && isOwner && <NavigationSettings />}
       {tab === 'sistem' && (
         <SystemSettings

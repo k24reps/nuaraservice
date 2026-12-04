@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { repository } from '@/data';
 import type { CollectionName, EntityMap } from '@/data/repository';
@@ -73,10 +73,12 @@ export function useDerivedQuery<T>(
  * that are always mounted but only need data on demand (see GlobalSearch):
  * `list()` pulls whole tables, so an always-on query is paid for on every page
  * and re-paid on every realtime change, even when nobody looks at it.
+ *
+ * `includeArchived` hanya berarti untuk `outlets`: tanpa itu cabang arsip disembunyikan.
  */
 export function useCollection<K extends CollectionName>(
   collection: K,
-  options?: { enabled?: boolean },
+  options?: { enabled?: boolean; includeArchived?: boolean },
 ) {
   const enabled = options?.enabled ?? true;
   const queryClient = useQueryClient();
@@ -110,8 +112,16 @@ export function useCollection<K extends CollectionName>(
     return unsub;
   }, [queryClient, enabled]);
 
+  // Cabang arsip (0119) tidak tampil di pilihan mana pun; hanya Pengaturan > Cabang dan pencarian
+  // nama/alamat untuk riwayat lama yang meminta `includeArchived`.
+  const hideArchived = collection === 'outlets' && !options?.includeArchived;
+  const data = useMemo(() => {
+    const rows = query.data ?? [];
+    return hideArchived ? rows.filter((r) => !(r as { archivedAt?: string | null }).archivedAt) : rows;
+  }, [query.data, hideArchived]) as EntityMap[K][];
+
   return {
-    data: query.data ?? [],
+    data,
     // `placeholderData: []` prevents undefined at call sites, but it must not
     // make an empty placeholder look like verified business data. Keep the
     // explicit loading signal true until the first real response arrives.
