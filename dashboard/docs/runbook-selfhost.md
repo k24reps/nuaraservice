@@ -378,7 +378,7 @@ npm run test:integration           # tier1 sampai tier3y; semua harus lolos
 bash scripts/simulasi/jalankan-akhir.sh   # 13/13 uji keadaan akhir (butuh PostgreSQL 16 lokal)
 ```
 
-Catatan: `tier3u` dan `tier3y` memanggil `track_service_by_code` belasan kali, dan fungsi itu dibatasi 30 permintaan per menit per IP (0100). Bila seluruh suite dijalankan beruntun, kedua berkas itu bisa gagal hanya karena batas ini. Jalankan masing-masing sendiri dengan jeda sekitar 70 detik (`npx vitest run -c vitest.integration.config.ts tests/integration/tier3u`); bila lulus, itu bukan cacat.
+Catatan: `track_service_by_code` dibatasi 30 permintaan per menit per IP (0100), dan semua tes berjalan dari satu IP; tier3h sengaja menghabiskan jatahnya. Pembantu `resetTrackRateLimit` di `tests/integration/helpers.ts` mengosongkan jatah itu di awal berkas yang memanggilnya, jadi satu `npm run test:integration` penuh lulus (26 berkas, 241 tes pada 4 Des 2026). Bila tes lacak gagal dengan `rate_limited` setelah tes baru ditambahkan yang memanggil RPC itu, panggil pembantu yang sama di awal berkasnya.
 
 Ini memenuhi syarat "Selesai jika" L-44 untuk tes integrasi, termasuk `tier3m` sampai `tier3y` yang membuktikan bagian server L-71b sampai L-83.
 
