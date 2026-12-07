@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { isLinkUnsent, linkUnsentCount, visibleWaTemplateKeys, waSentEntry } from './waLog';
+import {
+  isLinkUnsent,
+  linkUnsentCount,
+  visibleWaTemplateKeys,
+  waOfferAfterPickup,
+  waOfferAfterStatus,
+  waSentEntry,
+} from './waLog';
 import { DEFAULT_WA_TEMPLATES, WA_TEMPLATE_LABELS, WA_TEMPLATE_VARS, resolveWaTemplates, serviceVars } from './notify';
 import type { Organization, Service } from '@/data/types';
 
@@ -100,5 +107,48 @@ describe('pesan minta ulasan Google (F-05.3, L-76, P26.2)', () => {
     const t = resolveWaTemplates({ ulasan: 'Ulas kami: {link_ulasan}', diambil: '' });
     expect(t.ulasan).toBe('Ulas kami: {link_ulasan}');
     expect(t.diambil).toBe(DEFAULT_WA_TEMPLATES.diambil);
+  });
+});
+
+describe('tawaran WhatsApp sesudah status berubah (L-85, P32)', () => {
+  const offer = (target: Parameters<typeof waOfferAfterStatus>[0]['target'], over: { isExpress?: boolean; handedOver?: boolean } = {}) =>
+    waOfferAfterStatus({ target, isExpress: false, handedOver: false, ...over });
+
+  it('lima tahap yang punya template ditawari, dengan template yang sama dengan nama tahapnya', () => {
+    expect(offer('konfirmasi')).toBe('konfirmasi');
+    expect(offer('tunggu')).toBe('tunggu');
+    expect(offer('selesai')).toBe('selesai');
+    expect(offer('batal')).toBe('batal');
+  });
+
+  it('Diagnosa, Pengerjaan, Lunas tanpa serah, dan Diterima tidak ditawari', () => {
+    for (const s of ['diterima', 'diagnosa', 'pengerjaan', 'lunas'] as const) expect(offer(s)).toBeNull();
+  });
+
+  it('tiket Express melompati Konfirmasi biaya, jadi pesan konfirmasi tak ditawari', () => {
+    expect(offer('konfirmasi', { isExpress: true })).toBeNull();
+    expect(offer('selesai', { isExpress: true })).toBe('selesai');
+  });
+
+  it('lunas sekaligus diserahkan (Express, Serahkan unit) mengabarkan serahnya, bukan tahapnya', () => {
+    expect(offer('selesai', { isExpress: true, handedOver: true })).toBe('diambil');
+    expect(offer('lunas', { handedOver: true })).toBe('diambil');
+  });
+
+  it('setiap kunci yang ditawarkan adalah template yang ada', () => {
+    for (const s of ['konfirmasi', 'tunggu', 'selesai', 'batal'] as const) expect(offer(s)! in DEFAULT_WA_TEMPLATES).toBe(true);
+    expect('diambil' in DEFAULT_WA_TEMPLATES).toBe(true);
+  });
+});
+
+describe('tawaran WhatsApp sesudah Tandai diambil (L-85)', () => {
+  it('unit yang diserahkan ditawari pesan Diambil', () => {
+    expect(waOfferAfterPickup({ nowPicked: true, returning: false })).toBe('diambil');
+  });
+
+  it('membatalkan tanda ambil dan tiket Dibatalkan yang dikembalikan tidak ditawari', () => {
+    expect(waOfferAfterPickup({ nowPicked: false, returning: false })).toBeNull();
+    expect(waOfferAfterPickup({ nowPicked: true, returning: true })).toBeNull();
+    expect(waOfferAfterPickup({ nowPicked: false, returning: true })).toBeNull();
   });
 });

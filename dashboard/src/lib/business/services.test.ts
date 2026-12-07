@@ -60,6 +60,9 @@ import {
   modalDadakanIssue,
   modalDadakanLine,
   modalExpenseDescription,
+  approvalOnMove,
+  cancelReason,
+  STATUS_LABELS,
 } from './services';
 import type { ServiceSparepart } from '@/data/types';
 
@@ -624,6 +627,53 @@ describe('kunci persetujuan estimasi (F-03.3, F-03.7)', () => {
     expect(canDecideEstimate({ status: 'konfirmasi' })).toBe(true);
     expect(canDecideEstimate({ status: 'pengerjaan' })).toBe(false);
     expect(canDecideEstimate({ status: 'diagnosa' })).toBe(false);
+  });
+});
+
+describe('persetujuan saat pindah tahap (L-85)', () => {
+  it('tiket Biasa di Konfirmasi biaya belum Disetujui: pindah ke Pengerjaan atau Tunggu part meminta persetujuan', () => {
+    for (const decision of [undefined, null, 'ditolak'] as const) {
+      const t = { status: 'konfirmasi' as const, estimateDecision: decision };
+      expect(approvalOnMove(t, 'pengerjaan')).toBe(true);
+      expect(approvalOnMove(t, 'tunggu')).toBe(true);
+    }
+  });
+
+  it('tidak meminta persetujuan bila sudah Disetujui, tiket Express, tahap tujuan lain, atau bukan dari Konfirmasi biaya', () => {
+    expect(approvalOnMove({ status: 'konfirmasi', estimateDecision: 'disetujui' }, 'pengerjaan')).toBe(false);
+    expect(approvalOnMove({ status: 'konfirmasi', isExpress: true }, 'pengerjaan')).toBe(false);
+    expect(approvalOnMove({ status: 'konfirmasi' }, 'batal')).toBe(false);
+    expect(approvalOnMove({ status: 'diterima' }, 'konfirmasi')).toBe(false);
+    expect(approvalOnMove({ status: 'tunggu' }, 'pengerjaan')).toBe(false);
+  });
+
+  it('sejalan dengan kunci server: yang meminta persetujuan pasti terkunci bila tak dicentang', () => {
+    const t = { status: 'konfirmasi' as const };
+    expect(approvalOnMove(t, 'pengerjaan')).toBe(approvalBlocker(t, 'pengerjaan') !== null);
+  });
+});
+
+describe('cancelReason (alasan batal di bawah Keluhan, L-85)', () => {
+  const h = (status: 'diterima' | 'konfirmasi' | 'batal' | 'edit', note: string) => ({ status, note });
+
+  it('mengambil catatan entri Batal apa adanya, termasuk keterangan part', () => {
+    expect(
+      cancelReason([
+        h('diterima', 'Unit diterima'),
+        h('batal', 'Estimasi ditolak pelanggan · Part terpakai: SSD 256GB'),
+      ]),
+    ).toBe('Estimasi ditolak pelanggan · Part terpakai: SSD 256GB');
+  });
+
+  it('memakai entri Batal TERAKHIR dan memangkas spasi', () => {
+    expect(cancelReason([h('batal', 'Pertama'), h('edit', 'Dikembalikan'), h('batal', '  Kedua  ')])).toBe('Kedua');
+  });
+
+  it('null bila tak ada entri Batal, catatan kosong, atau hanya label tahap (cadangan)', () => {
+    expect(cancelReason([])).toBeNull();
+    expect(cancelReason([h('diterima', 'Unit diterima')])).toBeNull();
+    expect(cancelReason([h('batal', '   ')])).toBeNull();
+    expect(cancelReason([h('batal', STATUS_LABELS.batal)])).toBeNull();
   });
 });
 

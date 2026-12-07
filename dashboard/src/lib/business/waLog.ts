@@ -1,4 +1,4 @@
-import type { Service, ServiceHistoryEntry } from '@/data/types';
+import type { Service, ServiceHistoryEntry, ServiceStatus } from '@/data/types';
 import { WA_TEMPLATE_LABELS, type WaTemplateKey } from './notify';
 
 /**
@@ -41,4 +41,40 @@ export function linkUnsentCount(open: readonly Parameters<typeof isLinkUnsent>[0
  */
 export function visibleWaTemplateKeys<K extends string>(keys: readonly K[], hasReviewLink: boolean): K[] {
   return keys.filter((k) => k !== 'ulasan' || hasReviewLink);
+}
+
+/**
+ * Tawaran WhatsApp sesudah status tersimpan (L-85, P32): kunci template tahap yang baru dicapai, atau null
+ * bila tahap itu tak ditawari. Hanya tahap yang punya template dan menyangkut pelanggan: Diagnosa,
+ * Pengerjaan, dan Lunas tanpa serah tak ditawari. Tiket Express melompati Konfirmasi biaya, jadi pesan
+ * konfirmasi tak relevan. `handedOver` = unit dilunasi sekaligus diserahkan (Express, "Serahkan unit"):
+ * yang dikabarkan serahnya, bukan tahap Selesai.
+ */
+export function waOfferAfterStatus(args: {
+  target: ServiceStatus;
+  isExpress: boolean;
+  handedOver: boolean;
+}): WaTemplateKey | null {
+  if (args.handedOver) return 'diambil';
+  switch (args.target) {
+    case 'konfirmasi':
+      return args.isExpress ? null : 'konfirmasi';
+    case 'tunggu':
+      return 'tunggu';
+    case 'selesai':
+      return 'selesai';
+    case 'batal':
+      return 'batal';
+    default:
+      return null;
+  }
+}
+
+/**
+ * Tawaran sesudah tombol "Tandai diambil" (L-85): pesan Diambil bila unit benar-benar diserahkan.
+ * Membatalkan tanda ambil tak ditawari apa pun, dan tiket Dibatalkan yang unitnya dikembalikan tak punya
+ * pesan Diambil ("sudah diambil dan lunas" salah untuknya).
+ */
+export function waOfferAfterPickup(args: { nowPicked: boolean; returning: boolean }): WaTemplateKey | null {
+  return args.nowPicked && !args.returning ? 'diambil' : null;
 }

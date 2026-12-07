@@ -515,8 +515,8 @@ describe('modal Ubah Status, Tiket Jadi, garansi part (L-59)', () => {
   });
 
   it('Tiket Jadi: cap miring diganti lencana dengan teks yang sama', () => {
-    expect(doneTsx).toContain("t(intake ? 'ticketDone.intakeStamp' : 'ticketDone.handoverStamp')");
-    expect(doneTsx).toContain("<Badge variant={intake ? 'info' : 'success'}");
+    expect(doneTsx).toContain("t('ticketDone.intakeStamp')");
+    expect(doneTsx).toContain('<Badge variant="info"');
     expect(doneTsx).not.toMatch(/rotate/);
   });
 });

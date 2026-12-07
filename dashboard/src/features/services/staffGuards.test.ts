@@ -29,7 +29,7 @@ describe('Servis (daftar)', () => {
 
   it('nomor WA, tombol WA, dan pencarian nomor hanya untuk yang boleh melihatnya', () => {
     expect(servicesPage).toMatch(/\{canSeePhone && \(\s*<small/);
-    expect(servicesPage).toMatch(/\{canSeePhone && \(\s*<Button[^>]*onClick=\{\(\) => \{\s*setNotifyTarget\(s\)/);
+    expect(servicesPage).toMatch(/\{canSeePhone && \(\s*<Button[^>]*onClick=\{\(\) => openNotify\(s\)\}/);
     expect(servicesPage).toContain('matchesQuery(s, query, { phone: canSeePhone })');
   });
 
@@ -44,7 +44,7 @@ describe('Servis (daftar)', () => {
 describe('Detail tiket', () => {
   it('nomor, tombol WhatsApp, dan klaim garansi dijaga peran', () => {
     expect(detailPage).toMatch(/\{canSeePhone && \(\s*<p className="font-mono text-sm text-muted-foreground">/);
-    expect(detailPage).toMatch(/\{canSeePhone && \(\s*<Button variant="outline" size="sm" onClick=\{\(\) => setNotifyOpen\(true\)\}>/);
+    expect(detailPage).toMatch(/\{canSeePhone && \(\s*<Button variant="outline" size="sm" onClick=\{openNotify\}>/);
     expect(detailPage).toContain('const claimable = canCreateService(role) && ');
   });
 

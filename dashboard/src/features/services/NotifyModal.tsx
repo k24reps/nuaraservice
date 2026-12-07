@@ -30,13 +30,15 @@ interface NotifyModalProps {
   open: boolean;
   onClose: () => void;
   service: Service | null;
-  /** Template yang dipilih saat dibuka (panel tiket baru / serah unit). */
+  /** Template yang dipilih saat dibuka (panel tiket baru / sesudah status berubah). */
   initialTemplate?: TemplateKey;
+  /** Dibuka sebagai tawaran sesudah status berubah (L-85): ada tombol "Lewati". */
+  offer?: boolean;
 }
 
 type TemplateKey = WaTemplateKey;
 
-export function NotifyModal({ open, onClose, service, initialTemplate }: NotifyModalProps) {
+export function NotifyModal({ open, onClose, service, initialTemplate, offer = false }: NotifyModalProps) {
   const t = useT();
   const org = useSessionStore((s) => s.org);
   const me = useSessionStore((s) => s.currentEmployee);
@@ -127,6 +129,11 @@ export function NotifyModal({ open, onClose, service, initialTemplate }: NotifyM
       title={interpolate(t('notify.title'), { no: service.serviceNo })}
       footer={
         <>
+          {offer && (
+            <Button variant="ghost" onClick={onClose}>
+              {t('notify.skip')}
+            </Button>
+          )}
           <Button variant="outline" onClick={printReceipt} disabled={!canPrint}>
             <Printer aria-hidden />
             {t('notify.print')}

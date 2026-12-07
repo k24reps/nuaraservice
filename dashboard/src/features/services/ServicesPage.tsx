@@ -88,13 +88,13 @@ import { getCategories, getLastExpenseWallet, setLastExpenseWallet } from '@/con
 import { ServiceModal } from './ServiceModal';
 import { StatusModal } from './StatusModal';
 import { HandoverModal } from './HandoverModal';
-import { isLinkUnsent } from '@/lib/business/waLog';
+import { isLinkUnsent, waOfferAfterPickup } from '@/lib/business/waLog';
 import { NotifyModal } from './NotifyModal';
 import { TicketDoneModal } from './TicketDoneModal';
 import { SparepartPickerModal } from './SparepartPickerModal';
 import type { Service, ServiceSparepart, ServiceStatus } from '@/data/types';
 import { useT, type TranslationKey } from '@/i18n';
-import { interpolate } from '@/lib/business/notify';
+import { interpolate, type WaTemplateKey } from '@/lib/business/notify';
 import { PICKUP_NOTE, UNPICK_NOTE, followUpReason } from '@/lib/business/services';
 
 /**
@@ -259,11 +259,27 @@ export function ServicesPage() {
   const [editing, setEditing] = useState<Service | null>(null);
   const [statusOpen, setStatusOpen] = useState(false);
   const [statusTarget, setStatusTarget] = useState<Service | null>(null);
-  // Panel setelah tiket dibuat / unit diserahkan. Baris daftar dicari lagi saat
-  // render supaya nota memakai data terbaru (lunas, garansi).
-  const [done, setDone] = useState<{ service: Service; variant: 'intake' | 'handover' } | null>(null);
+  // Panel setelah tiket dibuat. Baris daftar dicari lagi saat render supaya nota
+  // memakai data terbaru.
+  const [done, setDone] = useState<Service | null>(null);
   const [notifyOpen, setNotifyOpen] = useState(false);
   const [notifyTarget, setNotifyTarget] = useState<Service | null>(null);
+  // Dialog WhatsApp terbuka sebagai tawaran sesudah status berubah atau unit diambil (L-85, AFD F-05),
+  // dengan template tahapnya sudah terpilih; dari tombol WhatsApp baris ia terbuka seperti semula.
+  const [notifyTemplate, setNotifyTemplate] = useState<WaTemplateKey | undefined>(undefined);
+  const [notifyOffer, setNotifyOffer] = useState(false);
+  const offerWa = (s: Service, template: WaTemplateKey) => {
+    setNotifyTarget(s);
+    setNotifyTemplate(template);
+    setNotifyOffer(true);
+    setNotifyOpen(true);
+  };
+  const openNotify = (s: Service) => {
+    setNotifyTarget(s);
+    setNotifyTemplate(undefined);
+    setNotifyOffer(false);
+    setNotifyOpen(true);
+  };
   // Dipulihkan bersama gulir: tanpa itu daftar kembali 50 baris dan posisi
   // gulir yang dalam tersangkut di ujung bawahnya.
   const [limit, setLimit] = useState(start.limit);
@@ -627,6 +643,8 @@ export function ServicesPage() {
             : ret ? 'services.unreturnedToast' : 'services.unpickedToast',
         ),
       );
+      const offer = waOfferAfterPickup({ nowPicked, returning: ret });
+      if (offer) offerWa(s, offer);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : t(handoverKind(s) === 'return' ? 'services.returnFailed' : 'services.pickupFailed'));
     }
@@ -949,10 +967,7 @@ export function ServicesPage() {
           variant="ghost"
           size="icon"
           className={iconBtn}
-          onClick={() => {
-            setNotifyTarget(s);
-            setNotifyOpen(true);
-          }}
+          onClick={() => openNotify(s)}
           title={t('services.notifyReceipt')}
           aria-label={t('services.notifyReceipt')}
           aria-describedby={noId(s)}
@@ -1569,22 +1584,27 @@ export function ServicesPage() {
         editing={editing}
         services={services}
         employees={techs}
-        onSaved={(created) => created && setDone({ service: created, variant: 'intake' })}
+        onSaved={(created) => created && setDone(created)}
       />
       <StatusModal
         open={statusOpen}
         onClose={() => setStatusOpen(false)}
         service={statusTarget}
         onSaved={() => {}}
-        onHandedOver={() => statusTarget && setDone({ service: statusTarget, variant: 'handover' })}
+        onOfferWa={(template) => statusTarget && offerWa(statusTarget, template)}
       />
       <TicketDoneModal
         open={!!done}
         onClose={() => setDone(null)}
-        service={done ? (services.find((s) => s.id === done.service.id) ?? done.service) : null}
-        variant={done?.variant ?? 'intake'}
+        service={done ? (services.find((s) => s.id === done.id) ?? done) : null}
       />
-      <NotifyModal open={notifyOpen} onClose={() => setNotifyOpen(false)} service={notifyTarget} />
+      <NotifyModal
+        open={notifyOpen}
+        onClose={() => setNotifyOpen(false)}
+        service={notifyTarget ? (services.find((s) => s.id === notifyTarget.id) ?? notifyTarget) : null}
+        initialTemplate={notifyTemplate}
+        offer={notifyOffer}
+      />
       {/* key per tiket: pencarian dan jumlah di pemilih tidak terbawa ke tiket lain. */}
       <SparepartPickerModal
         key={partsFor ?? 'none'}

@@ -3,6 +3,7 @@ import { Banknote, ChevronRight, LoaderCircle, Plus, X } from 'lucide-react';
 import { Badge } from '@/components/dens/badge';
 import { Button } from '@/components/dens/button';
 import { ConfirmDialog } from '@/components/dens/confirm-dialog';
+import { Checkbox } from '@/components/dens/checkbox';
 import { Field } from '@/components/dens/field';
 import { FormDialog } from '@/components/dens/form-dialog';
 import { SelectBox } from '@/components/dens/select-box';
@@ -57,7 +58,10 @@ import { isCloudMode } from '@/stores/demo';
 import type { Service, ServiceStatus } from '@/data/types';
 import { interpolate } from '@/lib/business/notify';
 import type { TranslationKey } from '@/i18n';
-import { PICKUP_NOTE, approvalBlocker } from '@/lib/business/services';
+import { PICKUP_NOTE, approvalBlocker, approvalOnMove, canDecideEstimate } from '@/lib/business/services';
+import { canSeeCustomerPhone } from '@/lib/business/staffAccess';
+import { waOfferAfterStatus } from '@/lib/business/waLog';
+import type { WaTemplateKey } from '@/lib/business/notify';
 import { historyKindForStaff } from '@/lib/business/services';
 
 /** Sub-actions this modal hosts. It is the single hub for all financial input. */
@@ -75,15 +79,11 @@ interface StatusModalProps {
    * Hanya berlaku saat tiket Selesai dan pemakai boleh melunasi.
    */
   handover?: boolean;
-  /** Dipanggil setelah unit dilunasi SEKALIGUS ditandai diambil (panel serah). */
-  onHandedOver?: () => void;
   /**
-   * Buka langsung dengan tahap tujuan terpilih, dan catatan terisi. Dipakai saat
-   * estimasi Ditolak oleh Admin/Pemilik: dialog Batalkan terbuka dengan alasan
-   * "Estimasi ditolak pelanggan" (AFD F-03). Hanya berlaku bila tahapnya diizinkan.
+   * Dipanggil setelah status tersimpan bila tahap yang dicapai punya pesan WhatsApp untuk pelanggan
+   * (L-85, `waOfferAfterStatus`). Hanya bagi yang boleh melihat nomor pelanggan; Teknisi tak pernah memicunya.
    */
-  initialTarget?: ServiceStatus;
-  initialNote?: string;
+  onOfferWa?: (template: WaTemplateKey) => void;
 }
 
 const MODE_LABELS: Record<Mode, TranslationKey> = {
@@ -99,9 +99,7 @@ export function StatusModal({
   onSaved,
   initialMode = 'status',
   handover = false,
-  onHandedOver,
-  initialTarget,
-  initialNote,
+  onOfferWa,
 }: StatusModalProps) {
   const me = useSessionStore((s) => s.currentEmployee);
   const role = me?.role ?? 'karyawan';
@@ -142,8 +140,8 @@ export function StatusModal({
   const [express, setExpress] = useState(false);
   // Diterapkan setelah helper di bawah terdefinisi (render berikutnya).
   const [pendingHandover, setPendingHandover] = useState(false);
-  // Tahap tujuan yang dipilih otomatis saat dibuka (Ditolak -> Batalkan), lewat onTargetChange.
-  const [pendingTarget, setPendingTarget] = useState<ServiceStatus | ''>('');
+  // Persetujuan pelanggan atas estimasi, dicentang saat pindah dari Konfirmasi biaya (L-85).
+  const [approved, setApproved] = useState(false);
   // Batal: indeks part stok yang terpakai (tidak dikembalikan ke rak).
   const [consumedParts, setConsumedParts] = useState<ReadonlySet<number>>(new Set());
   // Koreksi sub-action
@@ -179,7 +177,8 @@ export function StatusModal({
       setMode(startMode);
       setTarget('');
       setFinalCost(service.finalCost ? fmtRpInput(String(service.finalCost)) : '');
-      setNote(initialNote ?? '');
+      setNote('');
+      setApproved(false);
       setHandling('');
       setWarrantyService('');
       setPartDays(service.spareparts.map((p) => (p.warrantyDays != null ? String(p.warrantyDays) : '')));
@@ -196,7 +195,6 @@ export function StatusModal({
       setConsumedParts(new Set());
       setExpress(false);
       setPendingHandover(handover && service.status === 'selesai' && canSetStatus(role, 'lunas'));
-      setPendingTarget(initialTarget && allowed.includes(initialTarget) ? initialTarget : '');
       setCorrectAmount(service.finalCost ? fmtRpInput(String(service.finalCost)) : '');
       setCorrectWalletId(defaultWallet());
     }
@@ -205,6 +203,11 @@ export function StatusModal({
   if (!service) return null;
 
   const needsCost = target === 'konfirmasi' || target === 'selesai' || target === 'lunas';
+  // Pindah dari Konfirmasi biaya sekaligus mencatat persetujuan (L-85): centang wajib.
+  const needsApproval = !!target && approvalOnMove(service, target);
+  // Teknisi tak boleh membatalkan, jadi penolakan estimasi hanya bisa dicatat; Admin/Pemilik membatalkan.
+  const canRecordReject =
+    service.status === 'konfirmasi' && !service.isExpress && service.estimateDecision !== 'ditolak' && !allowed.includes('batal');
   // Tiket klaim tidak memberi garansi baru — yang berlaku tetap garansi tiket asli.
   const needsWarranty = target === 'selesai' && !service.warrantyClaimOf;
   // Cancellation must say why. Completion documents what was done in its own
@@ -252,6 +255,15 @@ export function StatusModal({
   const onTargetChange = (next: ServiceStatus | '') => {
     setTarget(next);
     setExpress(false);
+    setApproved(false);
+    // Batal dari Konfirmasi biaya paling sering karena estimasi ditolak: alasannya terisi, boleh disunting.
+    // Isian otomatis itu dibuang lagi bila tujuan berganti, supaya tak terbawa ke catatan tahap lain.
+    const autoNote = t('estimateDecision.cancelNote');
+    if (next === 'batal' && service.status === 'konfirmasi' && !service.isExpress) {
+      setNote((v) => (v.trim() ? v : autoNote));
+    } else {
+      setNote((v) => (v === autoNote ? '' : v));
+    }
     if (next === 'selesai') {
       setWarrantyService((v) => (v === '' ? String(getWarrantyServiceDays()) : v));
       setPartDays((prev) =>
@@ -272,10 +284,6 @@ export function StatusModal({
     onTargetChange('lunas');
     setExpress(true);
   }
-  if (pendingTarget) {
-    setPendingTarget('');
-    onTargetChange(pendingTarget);
-  }
 
   // --- Split payment editing helpers (UI-local) ---
   const setSplitWallet = (i: number, walletId: string) =>
@@ -288,6 +296,43 @@ export function StatusModal({
     splits.map((s) => ({ walletId: s.walletId, amount: parseRpInput(s.amount) }));
   const splitPaid = splitsAsNumbers().reduce((sum, s) => sum + s.amount, 0);
 
+  // ---- Sub-action: catat estimasi ditolak (Teknisi, L-85) ----
+  // Tahap tetap Konfirmasi biaya; Admin atau Pemilik membatalkannya dari kartu "perlu tindakan" Beranda (F-03.4).
+  const recordRejection = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const now = new Date().toISOString();
+      const fresh = (await repository.get('services', service.id)) ?? service;
+      if (!canDecideEstimate(fresh)) throw new Error(t('serviceStatus.staleTicket'));
+      await repository.patch('services', service.id, {
+        estimateDecision: 'ditolak',
+        estimateDecidedAt: now,
+        estimateDecidedBy: me?.id ?? null,
+        estimateDecidedByName: me?.name ?? '',
+        updatedAt: now,
+        history: [
+          ...(fresh.history ?? []),
+          {
+            at: now,
+            status: 'edit' as const,
+            by: me?.id ?? '',
+            byName: me?.name ?? '',
+            note: t('estimateDecision.historyRejected'),
+            internal: true,
+          },
+        ],
+      });
+      toast.success(t('estimateDecision.saved'));
+      onSaved();
+      onClose();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : t('estimateDecision.failed'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   // ---- Sub-action: change status ----
   const applyStatus = async (opts?: { noWarrantyOk?: boolean; zeroCostOk?: boolean }) => {
     if (!target) return toast.warning(t('serviceStatus.targetRequired'));
@@ -297,6 +342,7 @@ export function StatusModal({
     if (needsHandling && !handling.trim()) {
       return toast.warning(t('serviceStatus.handlingRequired'));
     }
+    if (needsApproval && !approved) return toast.warning(t('serviceStatus.approvalRequired'));
     const svcDays = Math.max(0, Math.round(Number(warrantyService) || 0));
     const partsDays = service.spareparts.map((_, i) => Math.max(0, Math.round(Number(partDays[i]) || 0)));
     // Tanpa garansi sama sekali boleh (mis. unit kena air), tapi harus disengaja.
@@ -361,6 +407,20 @@ export function StatusModal({
         ? latestPartWarranty(partsWithWarranty)
         : service.warrantyPartsUntil;
 
+      // Persetujuan yang dicentang di dialog ini dicatat di riwayat internal (tak tampil di halaman lacak).
+      const baseHistory = needsApproval
+        ? [
+            ...(service.history ?? []),
+            {
+              at: now,
+              status: 'edit' as const,
+              by: me?.id ?? '',
+              byName: me?.name ?? '',
+              note: t('estimateDecision.historyApproved'),
+              internal: true,
+            },
+          ]
+        : (service.history ?? []);
       const changes = {
         status: target,
         finalCost: cost,
@@ -372,7 +432,7 @@ export function StatusModal({
         // tabel Servis bisa menampilkannya tanpa memuat riwayat.
         completionNote: needsHandling ? handling.trim() : service.completionNote,
         history: [
-          ...(service.history ?? []),
+          ...baseHistory,
           {
             at: now,
             status: target,
@@ -405,6 +465,19 @@ export function StatusModal({
       // Demo memakai adapter di memori, jadi ikut jalur lokal.
       const cloud = isCloudMode();
       // Hanya kolom yang diubah modal ini — DP tidak pernah ikut dikirim.
+      if (needsApproval) {
+        // Server (0107) menolak keputusan dan tahap berubah dalam satu penulisan: keputusan lebih dulu,
+        // tahap tetap Konfirmasi biaya. Bila penulisan tahap gagal, tiket tinggal Disetujui di Konfirmasi
+        // biaya (keadaan sah), jadi centang tak perlu diulang.
+        await repository.patch('services', service.id, {
+          estimateDecision: 'disetujui',
+          estimateDecidedAt: now,
+          estimateDecidedBy: me?.id ?? null,
+          estimateDecidedByName: me?.name ?? '',
+          updatedAt: now,
+          history: baseHistory,
+        });
+      }
       if (!(cloud && (target === 'lunas' || target === 'batal'))) {
         await repository.patch('services', service.id, changes);
       }
@@ -587,7 +660,11 @@ export function StatusModal({
       );
       onSaved();
       onClose();
-      if (express && paying) onHandedOver?.();
+      // Tawaran WhatsApp tahap yang baru dicapai (L-85); Teknisi tak melihat nomor, jadi tak ditawari.
+      const offer = canSeeCustomerPhone(role)
+        ? waOfferAfterStatus({ target, isExpress: !!service.isExpress, handedOver: express && paying })
+        : null;
+      if (offer) onOfferWa?.(offer);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : t('serviceStatus.updateFailed'));
     } finally {
@@ -924,7 +1001,7 @@ export function StatusModal({
                   {workTargets.map((s) => {
                     // Terkunci sampai estimasi Disetujui (F-03.3): tombol tetap tampil agar
                     // alasannya terbaca, tetapi ketukan menjelaskan syaratnya (F-03.7).
-                    const lock = approvalBlocker(service, s);
+                    const lock = approvalOnMove(service, s) ? null : approvalBlocker(service, s);
                     return (
                     <button
                       key={s}
@@ -957,6 +1034,34 @@ export function StatusModal({
                 </div>
               )}
             </div>
+            {needsApproval && (
+              <label className={cn('flex cursor-pointer items-start gap-3 rounded-xl bg-surface p-3.5 ring-1 ring-border/60 pointer-coarse:min-h-11', approved && 'ring-2 ring-primary')}>
+                <Checkbox
+                  className="mt-0.5"
+                  checked={approved}
+                  onCheckedChange={(v) => setApproved(v === true)}
+                />
+                <span className="grid min-w-0 gap-0.5">
+                  <strong className="text-sm font-semibold">
+                    {interpolate(t('serviceStatus.approvalCheck'), { amount: fmtRp(service.estimateCost) })}
+                  </strong>
+                  <small className={hint}>
+                    {interpolate(t('serviceStatus.approvalHint'), { name: me?.name || '-' })}
+                  </small>
+                </span>
+              </label>
+            )}
+            {canRecordReject && (
+              <div className="flex items-center justify-between gap-3 rounded-xl bg-surface p-3.5 ring-1 ring-border/60">
+                <span className="grid min-w-0 gap-0.5">
+                  <strong className="text-sm font-semibold">{t('serviceStatus.rejectOnly')}</strong>
+                  <small className={hint}>{t('serviceStatus.rejectOnlyHint')}</small>
+                </span>
+                <Button type="button" variant="outline" size="sm" className="shrink-0" disabled={busy} onClick={() => void recordRejection()}>
+                  {t('serviceStatus.rejectOnlyAction')}
+                </Button>
+              </div>
+            )}
             {needsCost && (
               <div className="grid gap-2">
                 <Field label={t('serviceStatus.finalCost')}>

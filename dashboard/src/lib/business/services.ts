@@ -121,6 +121,31 @@ export function canDecideEstimate(ticket: Pick<Service, 'status'>): boolean {
   return ticket.status === 'konfirmasi';
 }
 
+/**
+ * Pindah dari Konfirmasi biaya ke Pengerjaan atau Tunggu part sambil mencatat persetujuan (L-85):
+ * tiket Biasa yang keputusannya belum Disetujui. Dialog Ubah status memintanya lewat centang
+ * "Pelanggan setuju", lalu menulis keputusan dan tahap dalam DUA penulisan berurutan, karena server
+ * (0107) hanya mengizinkan keputusan berubah selama tahap tetap Konfirmasi biaya.
+ */
+export function approvalOnMove(ticket: FlowTicket, to: ServiceStatus): boolean {
+  return ticket.status === 'konfirmasi' && approvalBlocker(ticket, to) !== null;
+}
+
+/**
+ * Alasan batal untuk panel Penerimaan unit (L-85). Alasan belum punya kolom sendiri: ia catatan entri
+ * riwayat Batal terakhir, apa adanya (termasuk keterangan "Part terpakai"). null bila tiket tak punya
+ * entri Batal, catatannya kosong, atau hanya label tahap (cadangan saat catatan kosong).
+ */
+export function cancelReason(history: readonly Pick<ServiceHistoryEntry, 'status' | 'note'>[]): string | null {
+  for (let i = history.length - 1; i >= 0; i--) {
+    const h = history[i];
+    if (h.status !== 'batal') continue;
+    const note = h.note.trim();
+    return note && note !== STATUS_LABELS.batal ? note : null;
+  }
+  return null;
+}
+
 export interface EstimateReadout {
   key: TranslationKey;
   /** Nama pencatat dan waktunya, untuk kunci pesan yang memuat {name} dan {at}. */

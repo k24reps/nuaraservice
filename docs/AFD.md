@@ -1,6 +1,6 @@
 # AFD (App Flow Document) - Nuara Dashboard
 
-> Versi: 0.4 | Diperbarui: 2026-12-02 | Merujuk: PRD.md (F-xx, peran)
+> Versi: 0.5 | Diperbarui: 2026-12-07 | Merujuk: PRD.md (F-xx, peran)
 
 > [!note] Sejak 2026-11-21 (wawancara P13)
 > Layar S-xx di sini adalah target. Aplikasi sekarang memakai layar dan rute FixMaster (mis. `/services`, `/t/<kode>`); selisihnya dicatat di IPD "Daftar Selisih". Teks pesan baru tetap ditulis di sini lebih dulu.
@@ -35,7 +35,7 @@
 | S-21 | Tidak ditemukan / tanpa akses | rute tak dikenal | Publik | - |
 
 ## 2. Navigasi Utama
-Kerangka mengikuti L-47: sidebar di layar lebar, laci di tablet, tab bawah dan menu Lainnya di HP. Lonceng notifikasi tidak ditampilkan (P18.22) dan pemilih cabang disembunyikan (P18.21). Menu per peran (P18.19, P18.20, P18.24): Pemilik dan Admin = menu aplikasi sekarang (Beranda, Servis, Kalkulator Biaya, Kasir & Stok, Pelanggan, Supplier, Keuangan, Tugas, Absensi; Pemilik juga Laporan, Log Aktivitas, Pengaturan); Teknisi = Beranda, Tiket, Absensi, Tugas.
+Kerangka mengikuti L-47: sidebar di layar lebar, laci di tablet, tab bawah dan menu Lainnya di HP. Lonceng notifikasi tidak ditampilkan (P18.22) dan pemilih cabang disembunyikan (P18.21). Menu per peran (P18.19, P18.20, P18.24): Pemilik dan Admin = menu aplikasi sekarang (Beranda, Servis, Kalkulator Biaya, Kasir & Stok, Pelanggan, Supplier, Keuangan, Tugas, Absensi; Pemilik juga Laporan, Log Aktivitas, Pengaturan); Teknisi = Beranda, Tiket, Absensi, Tugas. Kamus Istilah (`/istilah`) tidak punya item menu; sejak L-85 (P32.3) ia dibuka dari ikon bantuan "Kamus istilah" di bilah atas, di semua halaman dan untuk semua peran (tanpa angka toko di dalamnya), di sebelah kiri menu akun.
 
 ```mermaid
 flowchart TD
@@ -85,7 +85,10 @@ Teks pesan persis yang tampil di layar hanya ditulis di bagian 3 sampai 5 dokume
 1. S-06 hanya menampilkan tombol tahap berikutnya yang sah untuk peran itu (BSD bagian 4).
 2. Pengguna menekan tahap (opsional menulis catatan internal); untuk Selesai, isi biaya final dan garansi jasa + sparepart (hari).
 3. Sistem menyimpan riwayat, mengirim sinyal realtime, dan membuat notifikasi sesuai bagian 5.
-4. Notifikasi "Status diubah ke <tahap>."; untuk Selesai dan Diambil, Admin/Pemilik melihat tombol kirim WA.
+4. Notifikasi "Status diubah ke <tahap>."; untuk lima tahap yang punya template (Konfirmasi biaya, Tunggu part, Selesai, Diambil, Batal), Admin/Pemilik langsung melihat dialog WhatsApp dengan template tahap itu terpilih (F-05, L-85).
+
+**Teks tambahan L-85 (permintaan Pemilik 2026-12-07, P32):**
+- Tiket Dibatalkan (P32.1): di panel Penerimaan unit S-06, tepat di bawah Keluhan dan di atas Kelengkapan, tampil baris berlabel "Alasan batal" berisi catatan batal apa adanya (termasuk "Part terpakai: ..." bila ada). Tanpa alasan tersimpan, baris tidak tampil. Alasan tidak dikirim ke S-07 (F-04.8).
 
 ```mermaid
 flowchart TD
@@ -130,19 +133,20 @@ flowchart TD
 **Pemicu:** Teknisi yang ditugaskan menekan "Isi estimasi".
 **Alur utama:**
 1. Teknisi mengisi hasil diagnosa, estimasi biaya, perkiraan lama pengerjaan; tiket ke Konfirmasi biaya; estimasi siap tampil di kartu "perlu tindakan" Beranda Admin dan Pemilik (P18.22).
-2. Admin (atau Teknisi yang ditugaskan) mengabari pelanggan lewat chat WA biasa, lalu menekan "Disetujui" atau "Ditolak" di S-06.
-3. Disetujui -> tombol Pengerjaan/Tunggu part aktif. Ditolak oleh Admin/Pemilik -> dialog Batalkan terbuka (alasan terisi "Estimasi ditolak pelanggan", biaya cek diisi). Ditolak oleh Teknisi -> tiket tetap di Konfirmasi biaya dan tampil di kartu "perlu tindakan" Beranda Admin dan Pemilik untuk dibatalkan (P18.22).
+2. Admin (atau Teknisi yang ditugaskan) mengabari pelanggan lewat chat WA biasa, lalu membuka "Ubah Status" di S-06 (L-85, P32.2: persetujuan tidak lagi punya tombol sendiri di S-06).
+3. Disetujui = memilih tahap tujuan Tunggu part atau Pengerjaan di "Ubah Status"; muncul kotak centang wajib "Pelanggan setuju estimasi <jumlah>" dan keterangan "Persetujuan dicatat atas nama <nama> beserta waktunya." Tanpa centang, tombol terapkan menolak dengan "Centang persetujuan pelanggan dulu sebelum memindahkan tiket." Setelah dicentang, aplikasi menulis keputusan Disetujui lebih dulu (server menolak keputusan dan tahap dalam satu penyimpanan), lalu memindahkan tahap.
+4. Ditolak oleh Admin/Pemilik = memilih tujuan Dibatalkan di "Ubah Status"; alasan terisi "Estimasi ditolak pelanggan" (bisa disunting; dibuang sendiri bila tujuan berganti dan isinya belum diubah), biaya cek diisi. Ditolak oleh Teknisi (tak boleh membatalkan) = blok "Pelanggan menolak estimasi?" di "Ubah Status" dengan keterangan "Tiket tetap di Konfirmasi biaya. Admin atau Pemilik yang membatalkannya." dan tombol "Catat ditolak"; tiket tetap di Konfirmasi biaya dan tampil di kartu "perlu tindakan" Beranda Admin dan Pemilik untuk dibatalkan (P18.22).
 
 **Teks keputusan estimasi (L-72):**
-- Panel Biaya di S-06 menampilkan baris "Estimasi" dengan keterangan: "Menunggu keputusan pelanggan" (tiket di Konfirmasi biaya tanpa keputusan), "Disetujui oleh <nama>, <tanggal jam>", "Ditolak oleh <nama>, <tanggal jam>", "Persetujuan lisan pelanggan (Express), dicatat oleh <nama>", "Klaim garansi, disetujui otomatis", atau "Disetujui (tiket sebelum pencatatan keputusan)" untuk tiket yang sudah melewati Konfirmasi biaya sebelum fitur ini ada. Selama tiket di Konfirmasi biaya dan pemakainya boleh mengubah tiket itu, tersedia dua tombol: "Disetujui" dan "Ditolak"; keputusan boleh diganti selama masih di Konfirmasi biaya.
+- Panel Biaya di S-06 menampilkan baris "Estimasi" dengan keterangan: "Menunggu keputusan pelanggan" (tiket di Konfirmasi biaya tanpa keputusan), "Disetujui oleh <nama>, <tanggal jam>", "Ditolak oleh <nama>, <tanggal jam>", "Persetujuan lisan pelanggan (Express), dicatat oleh <nama>", "Klaim garansi, disetujui otomatis", atau "Disetujui (tiket sebelum pencatatan keputusan)" untuk tiket yang sudah melewati Konfirmasi biaya sebelum fitur ini ada. Keterangan ini hanya teks bacaan; tombol "Disetujui" dan "Ditolak" di panel Biaya dihapus di L-85 (P32.2). Keputusan dibuat di "Ubah Status" (alur utama langkah 3 dan 4) dan boleh diganti selama masih di Konfirmasi biaya (Teknisi lewat "Catat ditolak", Admin/Pemilik dengan memindahkan tahap).
 - Riwayat internal: "Estimasi disetujui pelanggan" dan "Estimasi ditolak pelanggan" (tidak tampil di S-07).
-- Ditolak oleh Admin/Pemilik -> StatusModal terbuka di tujuan "Dibatalkan" dengan catatan terisi "Estimasi ditolak pelanggan". Ditolak oleh Teknisi -> tiket tetap di Konfirmasi biaya.
+- Ditolak oleh Admin/Pemilik -> memilih Dibatalkan di StatusModal, catatan terisi "Estimasi ditolak pelanggan" (L-85; tidak ada lagi keputusan Ditolak tercatat terpisah untuk jalur ini, karena tiketnya langsung batal). Ditolak oleh Teknisi -> tiket tetap di Konfirmasi biaya dengan keputusan Ditolak.
 - Label di S-04 dan kartu di S-03 (teks): "Perlu ditindaklanjuti"; kartu Beranda Admin dan Pemilik: "estimasi menunggu keputusan lebih dari 2 hari" dan "estimasi ditolak, tiket belum dibatalkan".
 - Unit di konter (L-73, P22.2, P22.3): kartu S-03 "unit menunggu diambil" hanya menghitung tiket Selesai atau Lunas yang belum diambil; kartu baru "unit dibatalkan, belum dikembalikan" menghitung tiket Dibatalkan yang belum ditandai dikembalikan dan membuka S-04 dengan saringan "Belum dikembalikan" (chip yang bisa dilepas, seperti "Menunggu diambil"). Strip S-04 "Menunggu Diambil" juga hanya menghitung tiket Selesai atau Lunas; strip tetap empat hitungan di ponsel. Daftar "Unit Menunggu Diambil" di Laporan tidak diubah sampai L-80.
 - Badge "Express" di samping nomor tiket (S-04, S-06).
 
 **Alur alternatif / gagal:**
-- Pengerjaan sebelum disetujui -> "Estimasi belum disetujui pelanggan. Tandai persetujuan dulu."
+- Pengerjaan sebelum disetujui -> "Estimasi belum disetujui pelanggan. Tandai persetujuan dulu." (pesan server untuk permintaan paksa; di layar, pilihan Tunggu part dan Pengerjaan dari Konfirmasi biaya tidak terkunci, melainkan meminta centang persetujuan).
 - Mengubah estimasi yang sudah Disetujui -> "Estimasi sudah disetujui. Selisih biaya diisi di biaya final saat Selesai."
 - > 2 hari di Konfirmasi biaya tanpa keputusan, atau Ditolak tetapi belum dibatalkan -> label "Perlu ditindaklanjuti" di S-04 dan S-03.
 - Koneksi putus / sesi habis -> sama dengan F-02.
@@ -171,7 +175,13 @@ flowchart TD
 
 ### F-05 Kabar status ke WA
 **Layar:** S-06, S-04
-**Pemicu:** Admin/Pemilik menekan tombol "Kirim link tracking" (Diterima), "Kabari siap diambil" (Selesai), atau "Minta ulasan" (Diambil); Teknisi tidak melihat tombol ini.
+**Pemicu:** Admin/Pemilik menekan tombol "Kirim link tracking" (Diterima), "Kabari siap diambil" (Selesai), atau "Minta ulasan" (Diambil); atau, sejak L-85 (P32.4 sampai P32.6), dialog WhatsApp terbuka sendiri sesudah status disimpan (daftar di bawah). Teknisi tidak melihat tombol ini dan perubahan status oleh Teknisi tidak memicu apa pun.
+**Penawaran sesudah status berubah (L-85):**
+- Tahap yang menawarkan, dengan template yang terpilih: Konfirmasi biaya (Konfirmasi Biaya; tidak untuk tiket Express karena tidak melewati tahap itu), Tunggu part (Tunggu Part), Selesai (Selesai), Diambil (Diambil), Dibatalkan (Batal). Tahap Diagnosa, Pengerjaan, Lunas tanpa serah, Dikembalikan, dan "Mundurkan tahap" tidak menawarkan.
+- Pemicu Diambil: tombol "Tandai diambil" di S-04 dan S-06, serta Ubah Status yang menyelesaikan tiket Express sekaligus Lunas dan diambil. Panel "Unit diserahkan" (stempel dan tombol Cetak nota) tidak lagi muncul sebagai perantara; Cetak nota tetap lewat tombol Cetak. Melepas tanda diambil tidak menawarkan apa pun.
+- Dialog yang sama dengan tombol WhatsApp biasa, hanya template sudah terpilih dan footer diawali tombol "Lewati" (menutup dialog tanpa mengirim). Pengiriman tetap dicatat seperti langkah 2 di bawah; menutup atau melewati tidak mencatat apa pun.
+- Hanya Admin dan Pemilik, yaitu peran yang melihat nomor pelanggan (F-05.1). Tidak ada penanda baru "belum dikabari" untuk status yang diubah Teknisi; Admin memakai tombol WhatsApp manual (P32.6).
+- Pengecualian: serah dengan sisa tagihan (HandoverModal, L-74b) tidak membuka dialog otomatis, karena template Diambil berbunyi "sudah diambil dan lunas". Teks untuk kasus itu menunggu persetujuan Pemilik.
 **Alur utama:**
 1. Sistem menyusun pesan dari template + nomor tiket + link tracking (atau link ulasan).
 2. Sistem mencatat jenis pesan, staf, waktu (riwayat internal tiket: "Pesan <jenis> dikirim", mis. "Pesan Selesai dikirim" oleh Admin Sari); lalu membuka `wa.me/<62xx>?text=...` di tab baru. Pencatatan mendahului pembukaan WhatsApp (L-76).
