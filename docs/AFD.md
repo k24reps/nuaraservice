@@ -1,6 +1,6 @@
 # AFD (App Flow Document) - Nuara Dashboard
 
-> Versi: 0.6 | Diperbarui: 2026-12-07 | Merujuk: PRD.md (F-xx, peran)
+> Versi: 0.7 | Diperbarui: 2026-12-09 | Merujuk: PRD.md (F-xx, peran)
 
 > [!note] Sejak 2026-11-21 (wawancara P13)
 > Layar S-xx di sini adalah target. Aplikasi sekarang memakai layar dan rute FixMaster (mis. `/services`, `/t/<kode>`); selisihnya dicatat di IPD "Daftar Selisih". Teks pesan baru tetap ditulis di sini lebih dulu.
@@ -67,7 +67,7 @@ Teks pesan persis yang tampil di layar hanya ditulis di bagian 3 sampai 5 dokume
 **Layar:** S-04, S-05, S-06
 **Pemicu:** Admin menekan "Buat tiket" di S-04 atau S-03.
 **Alur utama:**
-1. Admin mengetik nomor WA di S-05; jika terdaftar, muncul "Nomor ini terdaftar atas nama <nama>. Pakai data ini?" dan nama terisi.
+1. Admin mengetik nama atau nomor WA di S-05; daftar saran "Pelanggan terdaftar, klik untuk pakai:" menampilkan pelanggan yang cocok, dan memilih salah satu mengisi nama dan nomor. Tanpa memilih saran, nomor yang sama dengan pelanggan lama tetap tertaut ke pelanggan itu saat tiket disimpan (satu nomor = satu pelanggan); nama yang diketik dipakai di tiket, sedangkan kartu pelanggan lama tidak diganti namanya (P33.3).
 2. Admin memilih jenis perangkat; daftar keluhan template berganti sesuai jenis. Mengisi merek + tipe, keluhan, kelengkapan, kondisi fisik, password/pola (opsional), DP + akun kas (opsional), teknisi (opsional), dan jenis tiket lewat pemilih "Biasa" atau "Express" (bukan kotak centang, P18.15). Jenis tidak bisa diubah sesudah tiket dibuat (P20.2). Express: kolom estimasi biaya wajib ("Isi estimasi untuk tiket Express."; lama pengerjaan tidak dibuat di L-72) dan petunjuk di bawah pemilih: "Express: pelanggan menunggu. Persetujuan lisan dicatat otomatis dan tiket langsung ke Pengerjaan."
 3. Admin menekan "Simpan tiket"; sistem membuat nomor NS-xxxxx, kode tracking, pembayaran DP, riwayat "Diterima" (Express: lanjut "Pengerjaan" dengan catatan riwayat internal "Persetujuan lisan pelanggan (Express)").
 4. S-06 terbuka dengan notifikasi "Tiket NS-0012 dibuat." dan tombol "Kirim link tracking" (F-05).
@@ -368,14 +368,12 @@ flowchart TD
 **Layar:** S-14, S-09
 **Pemicu:** Menu Jual barang.
 **Alur utama:**
-1. Cari barang, isi jumlah (bisa beberapa barang), diskon opsional, nama/WA pembeli opsional (jika WA diisi, nama wajib).
-2. Bayar dengan satu atau beberapa akun kas -> nota JL-xxxxx, stok berkurang.
-3. Tawarkan cetak nota (S-09) atau kirim via WA (jika WA pembeli diisi).
+1. Cari barang, isi jumlah (bisa beberapa barang), diskon opsional, pembeli opsional yang dipilih dari pelanggan terdaftar (P33.5).
+2. Bayar dengan satu atau beberapa akun kas -> nota JL-xxxx (penjualan lama tetap INV-xxxx, P33.4), stok berkurang.
+3. Tawarkan cetak nota (S-09) atau kirim via WA (jika pembeli yang dipilih punya nomor WA).
 
 **Alur alternatif / gagal:**
 - Jumlah > stok -> "Stok <nama> tinggal <n>."
-- WA pembeli diisi tanpa nama -> "Isi nama pembeli jika nomor WA diisi."
-- Nomor WA pembeli tidak valid -> "Nomor WA harus nomor seluler Indonesia, misalnya 0812 3456 7890."
 - Salah jual -> "Batalkan penjualan" + alasan; stok dan saldo kembali.
 - Koneksi putus / sesi habis -> sama dengan F-02.
 
@@ -395,7 +393,7 @@ flowchart TD
 | S-11 | Riwayat: "Belum ada tiket." | Kerangka | "Pelanggan tidak ditemukan." | Detail |
 | S-12 | "Belum ada sparepart. Tambah barang pertama." + Tambah barang | Kerangka baris | Pita error + Coba lagi | Daftar + label stok menipis |
 | S-13 | Riwayat: "Belum ada mutasi." | Kerangka | "Barang tidak ditemukan." | Detail + riwayat |
-| S-14 | "Belum ada penjualan hari ini." + Jual barang | Kerangka | Pita error + Coba lagi | Nota JL-xxxxx dibuat |
+| S-14 | "Belum ada penjualan hari ini." + Jual barang | Kerangka | Pita error + Coba lagi | Nota JL-xxxx dibuat |
 | S-15 | "Belum ada mutasi kas hari ini." | Kerangka | Pita error + Coba lagi | Mutasi + saldo |
 | S-16 | "Belum ada absensi bulan ini." | Tombol absen berputar | Pesan absen (F-10) | "Masuk <jam>, <status lokasi>" |
 | S-17 | "Belum ada data untuk <bulan>." | Kerangka angka | Pita error + Coba lagi | Laporan |

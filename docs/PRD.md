@@ -1,6 +1,6 @@
 # PRD (Product Requirements Document) - Nuara Dashboard
 
-> Versi: 0.5 | Diperbarui: 2026-12-07 | Status: Draft
+> Versi: 0.6 | Diperbarui: 2026-12-09 | Status: Draft
 
 > [!note] Sejak 2026-11-21 (wawancara P13)
 > Dasar kode Nuara Dashboard adalah salinan FixMaster (TRD 1). Dokumen ini tetap acuan fitur dan istilah. Perilaku aplikasi yang berbeda dari PRD dicatat di IPD bagian "Daftar Selisih" dan diputuskan Pemilik per butir; sampai diputuskan, aplikasi berperilaku seperti FixMaster.
@@ -97,7 +97,7 @@ Prioritas: P0 = wajib rilis, P1 = sebaiknya ada, P2 = jika sempat. Karena rilis 
 - F-01.1 Admin/Pemilik membuat tiket dengan kolom wajib: nama pelanggan, nomor WA, jenis perangkat (Laptop/PC, HP, Elektronik rumah tangga), merek + tipe, minimal satu keluhan (pilihan template atau keluhan lain). Teknisi tidak bisa membuat tiket.
 - F-01.2 Kolom tambahan: kelengkapan (centang dari template), kondisi fisik, password/pola kunci, uang muka (DP + akun kas), pemilih jenis tiket Biasa atau Express (P18.15), IMEI atau nomor seri (P18.14). Tidak ada kolom alamat pelanggan, foto, atau perkiraan selesai.
 - F-01.3 Nomor WA diterima sebagai 08xx (10-13 digit), 628xx (11-14 digit), atau +628xx; spasi, titik, tanda hubung, dan kurung diabaikan. Disimpan seragam sebagai 628 diikuti 8-11 digit. Format lain ditolak dengan pesan di bawah kolom (teks di AFD F-01). Pelanggan terdaftar yang nomornya tersimpan 08xx ikut diseragamkan saat tiket disimpan (P25.2).
-- F-01.4 Nomor WA yang sudah terdaftar menawarkan pemakaian data pelanggan lama (teks di AFD F-01); admin bisa memakai atau memperbarui nama. Satu nomor WA = satu pelanggan.
+- F-01.4 Saat nama atau nomor WA diketik, daftar saran menampilkan pelanggan terdaftar yang cocok (judul "Pelanggan terdaftar, klik untuk pakai:"); memilih satu mengisi nama dan nomor (teks di AFD F-01). Nomor WA yang sama dengan pelanggan lama selalu tertaut ke pelanggan itu saat tiket disimpan, memilih saran atau tidak: satu nomor WA = satu pelanggan. Nama yang diketik di tiket baru tidak mengganti nama di kartu pelanggan lama; nama kartu diubah lewat ubah tiket (P33.3).
 - F-01.5 Nomor tiket dibuat otomatis NS-0001, NS-0002, dst. (empat digit; digit bertambah bila lewat 9.999, P18.13) tanpa reset dan tanpa lompatan; setiap tiket mendapat kode tracking acak 10 karakter.
 - F-01.6 DP dicatat sebagai pembayaran pertama (BSD `payments`) ke akun kas yang dipilih.
 - F-01.7 Tiket Express: admin mengisi estimasi saat buat tiket; persetujuan lisan tercatat otomatis; tiket langsung ke tahap Pengerjaan setelah Diterima. Express dipilih lewat pemilih jenis tiket, bukan kotak centang (P18.15), dan jenisnya tidak bisa diubah sesudah tiket dibuat (P20.2). Saklar "bayar dan serahkan sekaligus" saat Selesai hanya ada di tiket Express (P20.1).
@@ -232,7 +232,7 @@ Prioritas: P0 = wajib rilis, P1 = sebaiknya ada, P2 = jika sempat. Karena rilis 
 - F-16.3 Kasus gagal: link ulasan yang bukan URL https ditolak dengan pesan di bawah kolom (teks di AFD F-16).
 
 **F-17 Jual barang langsung**
-- F-17.1 Admin/Pemilik memilih barang + jumlah, diskon (boleh), bayar (split boleh), lalu cetak atau kirim nota bernomor JL-0001 (empat digit, urut, terpisah dari NS-; P18.36). Nama dan WA pembeli opsional; jika WA diisi, nama wajib (nomor WA memakai aturan F-01.3). Isi nota: logo, nama, alamat, WA workshop, nomor JL, tanggal, nama pembeli (jika ada), daftar barang (nama, jumlah, harga satuan, subtotal), diskon, total, rincian pembayaran (akun kas, nominal).
+- F-17.1 Admin/Pemilik memilih barang + jumlah, diskon (boleh), bayar (split boleh), lalu cetak atau kirim nota bernomor JL-0001 (empat digit, urut, terpisah dari NS-; P18.36). Penjualan sebelum L-87 tetap bernomor INV-xxxx dan tidak diubah; urutan JL mulai dari JL-0001 untuk penjualan baru (P33.4). Pembeli opsional dan dipilih dari pelanggan terdaftar; pembeli yang belum terdaftar ditambahkan dulu di menu Pelanggan, atau penjualan dicatat tanpa pembeli (P33.5). Isi nota: logo, nama, alamat, WA workshop, nomor JL, tanggal, nama pembeli (jika ada), daftar barang (nama, jumlah, harga satuan, subtotal), diskon, total, rincian pembayaran (akun kas, nominal).
 - F-17.2 Jumlah melebihi stok ditolak dengan sisa stok; stok berkurang saat tersimpan.
 - F-17.3 Penjualan salah dibatalkan dengan alasan; stok dan saldo kembali.
 
