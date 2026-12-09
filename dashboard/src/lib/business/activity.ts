@@ -144,7 +144,7 @@ export function filterActivity(logs: ActivityLog[], filter: ActivityFilter = {})
     .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
 }
 
-/** Compact one-line summary, e.g. "Batalkan penjualan · INV-0007". */
+/** Compact one-line summary, e.g. "Batalkan penjualan · JL-0007". */
 export function summarize(log: ActivityLog): string {
   const { label } = actionMeta(log.action);
   return log.entityLabel ? `${label} · ${log.entityLabel}` : label;

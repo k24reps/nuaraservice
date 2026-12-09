@@ -13,6 +13,15 @@ Catatan keputusan desain penting + bug nyata yang ditemukan saat verifikasi.
 
 ## Keputusan desain
 
+### Nomor nota penjualan JL (L-87, 9 Des 2026)
+Keputusan P18.36 (G-38) tertinggal tanpa langkah: Kasir masih bernomor `INV-0001` padahal PRD F-17.1 memutuskan `JL-0001`. Diputuskan 9 Des 2026 (P33.4): penjualan baru bernomor JL, nota lama INV tidak diubah, urutan JL mulai dari `JL-0001`.
+
+- **Satu sumber awalan.** `SALE_NO_PREFIX = 'JL'` dan `nextSaleNo` di `lib/business/pos.ts` menggantikan dua pemanggil `nextDocNumber('INV', ...)` di `PosPage.tsx` (pratinjau nomor dan saat menyimpan). Dua tempat yang menulis awalan sendiri adalah cara nomor di layar bisa berbeda dari yang tersimpan, jadi tes bentuk-sumber (`saleNumber.test.ts`) mengunci kedua pemanggil.
+- **Kenapa tanpa migrasi.** `nextDocNumber` hanya menghitung kode berawalan sama, jadi nomor INV lama tidak ikut dan JL mulai dari 0001. Server (`process_sale`, 0070) mengambil awalan dari nomor yang dikirim klien dan menghitung urutannya sendiri per awalan dengan advisory lock, jadi awalan baru tidak butuh perubahan SQL. Ini dibaca dari SQL, belum dijalankan (simulasi tak punya uji `process_sale`).
+- **Nota lama tidak diubah.** Nota yang sudah tercetak, Log Aktivitas, dan ekspor tetap cocok. Keduanya bisa dibatalkan dan tampil berdampingan di Transaksi Terakhir.
+- **Pembeli tetap dipilih dari pelanggan terdaftar** (P33.5); PRD F-17.1 dan AFD F-17 disesuaikan dengan kode.
+- **Bukti.** Tes `nextSaleNo` dan bentuk-sumber dengan dua kontrol negatif, 1708 tes lolos, di `/demo` penjualan baru bernomor `JL-0001` lalu `JL-0002` bersama `INV-0001` lama, dan INV maupun JL bisa dibatalkan. Belum: penjualan sungguhan di Supabase, nota cetak dan teks WhatsApp penjualan dibuka di browser.
+
 ### Alasan batal di daftar Servis, kolom `cancel_reason` (L-86, 7 Des 2026)
 Pemilik ingin alasan batal terlihat di menu Servis tanpa membuka detail (P32.7 sampai P32.9). Blok "Alasan batal" di detail dari L-85 dicabut; pada tiket Dibatalkan, slot Penanganan di daftar dan kartu diganti baris "Alasan batal" (dua baris, teks penuh di tooltip, ikut pengaturan kolom Penanganan).
 

@@ -4,6 +4,7 @@
  * No DOM/repository dependencies → fully unit-testable.
  */
 import type { SaleLine, PaymentAllocation } from '@/data/types';
+import { nextDocNumber } from '@/lib/id';
 
 export interface CartItem {
   itemId: string;
@@ -16,6 +17,19 @@ export interface CartItem {
 }
 
 export type DiscountType = 'percent' | 'amount';
+
+/**
+ * Awalan nomor nota penjualan langsung: JL-0001 (P18.36, L-87). Penjualan sebelum L-87
+ * bernomor INV-xxxx dan tidak diubah; `nextSaleNo` hanya menghitung dari awalan JL,
+ * jadi urutannya mulai dari JL-0001 dan tak pernah bentrok dengan nomor INV lama.
+ * Server mengambil awalan dari nomor yang dikirim klien dan menghitung urutannya
+ * sendiri per awalan (0070), jadi awalan ini tidak perlu migrasi.
+ */
+export const SALE_NO_PREFIX = 'JL';
+
+export function nextSaleNo(existing: string[]): string {
+  return nextDocNumber(SALE_NO_PREFIX, existing);
+}
 
 /** Sum of line item prices before discount. */
 export function cartSubtotal(items: CartItem[]): number {

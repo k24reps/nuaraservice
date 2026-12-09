@@ -29,7 +29,7 @@ import { processSale } from '@/data/supabase-client';
 import { isCloudMode } from '@/stores/demo';
 import { isManager } from '@/config/plans';
 import { logActivity } from '@/lib/activity';
-import { newId, nextDocNumber } from '@/lib/id';
+import { newId } from '@/lib/id';
 import { fmtRp, fmtRpInput, parseRpInput } from '@/lib/format';
 import { localDateStr, monthRange } from '@/lib/time';
 import {
@@ -45,6 +45,7 @@ import {
   payBarState,
   payBarReady,
   toSaleLines,
+  nextSaleNo,
   type CartItem,
   type DiscountType,
 } from '@/lib/business/pos';
@@ -203,7 +204,7 @@ export function PosPage() {
   const maxDiscount = discountLimit(subtotal, isMgr);
   const discountOver = discountValue > maxDiscount;
   const totalQty = cart.reduce((n, c) => n + c.qty, 0);
-  const nextNo = useMemo(() => nextDocNumber('INV', sales.map((s) => s.saleNo)), [sales]);
+  const nextNo = useMemo(() => nextSaleNo(sales.map((s) => s.saleNo)), [sales]);
   const totalText = fmtRp(done ? done.sale.total : total);
 
   // Cabang berganti dari mana pun (register, sidebar, menu ponsel): stok di
@@ -469,7 +470,7 @@ export function PosPage() {
     setBusy(true);
     const now = new Date().toISOString();
     try {
-      const saleNo = nextDocNumber('INV', sales.map((s) => s.saleNo));
+      const saleNo = nextSaleNo(sales.map((s) => s.saleNo));
       const draft: Sale = {
         id: newId(),
         orgId,
