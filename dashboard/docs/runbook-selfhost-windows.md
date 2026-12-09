@@ -441,6 +441,36 @@ Lanjutkan `runbook-selfhost.md` tahap 7 sampai 12. Perbedaannya:
 | 11 Pulih | Bila file disk WSL rusak: `wsl --unregister Ubuntu-24.04`, pasang distro baru (W2), lalu pulihkan dari arsip seperti di runbook utama |
 | 12 Uji reboot | UJI REBOOT #2: restart Windows, JANGAN login RDP, tunggu 10 menit, lalu dari luar `https://api.nuaraservice.my.id/functions/v1/health` harus memuat `"db":"up"` |
 
+## 9b. Keadaan nyata komputer Nuara (diperiksa 9 Des 2026)
+
+Dicatat dari pemeriksaan langsung di komputer produksi, bukan dari rancangan. Bila berbeda dengan bagian lain berkas ini (mis. contoh pengguna `nuara`, atau tahap 11 runbook utama), bagian ini yang berlaku. Tidak ada rahasia di sini; nilainya ada di `.env` dan pengelola password.
+
+| Hal | Kenyataan |
+|---|---|
+| Komputer | Windows 11, host `DESKTOP-PTPOQ8S`, pengguna Windows `AIO`. WSL2 distro `Ubuntu-24.04`, masuk sebagai `root` |
+| Folder Supabase | `/opt/nuara/supabase`: `docker-compose.yml`, `docker-compose.envoy.yml`, `docker-compose.nuara.yml` (override Nuara), `.env` (izin 600), `.env.sebelum-resend` |
+| Gateway | Envoy, `127.0.0.1:8000`. Tanpa Caddy atau Kong |
+| Data database | `/opt/nuara/supabase/volumes/db/data` (bind mount, bukan volume Docker bernama). Volume bernama hanya `supabase_db-config` dan `supabase_deno-cache` |
+| Berkas lain di `/opt/nuara` | `terapkan-migrasi.sh` (penerap migrasi; pakai ini, bukan `docker exec` manual), `setup.sh`, `config/`, `app-supabase/`, `src/` |
+| Mulai sendiri | Semua kontainer `restart: unless-stopped`; `docker` dan `cron` aktif di systemd; tugas Windows `Nuara WSL` berjalan; layanan `cloudflared` `Automatic` dan `Running` |
+| Dashboard (frontend) | Vercel, proyek `dashboard`. Production dibangun dari `main`; branch lain hanya menghasilkan Preview. Tidak berjalan di komputer ini |
+| Disk | `df` di WSL2 menampilkan 1007G: itu batas maksimum disk virtual, bukan ruang kosong. Yang menentukan ruang kosong drive C: (9 Des 2026: 72 GB kosong, 46 GB terpakai). Lokasi `ext4.vhdx` belum ditemukan di `%LOCALAPPDATA%` |
+| Cadangan bawaan aplikasi | Job `pg_cron` `fixmaster-auto-backup` (`0 18 * * *` UTC = 01:00 WIB) ke bucket `org-backups`, dan `fixmaster-backup-email` tiap Senin. Tersimpan di komputer yang sama, jadi bukan cadangan luar |
+
+### Cadangan terjadwal (terpasang 9 Des 2026)
+
+Versi sederhana dari skrip tahap 11 runbook utama: `/opt/nuara/nuara-backup.sh`.
+
+- Isi arsip: dump database (`pg_dump -Fc` sebagai `supabase_admin`), `.env`, ketiga berkas compose, `volumes/functions`, `volumes/proxy` dan `volumes/storage` bila ada, `terapkan-migrasi.sh`, `config/`. Dienkripsi 7-Zip AES-256 (nama berkas ikut terenkripsi), diuji sesudah dibuat.
+- Tujuan: `C:\Users\AIO\Documents\nuara-backup\` (dari WSL2: `/mnt/c/Users/AIO/Documents/nuara-backup`). Simpan 28 arsip terbaru. `STATUS.txt` di folder itu berisi `OK ...` atau `GAGAL ...` dengan waktunya.
+- Jadwal: `/etc/cron.d/nuara-backup`, pukul 02:00 dan 13:00 WIB. Log: `/var/log/nuara-backup.log`.
+- Password arsip: `/root/.config/nuara/backup-pw` (izin 600). **Salinannya wajib ada di pengelola password**; tanpanya arsip tidak bisa dibuka. Membuatnya: `read -rsp` ke berkas itu (jangan lewat `echo`, supaya tidak masuk riwayat shell).
+- Salinan luar: skrip ikut mengunggah ke remote rclone `gdrive:nuara-backup` begitu remote bernama `gdrive` ada (`rclone listremotes`) dan menghapus arsip di sana yang lebih tua dari 14 hari. **Remote itu belum disambungkan**, jadi hari ini cadangan hanya ada di komputer yang sama.
+- Cek harian cukup: `cat /mnt/c/Users/AIO/Documents/nuara-backup/STATUS.txt` (harus `OK` dengan tanggal hari ini).
+- Hasil uji pertama: arsip 955 KB, `OK`.
+
+Belum dikerjakan: remote rclone ke Google Drive, uji pulih (runbook utama tahap 11, "Uji pulih"), dan pemantau UptimeRobot.
+
 ## 10. Perawatan khusus Windows
 
 | Kapan | Apa |
