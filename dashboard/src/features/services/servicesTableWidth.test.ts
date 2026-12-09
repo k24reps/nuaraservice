@@ -373,8 +373,19 @@ describe('tampilan Daftar servis', () => {
   });
 
   it('baris Penanganan kosong tak tampil sebelum tiket selesai', () => {
-    expect(tsx).toContain('{showFixLine(s) && (');
+    expect(tsx).toContain('{renderFixLine(s)}');
+    expect(tsx).toContain('if (!showFixLine(s)) return null;');
     expect(tsx).toContain("s.status === 'selesai' || s.status === 'lunas'");
+  });
+
+  it('tiket Batal memakai slot Penanganan untuk alasan batal, di Daftar dan Kartu (L-86)', () => {
+    expect(tsx).toContain('{renderFixLine(s)}');
+    expect(tsx).toContain('{renderFixNote(s)}');
+    expect(tsx).toContain("t('services.colCancelReason')");
+    // Slot itu ikut pengaturan kolom Penanganan: kolom dimatikan, alasan tak tampil.
+    expect(tsx).toContain('const cancelReasonOf = (s: Service) => (showFix ? serviceCancelReason(s) : \'\');');
+    // Daftar membaca kolom (0120), bukan memuat riwayat.
+    expect(tsx).not.toContain('useServiceHistory');
   });
 
   it('modal dadakan dari aksi cepat: owner/admin saja, jalur kas sama dengan detail', () => {
@@ -515,8 +526,8 @@ describe('modal Ubah Status, Tiket Jadi, garansi part (L-59)', () => {
   });
 
   it('Tiket Jadi: cap miring diganti lencana dengan teks yang sama', () => {
-    expect(doneTsx).toContain("t(intake ? 'ticketDone.intakeStamp' : 'ticketDone.handoverStamp')");
-    expect(doneTsx).toContain("<Badge variant={intake ? 'info' : 'success'}");
+    expect(doneTsx).toContain("t('ticketDone.intakeStamp')");
+    expect(doneTsx).toContain('<Badge variant="info"');
     expect(doneTsx).not.toMatch(/rotate/);
   });
 });

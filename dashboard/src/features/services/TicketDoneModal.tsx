@@ -7,8 +7,6 @@ import { FormDialog } from '@/components/dens/form-dialog';
 import { WhatsAppIcon } from '@/components/dens/whatsapp-icon';
 import { useSessionStore } from '@/stores/session';
 import { fmtRp } from '@/lib/format';
-import { fmtDate } from '@/lib/time';
-import { interpolate } from '@/lib/business/notify';
 import { useT } from '@/i18n';
 import type { Service } from '@/data/types';
 import { NotifyModal } from './NotifyModal';
@@ -18,45 +16,41 @@ interface TicketDoneModalProps {
   open: boolean;
   onClose: () => void;
   service: Service | null;
-  /** `intake` = tiket baru dibuat; `handover` = unit lunas & diserahkan. */
-  variant: 'intake' | 'handover';
 }
 
 /**
- * Dua momen fisik di konter — unit dititipkan dan unit diserahkan — dulu hanya
- * ditutup toast, padahal pelanggan masih di depan meja menunggu kertas atau
- * pesan WA. Panel ini menahan momennya: stempel, ringkasan, cetak, kirim WA.
- * Polanya sama dengan panel LUNAS di Kasir.
+ * Momen fisik saat unit dititipkan: dulu hanya ditutup toast, padahal pelanggan
+ * masih di depan meja menunggu kertas atau pesan WA. Panel ini menahan momennya:
+ * stempel, ringkasan, cetak, kirim WA. Polanya sama dengan panel LUNAS di Kasir.
+ * Serah unit tak lagi memakai panel ini: sesudah Diambil, dialog WhatsApp langsung
+ * terbuka (L-85).
  */
-export function TicketDoneModal({ open, onClose, service, variant }: TicketDoneModalProps) {
+export function TicketDoneModal({ open, onClose, service }: TicketDoneModalProps) {
   const t = useT();
   const org = useSessionStore((s) => s.org);
   const { print } = useServicePrint(service);
   const navigate = useNavigate();
   const [notifyOpen, setNotifyOpen] = useState(false);
   if (!service) return null;
-  const intake = variant === 'intake';
 
   return (
     <>
       <FormDialog
         open={open}
         onClose={onClose}
-        title={t(intake ? 'ticketDone.intakeTitle' : 'ticketDone.handoverTitle')}
+        title={t('ticketDone.intakeTitle')}
         size="sm"
         footer={
           <>
-            {intake && (
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  onClose();
-                  navigate(`/services/${service.id}`);
-                }}
-              >
-                {t('ticketDone.viewTicket')}
-              </Button>
-            )}
+            <Button
+              variant="ghost"
+              onClick={() => {
+                onClose();
+                navigate(`/services/${service.id}`);
+              }}
+            >
+              {t('ticketDone.viewTicket')}
+            </Button>
             <Button variant="outline" onClick={onClose}>
               {t('common.close')}
             </Button>
@@ -66,8 +60,8 @@ export function TicketDoneModal({ open, onClose, service, variant }: TicketDoneM
         <div className="grid gap-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             {/* Dulu cap miring (motif FixMaster); kini lencana dengan teks yang sama. */}
-            <Badge variant={intake ? 'info' : 'success'} className="px-3 py-1 text-sm">
-              {t(intake ? 'ticketDone.intakeStamp' : 'ticketDone.handoverStamp')}
+            <Badge variant="info" className="px-3 py-1 text-sm">
+              {t('ticketDone.intakeStamp')}
             </Badge>
             <span className="font-mono text-sm font-semibold tracking-wide text-muted-foreground">{service.serviceNo}</span>
           </div>
@@ -75,20 +69,9 @@ export function TicketDoneModal({ open, onClose, service, variant }: TicketDoneM
             {[
               [t('ticketDone.unit'), service.device, ''],
               [t('ticketDone.customer'), service.customerName, ''],
-              ...(intake
-                ? service.estimateCost > 0
-                  ? [[t('ticketDone.estimate'), fmtRp(service.estimateCost), 'font-mono tabular-nums']]
-                  : []
-                : [
-                    [t('ticketDone.paid'), fmtRp(service.finalCost), 'font-mono tabular-nums'],
-                    ...(service.warrantyServiceUntil
-                      ? [[
-                          t('ticketDone.warranty'),
-                          interpolate(t('ticketDone.until'), { date: fmtDate(service.warrantyServiceUntil.slice(0, 10)) }),
-                          '',
-                        ]]
-                      : []),
-                  ]),
+              ...(service.estimateCost > 0
+                ? [[t('ticketDone.estimate'), fmtRp(service.estimateCost), 'font-mono tabular-nums']]
+                : []),
             ].map(([term, value, cls]) => (
               <div key={term} className="flex items-baseline justify-between gap-3 py-2 text-sm">
                 <dt className="shrink-0 text-muted-foreground">{term}</dt>
@@ -96,12 +79,12 @@ export function TicketDoneModal({ open, onClose, service, variant }: TicketDoneM
               </div>
             ))}
           </dl>
-          <p className="text-sm text-muted-foreground">{t(intake ? 'ticketDone.intakeHint' : 'ticketDone.handoverHint')}</p>
+          <p className="text-sm text-muted-foreground">{t('ticketDone.intakeHint')}</p>
           <div className="grid gap-2">
             {org && (
               <Button onClick={print}>
                 <Printer aria-hidden />
-                {t(intake ? 'ticketDone.printIntake' : 'ticketDone.printNota')}
+                {t('ticketDone.printIntake')}
               </Button>
             )}
             <Button variant="outline" onClick={() => setNotifyOpen(true)}>
@@ -115,7 +98,7 @@ export function TicketDoneModal({ open, onClose, service, variant }: TicketDoneM
         open={notifyOpen}
         onClose={() => setNotifyOpen(false)}
         service={service}
-        initialTemplate={intake ? 'diterima' : 'diambil'}
+        initialTemplate="diterima"
       />
     </>
   );

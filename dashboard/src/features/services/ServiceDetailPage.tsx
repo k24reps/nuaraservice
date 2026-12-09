@@ -52,7 +52,6 @@ import {
   isTerminal,
   nextStatuses,
   canSetStatus,
-  canDecideEstimate,
   estimateReadout,
   stepBackTarget,
   canGiveDiscount,
@@ -89,17 +88,16 @@ import { ServiceModal } from './ServiceModal';
 import { StepBackModal } from './StepBackModal';
 import { DiscountModal } from './DiscountModal';
 import { HandoverModal } from './HandoverModal';
-import { isLinkUnsent } from '@/lib/business/waLog';
+import { isLinkUnsent, waOfferAfterPickup } from '@/lib/business/waLog';
 import { StatusModal } from './StatusModal';
 import { NotifyModal } from './NotifyModal';
-import { TicketDoneModal } from './TicketDoneModal';
 import { ScreenLockReadout } from './ScreenLockReadout';
 import { useServicePrint } from './useServicePrint';
 import { WarrantyClaimModal } from './WarrantyClaimModal';
 import { SparepartPickerModal } from './SparepartPickerModal';
 import { PartWarrantyModal } from './PartWarrantyModal';
 import type { ServiceHistoryEntry, ServiceStatus, ServiceSparepart } from '@/data/types';
-import { interpolate } from '@/lib/business/notify';
+import { interpolate, type WaTemplateKey } from '@/lib/business/notify';
 import { PICKUP_NOTE, UNPICK_NOTE, serviceDeleteBlocker } from '@/lib/business/services';
 import { historyKindForStaff, STATUS_BADGE } from '@/lib/business/services';
 import { qrSvg } from '@/lib/qr';
@@ -150,19 +148,29 @@ export function ServiceDetailPage() {
   const [editOpen, setEditOpen] = useState(false);
   // "Serahkan unit" membuka Update Status langsung di Lunas + diambil.
   const [statusHandover, setStatusHandover] = useState(false);
-  const [doneOpen, setDoneOpen] = useState(false);
   // Part/modal ditambah setelah biaya final ditetapkan: biaya final TIDAK ikut
   // naik, jadi profit turun tanpa tanda. Diingatkan di panel biaya.
   const [costStale, setCostStale] = useState(false);
   // Baris BOM yang akan dihapus — menghapus memindahkan kas/stok, jadi dikonfirmasi dulu.
   const [toRemove, setToRemove] = useState<number | null>(null);
   const [statusOpen, setStatusOpen] = useState(false);
-  // Estimasi Ditolak oleh Admin/Pemilik: Ubah Status terbuka langsung di Dibatalkan (AFD F-03).
-  const [statusPreset, setStatusPreset] = useState<{ target: ServiceStatus; note: string } | null>(null);
-  const [deciding, setDeciding] = useState(false);
   const [stepBackOpen, setStepBackOpen] = useState(false);
   const [discountOpen, setDiscountOpen] = useState(false);
   const [notifyOpen, setNotifyOpen] = useState(false);
+  // Dialog WhatsApp terbuka sebagai tawaran sesudah status berubah atau unit diambil (L-85, AFD F-05),
+  // dengan template tahapnya sudah terpilih; dari tombol WhatsApp biasa ia terbuka seperti semula.
+  const [notifyTemplate, setNotifyTemplate] = useState<WaTemplateKey | undefined>(undefined);
+  const [notifyOffer, setNotifyOffer] = useState(false);
+  const offerWa = (template: WaTemplateKey) => {
+    setNotifyTemplate(template);
+    setNotifyOffer(true);
+    setNotifyOpen(true);
+  };
+  const openNotify = () => {
+    setNotifyTemplate(undefined);
+    setNotifyOffer(false);
+    setNotifyOpen(true);
+  };
   const [moreOpen, setMoreOpen] = useState(false);
   const [claimOpen, setClaimOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -283,45 +291,6 @@ export function ServiceDetailPage() {
   // transitions, but the ticket isn't terminal), label the action accordingly
   // instead of the misleading "Update Status" — e.g. staff on a finished unit.
   const readout = estimateReadout(service);
-  // Teknisi yang ditugaskan, Admin, dan Pemilik mencatat keputusan pelanggan; hanya di Konfirmasi biaya (F-03.2).
-  const showDecide = canWork && canDecideEstimate(service);
-  const decideEstimate = async (decision: 'disetujui' | 'ditolak') => {
-    if (deciding) return;
-    setDeciding(true);
-    try {
-      const now = new Date().toISOString();
-      const fresh = (await repository.get('services', service.id)) ?? service;
-      if (!canDecideEstimate(fresh)) throw new Error(t('serviceStatus.staleTicket'));
-      await repository.patch('services', service.id, {
-        estimateDecision: decision,
-        estimateDecidedAt: now,
-        estimateDecidedBy: me?.id ?? null,
-        estimateDecidedByName: me?.name ?? '',
-        updatedAt: now,
-        history: [
-          ...(fresh.history ?? []),
-          {
-            at: now,
-            status: 'edit' as const,
-            by: me?.id ?? '',
-            byName: me?.name ?? '',
-            note: t(decision === 'disetujui' ? 'estimateDecision.historyApproved' : 'estimateDecision.historyRejected'),
-            internal: true,
-          },
-        ],
-      });
-      toast.success(t('estimateDecision.saved'));
-      // Ditolak oleh Admin/Pemilik: dialog Batalkan langsung terbuka (alasan terisi).
-      if (decision === 'ditolak' && isManager) {
-        setStatusPreset({ target: 'batal', note: t('estimateDecision.cancelNote') });
-        openStatus();
-      }
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : t('estimateDecision.failed'));
-    } finally {
-      setDeciding(false);
-    }
-  };
   const allowedNext = nextStatuses(service.status, !!service.isExpress).filter((s) => canSetStatus(role, s));
   const onlyDp = allowedNext.length === 0 && !isTerminal(service.status);
   const originTicket = service.warrantyClaimOf
@@ -599,7 +568,8 @@ export function ServiceDetailPage() {
             : returning ? 'services.unreturnedToast' : 'services.unpickedToast',
         ),
       );
-      if (nowPicked && service.status === 'lunas') setDoneOpen(true);
+      const offer = waOfferAfterPickup({ nowPicked, returning });
+      if (offer) offerWa(offer);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : t(returning ? 'services.returnFailed' : 'services.pickupFailed'));
     }
@@ -999,7 +969,7 @@ export function ServiceDetailPage() {
           )}
           <div className="mt-4 flex flex-wrap gap-2">
             {canSeePhone && (
-              <Button variant="outline" size="sm" onClick={() => setNotifyOpen(true)}>
+              <Button variant="outline" size="sm" onClick={openNotify}>
                 <WhatsAppIcon className="size-4" /> WhatsApp
               </Button>
             )}
@@ -1226,23 +1196,6 @@ export function ServiceDetailPage() {
                   })}
                 </span>
               </p>
-              {showDecide && (
-                <div className="flex flex-wrap gap-2" role="group" aria-label={t('estimateDecision.groupAria')}>
-                  {(['disetujui', 'ditolak'] as const).map((d) => (
-                    <Button
-                      key={d}
-                      type="button"
-                      size="sm"
-                      variant={service.estimateDecision === d ? 'default' : 'outline'}
-                      aria-pressed={service.estimateDecision === d}
-                      disabled={deciding}
-                      onClick={() => void decideEstimate(d)}
-                    >
-                      {t(d === 'disetujui' ? 'estimateDecision.approve' : 'estimateDecision.reject')}
-                    </Button>
-                  ))}
-                </div>
-              )}
             </div>
           )}
           <dl className="m-0 grid gap-2">
@@ -1424,21 +1377,21 @@ export function ServiceDetailPage() {
       />
       <StatusModal
         open={statusOpen}
-        onClose={() => {
-          setStatusOpen(false);
-          setStatusPreset(null);
-        }}
+        onClose={() => setStatusOpen(false)}
         service={service}
-        initialTarget={statusPreset?.target}
-        initialNote={statusPreset?.note}
         onSaved={() => setCostStale(false)}
         handover={statusHandover}
-        onHandedOver={() => setDoneOpen(true)}
+        onOfferWa={offerWa}
       />
       <StepBackModal open={stepBackOpen} onClose={() => setStepBackOpen(false)} service={service} history={history} />
       <DiscountModal open={discountOpen} onClose={() => setDiscountOpen(false)} service={service} />
-      <TicketDoneModal open={doneOpen} onClose={() => setDoneOpen(false)} service={service} variant="handover" />
-      <NotifyModal open={notifyOpen} onClose={() => setNotifyOpen(false)} service={service} />
+      <NotifyModal
+        open={notifyOpen}
+        onClose={() => setNotifyOpen(false)}
+        service={service}
+        initialTemplate={notifyTemplate}
+        offer={notifyOffer}
+      />
       <WarrantyClaimModal
         open={claimOpen}
         onClose={() => setClaimOpen(false)}

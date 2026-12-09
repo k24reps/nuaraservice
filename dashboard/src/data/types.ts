@@ -537,6 +537,12 @@ export interface Service extends BaseEntity {
    */
   completionNote?: string;
   /**
+   * Alasan batal (0120): catatan entri Batal terakhir, diturunkan SERVER saat tiket pindah ke Batal
+   * (klien tak menulisnya) supaya daftar tak perlu memuat riwayat. Kosong bila tak ada alasan tertulis.
+   * Opsional: baris lokal belum membawanya (`serviceCancelReason` memakai riwayat).
+   */
+  cancelReason?: string;
+  /**
    * Saat tiket PERTAMA kali mencapai status "selesai" (migrasi 0080). Kolom
    * sendiri, bukan dipindai dari `history`: Laporan hanya butuh satu stempel
    * waktu ini, dan memuat `history` untuk mendapatkannya menyeret ≈78% ukuran
@@ -619,7 +625,7 @@ export interface Service extends BaseEntity {
  */
 export const SERVICE_LIST_COLUMNS: string =
   'id,org_id,outlet_id,service_no,customer_id,customer_name,customer_phone,category,device,' +
-  'complaint,completion_note,completed_at,accessories,device_serial,device_condition,secret_kind,' +
+  'complaint,completion_note,cancel_reason,completed_at,accessories,device_serial,device_condition,secret_kind,' +
   'status,technician_id,technician_name,' +
   'estimate_cost,final_cost,' +
   'down_payment,spareparts,warranty_until,warranty_service_until,warranty_parts_until,' +

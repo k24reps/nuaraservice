@@ -88,14 +88,14 @@ import { getCategories, getLastExpenseWallet, setLastExpenseWallet } from '@/con
 import { ServiceModal } from './ServiceModal';
 import { StatusModal } from './StatusModal';
 import { HandoverModal } from './HandoverModal';
-import { isLinkUnsent } from '@/lib/business/waLog';
+import { isLinkUnsent, waOfferAfterPickup } from '@/lib/business/waLog';
 import { NotifyModal } from './NotifyModal';
 import { TicketDoneModal } from './TicketDoneModal';
 import { SparepartPickerModal } from './SparepartPickerModal';
 import type { Service, ServiceSparepart, ServiceStatus } from '@/data/types';
 import { useT, type TranslationKey } from '@/i18n';
-import { interpolate } from '@/lib/business/notify';
-import { PICKUP_NOTE, UNPICK_NOTE, followUpReason } from '@/lib/business/services';
+import { interpolate, type WaTemplateKey } from '@/lib/business/notify';
+import { PICKUP_NOTE, UNPICK_NOTE, followUpReason, serviceCancelReason } from '@/lib/business/services';
 
 /**
  * Kartu di <=1024px, daftar baris di layar yang lebih lebar (DBD bagian 4,
@@ -259,11 +259,27 @@ export function ServicesPage() {
   const [editing, setEditing] = useState<Service | null>(null);
   const [statusOpen, setStatusOpen] = useState(false);
   const [statusTarget, setStatusTarget] = useState<Service | null>(null);
-  // Panel setelah tiket dibuat / unit diserahkan. Baris daftar dicari lagi saat
-  // render supaya nota memakai data terbaru (lunas, garansi).
-  const [done, setDone] = useState<{ service: Service; variant: 'intake' | 'handover' } | null>(null);
+  // Panel setelah tiket dibuat. Baris daftar dicari lagi saat render supaya nota
+  // memakai data terbaru.
+  const [done, setDone] = useState<Service | null>(null);
   const [notifyOpen, setNotifyOpen] = useState(false);
   const [notifyTarget, setNotifyTarget] = useState<Service | null>(null);
+  // Dialog WhatsApp terbuka sebagai tawaran sesudah status berubah atau unit diambil (L-85, AFD F-05),
+  // dengan template tahapnya sudah terpilih; dari tombol WhatsApp baris ia terbuka seperti semula.
+  const [notifyTemplate, setNotifyTemplate] = useState<WaTemplateKey | undefined>(undefined);
+  const [notifyOffer, setNotifyOffer] = useState(false);
+  const offerWa = (s: Service, template: WaTemplateKey) => {
+    setNotifyTarget(s);
+    setNotifyTemplate(template);
+    setNotifyOffer(true);
+    setNotifyOpen(true);
+  };
+  const openNotify = (s: Service) => {
+    setNotifyTarget(s);
+    setNotifyTemplate(undefined);
+    setNotifyOffer(false);
+    setNotifyOpen(true);
+  };
   // Dipulihkan bersama gulir: tanpa itu daftar kembali 50 baris dan posisi
   // gulir yang dalam tersangkut di ujung bawahnya.
   const [limit, setLimit] = useState(start.limit);
@@ -461,6 +477,42 @@ export function ServicesPage() {
   const showFixLine = (s: Service) =>
     showFix && (!!s.completionNote || s.status === 'selesai' || s.status === 'lunas');
 
+  // Tiket Dibatalkan tak punya penanganan, jadi slot itu memuat alasan batal (L-86, P32.7):
+  // staf tak perlu membuka detail untuk tahu kenapa tiketnya batal. Tanpa alasan tertulis,
+  // slot kembali ke aturan penanganan di atas. Daftar tak memuat riwayat; alasannya dibaca
+  // dari kolom `cancel_reason` (0120).
+  const cancelReasonOf = (s: Service) => (showFix ? serviceCancelReason(s) : '');
+  const renderFixLine = (s: Service) => {
+    const reason = cancelReasonOf(s);
+    if (reason) {
+      return (
+        <span className="line-clamp-2 text-xs text-muted-foreground" title={reason} data-cancel-reason>
+          <b className="mr-1 font-semibold text-foreground/70">{t('services.colCancelReason')}</b> {reason}
+        </span>
+      );
+    }
+    if (!showFixLine(s)) return null;
+    return (
+      <span className="line-clamp-3 text-xs text-muted-foreground" title={s.completionNote || undefined}>
+        <b className={cn('mr-1 font-semibold text-foreground/70', showComplaint !== showFix && wide.srOnly)}>
+          {t('services.colFix')}
+        </b>{' '}
+        {s.completionNote || emptyValue}
+      </span>
+    );
+  };
+  const renderFixNote = (s: Service) => {
+    const reason = cancelReasonOf(s);
+    const label = reason ? t('services.colCancelReason') : t('services.colFix');
+    const text = reason || (showFix ? s.completionNote : '');
+    if (!text) return null;
+    return (
+      <small className="mt-1 block text-xs text-muted-foreground" {...(reason ? { 'data-cancel-reason': true } : {})}>
+        <b className="mr-1 font-semibold text-foreground/70">{label}</b> {text}
+      </small>
+    );
+  };
+
   // Lajur segmen Daftar dari kolom yang diaktifkan toko, supaya segmen antar
   // baris sejajar. Urutan = urutan segmen di JSX (nomor dulu). Tiap lajur punya
   // lantai (minmax) selebar isi terpendek yang masih terbaca; jumlah lantainya
@@ -627,6 +679,8 @@ export function ServicesPage() {
             : ret ? 'services.unreturnedToast' : 'services.unpickedToast',
         ),
       );
+      const offer = waOfferAfterPickup({ nowPicked, returning: ret });
+      if (offer) offerWa(s, offer);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : t(handoverKind(s) === 'return' ? 'services.returnFailed' : 'services.pickupFailed'));
     }
@@ -949,10 +1003,7 @@ export function ServicesPage() {
           variant="ghost"
           size="icon"
           className={iconBtn}
-          onClick={() => {
-            setNotifyTarget(s);
-            setNotifyOpen(true);
-          }}
+          onClick={() => openNotify(s)}
           title={t('services.notifyReceipt')}
           aria-label={t('services.notifyReceipt')}
           aria-describedby={noId(s)}
@@ -1441,14 +1492,7 @@ export function ServicesPage() {
                             {s.complaint || emptyValue}
                           </span>
                         )}
-                        {showFixLine(s) && (
-                          <span className="line-clamp-3 text-xs text-muted-foreground" title={s.completionNote || undefined}>
-                            <b className={cn('mr-1 font-semibold text-foreground/70', showComplaint !== showFix && wide.srOnly)}>
-                              {t('services.colFix')}
-                            </b>{' '}
-                            {s.completionNote || emptyValue}
-                          </span>
-                        )}
+                        {renderFixLine(s)}
                       </div>
                     )}
                     {showTech && (
@@ -1517,11 +1561,7 @@ export function ServicesPage() {
                       <b className="mr-1 font-semibold text-foreground/70">{t('services.colComplaint')}</b> {s.complaint}
                     </small>
                   )}
-                  {showFix && s.completionNote && (
-                    <small className="mt-1 block text-xs text-muted-foreground">
-                      <b className="mr-1 font-semibold text-foreground/70">{t('services.colFix')}</b> {s.completionNote}
-                    </small>
-                  )}
+                  {renderFixNote(s)}
                   {renderStall(s)}
                   {renderFollowUp(s)}
                 </div>
@@ -1569,22 +1609,27 @@ export function ServicesPage() {
         editing={editing}
         services={services}
         employees={techs}
-        onSaved={(created) => created && setDone({ service: created, variant: 'intake' })}
+        onSaved={(created) => created && setDone(created)}
       />
       <StatusModal
         open={statusOpen}
         onClose={() => setStatusOpen(false)}
         service={statusTarget}
         onSaved={() => {}}
-        onHandedOver={() => statusTarget && setDone({ service: statusTarget, variant: 'handover' })}
+        onOfferWa={(template) => statusTarget && offerWa(statusTarget, template)}
       />
       <TicketDoneModal
         open={!!done}
         onClose={() => setDone(null)}
-        service={done ? (services.find((s) => s.id === done.service.id) ?? done.service) : null}
-        variant={done?.variant ?? 'intake'}
+        service={done ? (services.find((s) => s.id === done.id) ?? done) : null}
       />
-      <NotifyModal open={notifyOpen} onClose={() => setNotifyOpen(false)} service={notifyTarget} />
+      <NotifyModal
+        open={notifyOpen}
+        onClose={() => setNotifyOpen(false)}
+        service={notifyTarget ? (services.find((s) => s.id === notifyTarget.id) ?? notifyTarget) : null}
+        initialTemplate={notifyTemplate}
+        offer={notifyOffer}
+      />
       {/* key per tiket: pencarian dan jumlah di pemilih tidak terbawa ke tiket lain. */}
       <SparepartPickerModal
         key={partsFor ?? 'none'}

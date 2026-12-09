@@ -250,6 +250,19 @@ export async function seedDemoWorkspace(shopName: string = DEMO_SHOP_NAME): Prom
   // FM-0001 & FM-0005 sudah lunas DAN diambil (tuntas), jadi turun ke dasar
   // daftar Servis; FM-0003 lunas tapi belum diambil, FM-0007 selesai tapi belum
   // dibayar — keduanya tetap di atas bersama tiket yang masih dikerjakan.
+  // Satu tiket Dibatalkan dengan alasan panjang, supaya baris "Alasan batal" di daftar Servis (L-86) ikut
+  // terukur oleh probe UI dan punya contoh nyata. Alasannya hanya ada di riwayat, seperti tiket lokal lama:
+  // daftar membacanya lewat `serviceCancelReason`.
+  const cancelledBase = mkService(oDago, 9, customers[2], 'HP / Smartphone', 'Xiaomi Redmi Note 11', 'Layar tidak menyala', 'batal', 0, 0, [], {
+    ageDays: 6,
+  });
+  const cancelledDemo: Service = {
+    ...cancelledBase,
+    history: [
+      ...(cancelledBase.history ?? []),
+      entry('batal', 'Part layar tidak tersedia di pemasok, pelanggan memilih batal · Part terpakai: LCD Redmi Note 11'),
+    ],
+  };
   const services: Service[] = [
     // Modal besar: 850.000 dari 1.500.000 -> profit 650.000.
     mkService(oPusat, 1, customers[0], 'Laptop', 'MacBook Pro 13" 2019', 'Keyboard mati total', 'lunas', 1_500_000, 0, [
@@ -283,6 +296,7 @@ export async function seedDemoWorkspace(shopName: string = DEMO_SHOP_NAME): Prom
     mkService(oPusat, 8, customers[1], 'Laptop', 'ASUS VivoBook X441', 'Keyboard tidak merespons', 'pengerjaan', 0, 0, [], {
       ageDays: 1,
     }),
+    cancelledDemo,
   ];
   // Adapter selalu mengisi updatedAt = sekarang (jejak audit yang benar untuk
   // penulisan dari aplikasi). Khusus data contoh, kembalikan waktu aktivitas

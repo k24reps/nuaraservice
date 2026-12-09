@@ -1,5 +1,6 @@
 import type { RefObject } from 'react';
-import { LogOut, Menu, RotateCcw } from 'lucide-react';
+import { Link, useLocation } from 'react-router-dom';
+import { CircleHelp, LogOut, Menu, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/dens/button';
 import {
   DropdownMenu,
@@ -99,6 +100,22 @@ function ZoomChip() {
     >
       {pct}
       <RotateCcw className="text-muted-foreground" />
+    </Button>
+  );
+}
+
+/**
+ * Kamus Istilah di setiap halaman, untuk semua peran (L-85). Ia tak punya slot menu: menu bawah ponsel
+ * sudah penuh lima item. Di halaman kamus sendiri ikonnya bertanda `aria-current`.
+ */
+function GlossaryLink() {
+  const t = useT();
+  const here = useLocation().pathname.startsWith('/istilah');
+  return (
+    <Button asChild variant="ghost" size="icon" title={t('glossary.open')}>
+      <Link to="/istilah" aria-label={t('glossary.open')} aria-current={here ? 'page' : undefined}>
+        <CircleHelp aria-hidden />
+      </Link>
     </Button>
   );
 }
@@ -207,6 +224,7 @@ export function Topbar({
         <SyncBadge />
         <ZoomChip />
         <ZoomAnnouncer />
+        <GlossaryLink />
         <AccountMenu />
       </div>
     </header>

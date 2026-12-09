@@ -1,6 +1,6 @@
 # PRD (Product Requirements Document) - Nuara Dashboard
 
-> Versi: 0.4 | Diperbarui: 2026-12-02 | Status: Draft
+> Versi: 0.5 | Diperbarui: 2026-12-07 | Status: Draft
 
 > [!note] Sejak 2026-11-21 (wawancara P13)
 > Dasar kode Nuara Dashboard adalah salinan FixMaster (TRD 1). Dokumen ini tetap acuan fitur dan istilah. Perilaku aplikasi yang berbeda dari PRD dicatat di IPD bagian "Daftar Selisih" dan diputuskan Pemilik per butir; sampai diputuskan, aplikasi berperilaku seperti FixMaster.
@@ -115,13 +115,14 @@ Prioritas: P0 = wajib rilis, P1 = sebaiknya ada, P2 = jika sempat. Karena rilis 
 - F-02.5 Catatan teknisi selalu internal (tidak tampil di tracking), tercatat di riwayat tiket.
 - F-02.6 Dibatalkan hanya oleh Admin/Pemilik dari tahap Diterima sampai Selesai; wajib alasan dan biaya cek (boleh Rp0). Kelebihan bayar (mis. DP lebih besar dari biaya cek) dikembalikan lewat F-07.7.
 - F-02.7 Saat Selesai, garansi jasa dan garansi sparepart (jumlah hari) wajib terisi; nilai awal dari Pengaturan, boleh 0 ("Tanpa garansi").
-- F-02.8 Setelah tahap berubah: notifikasi status (teks di AFD F-02); untuk Selesai dan Diambil, Admin/Pemilik melihat tombol kirim WA (F-05).
+- F-02.8 Setelah tahap berubah: notifikasi status (teks di AFD F-02); untuk Konfirmasi biaya (bukan Express), Tunggu part, Selesai, Diambil, dan Dibatalkan, Admin/Pemilik langsung melihat dialog WhatsApp dengan template tahap itu terpilih (F-05.7, P32.4).
 - F-02.9 Kasus gagal: perubahan tahap yang tidak diizinkan (melompat, tiket orang lain, syarat belum terpenuhi) ditolak dengan pesan yang menyebut syaratnya.
 - F-02.10 Tiket Dibatalkan menjadi Dikembalikan saat unit diserahkan kembali ke pelanggan, oleh Admin/Pemilik. Tombolnya "Tandai dikembalikan" dan tiket tampil di kartu Beranda "Dibatalkan, belum dikembalikan" yang terpisah dari tiket selesai; tidak ada penguncian khusus bagi tiket Dibatalkan (P18.4). Nama Dikembalikan dipakai di semua tempat staf (penanda, notifikasi, riwayat); strip "Menunggu Diambil" di daftar Servis hanya menghitung tiket Selesai dan Lunas (P22.1, P22.2). Sparepart yang belum dikembalikan ke stok tetap dihitung sebagai biaya (F-12.2).
+- F-02.11 Tiket Dibatalkan menampilkan alasan batal di daftar Servis tanpa membuka detail: slot Penanganan baris itu diganti baris "Alasan batal" berisi catatan batal apa adanya (P32.7). Detail tiket tidak punya blok khusus alasan batal; alasan tetap terbaca di riwayat tahap. Alasan tidak tampil di halaman tracking (F-04.8).
 
 **F-03 Estimasi + persetujuan**
 - F-03.1 Teknisi yang ditugaskan (atau Admin/Pemilik) mengisi hasil diagnosa, estimasi biaya (satu angka total, Rupiah), dan perkiraan lama pengerjaan; tiket masuk tahap Konfirmasi biaya. Estimasi yang sudah Disetujui tidak bisa diubah; selisih biaya diselesaikan lewat biaya final (F-03.5).
-- F-03.2 Admin/Pemilik/Teknisi yang ditugaskan menandai persetujuan "Disetujui" atau "Ditolak" berdasarkan balasan pelanggan di WA; tercatat siapa dan kapan. Keputusan bisa diubah selama tiket masih di Konfirmasi biaya.
+- F-03.2 Admin/Pemilik/Teknisi yang ditugaskan mencatat keputusan pelanggan berdasarkan balasan di WA lewat dialog "Ubah Status", bukan tombol terpisah di detail tiket (P32.2): Disetujui = memilih Tunggu part atau Pengerjaan lalu mencentang "Pelanggan setuju estimasi <jumlah>" (wajib); Ditolak = Admin/Pemilik memilih Dibatalkan (alasan terisi otomatis), Teknisi memakai "Catat ditolak" (tiket tetap di Konfirmasi biaya). Tercatat siapa dan kapan. Keputusan bisa diubah selama tiket masih di Konfirmasi biaya.
 - F-03.3 Tahap Pengerjaan terkunci sampai estimasi Disetujui, kecuali tiket Express.
 - F-03.4 Estimasi Ditolak tidak membatalkan tiket otomatis: tiket tetap di Konfirmasi biaya sampai Admin/Pemilik membatalkannya (F-02.6; alasan terisi otomatis, biaya cek diisi, boleh Rp0; teks di AFD F-03). Estimasi Ditolak tampil di kartu "perlu tindakan" di Beranda Admin dan Pemilik, tanpa layar Notifikasi (P18.22); jika yang menandai Ditolak adalah Admin/Pemilik, dialog Batalkan langsung terbuka.
 - F-03.5 Biaya final diisi saat Selesai, nilai awal = estimasi, bisa diubah; kenaikan dari estimasi cukup dicatat tanpa persetujuan ulang.
@@ -140,11 +141,12 @@ Prioritas: P0 = wajib rilis, P1 = sebaiknya ada, P2 = jika sempat. Karena rilis 
 
 **F-05 Kabar status ke WA**
 - F-05.1 Admin/Pemilik menekan tombol yang membuka WhatsApp (wa.me) ke nomor pelanggan dengan pesan terisi dari template, lalu menekan kirim di WhatsApp workshop. Tanpa API berbayar. Teknisi tidak melihat nomor WA pelanggan.
-- F-05.2 Pesan tersedia untuk: Diterima (berisi nomor tiket + link tracking), Selesai (siap diambil), Diambil (ucapan terima kasih dan garansi), dan pesan terpisah "Minta ulasan" (permintaan ulasan + link ulasan Google, P26.2). Berlaku juga untuk tiket Express. Template bawaan untuk konfirmasi biaya, tunggu part, pengingat ambil, dan batal tetap tersedia (P18.9).
+- F-05.2 Pesan tersedia untuk: Diterima (berisi nomor tiket + link tracking), Selesai (siap diambil), Diambil (ucapan terima kasih dan garansi), dan pesan terpisah "Minta ulasan" (permintaan ulasan + link ulasan Google, P26.2). Berlaku juga untuk tiket Express. Template bawaan untuk konfirmasi biaya, tunggu part, pengingat ambil, dan batal tetap tersedia (P18.9) dan ditawarkan otomatis sesudah tahap yang sesuai berubah (F-05.7).
 - F-05.3 Pesan ulasan hanya ditawarkan jika link ulasan Google sudah diisi Pemilik.
 - F-05.4 Saat tombol ditekan, tercatat jenis pesan, nama staf, dan waktu; tiket yang pesan "Diterima"-nya belum tercatat diberi penanda "Link belum dikirim" (di detail tiket dan kartu Beranda). Penanda hanya hilang lewat pengiriman dari aplikasi (P26.1) dan hanya untuk tiket yang belum diambil dan belum dibatalkan; tiket dari sebelum fitur ini dianggap sudah dikabari.
 - F-05.5 Template awal disusun AI dan disetujui Pemilik sebelum dipakai; tanpa harga, jam buka, atau durasi garansi karangan.
 - F-05.6 Kasus gagal: WhatsApp tidak terbuka -> tombol "Salin pesan" menyalin teks lengkap untuk ditempel manual.
+- F-05.7 Penawaran sesudah status berubah (P32.4 sampai P32.6): dialog WhatsApp terbuka sendiri sesudah status tersimpan dengan template tahapnya terpilih dan tombol "Lewati"; hanya untuk Admin/Pemilik; perubahan oleh Teknisi tidak memicu apa pun dan tidak ada penanda baru. Serah dengan sisa tagihan tidak membuka dialog otomatis sampai teksnya disetujui Pemilik.
 
 **F-06 Cetak tanda terima**
 - F-06.1 Format thermal 58 mm dan 80 mm; ukuran dipilih Pemilik di Pengaturan.
