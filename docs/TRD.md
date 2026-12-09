@@ -58,7 +58,7 @@ dashboard/
     styles/               # app.css (pintu masuk), base.css, layout-tokens.css, nuara-theme.css, dens-base.css
     stores/ hooks/ i18n/ config/
     dev/                  # data contoh, DevSandbox (/demo), ComponentShowcase (/dev/komponen), AuthPreview (/dev/layar); hanya dev
-  supabase/migrations/    # 0001 s.d. 0118
+  supabase/migrations/    # 0001 s.d. 0120
   supabase/functions/     # auto-backup, backup-email, health; _shared/ (logika murni, diuji Vitest)
   tests/integration/      # tes RLS/RPC ke staging Supabase Nuara
   scripts/                # foto Playwright, probe audit-*, render-nuara-icons.sh

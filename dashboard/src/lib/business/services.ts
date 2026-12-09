@@ -132,9 +132,10 @@ export function approvalOnMove(ticket: FlowTicket, to: ServiceStatus): boolean {
 }
 
 /**
- * Alasan batal untuk panel Penerimaan unit (L-85). Alasan belum punya kolom sendiri: ia catatan entri
- * riwayat Batal terakhir, apa adanya (termasuk keterangan "Part terpakai"). null bila tiket tak punya
- * entri Batal, catatannya kosong, atau hanya label tahap (cadangan saat catatan kosong).
+ * Alasan batal dari riwayat: catatan entri Batal TERAKHIR, apa adanya (termasuk keterangan "Part
+ * terpakai"). null bila tiket tak punya entri Batal, catatannya kosong, atau hanya label tahap.
+ * Mengulang `service_cancel_reason` di migrasi 0120 (server mengisi kolom `cancel_reason` dari fungsi itu);
+ * dipakai untuk mode lokal, yang membawa riwayat tetapi tak punya trigger.
  */
 export function cancelReason(history: readonly Pick<ServiceHistoryEntry, 'status' | 'note'>[]): string | null {
   for (let i = history.length - 1; i >= 0; i--) {
@@ -144,6 +145,16 @@ export function cancelReason(history: readonly Pick<ServiceHistoryEntry, 'status
     return note && note !== STATUS_LABELS.batal ? note : null;
   }
   return null;
+}
+
+/**
+ * Alasan batal yang tampil di daftar Servis (L-86). Daftar cloud tak memuat riwayat, jadi yang dibaca
+ * kolom `cancel_reason` (0120); baris lokal memakai riwayat bila kolomnya belum ada. Kosong bila tiket
+ * tak berstatus Batal atau tak punya alasan tertulis.
+ */
+export function serviceCancelReason(s: Pick<Service, 'status' | 'cancelReason' | 'history'>): string {
+  if (s.status !== 'batal') return '';
+  return s.cancelReason?.trim() || cancelReason(s.history ?? []) || '';
 }
 
 export interface EstimateReadout {

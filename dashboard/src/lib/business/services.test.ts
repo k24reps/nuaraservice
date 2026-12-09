@@ -62,6 +62,7 @@ import {
   modalExpenseDescription,
   approvalOnMove,
   cancelReason,
+  serviceCancelReason,
   STATUS_LABELS,
 } from './services';
 import type { ServiceSparepart } from '@/data/types';
@@ -653,7 +654,7 @@ describe('persetujuan saat pindah tahap (L-85)', () => {
   });
 });
 
-describe('cancelReason (alasan batal di bawah Keluhan, L-85)', () => {
+describe('cancelReason (alasan batal dari riwayat; cermin service_cancel_reason di 0120)', () => {
   const h = (status: 'diterima' | 'konfirmasi' | 'batal' | 'edit', note: string) => ({ status, note });
 
   it('mengambil catatan entri Batal apa adanya, termasuk keterangan part', () => {
@@ -674,6 +675,40 @@ describe('cancelReason (alasan batal di bawah Keluhan, L-85)', () => {
     expect(cancelReason([h('diterima', 'Unit diterima')])).toBeNull();
     expect(cancelReason([h('batal', '   ')])).toBeNull();
     expect(cancelReason([h('batal', STATUS_LABELS.batal)])).toBeNull();
+  });
+});
+
+describe('serviceCancelReason (alasan batal di daftar Servis, L-86)', () => {
+  it('cloud: membaca kolom cancel_reason karena daftar tak memuat riwayat', () => {
+    expect(serviceCancelReason({ status: 'batal', cancelReason: 'Part layar tidak tersedia' })).toBe('Part layar tidak tersedia');
+    expect(serviceCancelReason({ status: 'batal', cancelReason: '  Pelanggan tidak jadi  ' })).toBe('Pelanggan tidak jadi');
+  });
+
+  it('lokal: bila kolom belum ada, memakai riwayat', () => {
+    expect(serviceCancelReason({ status: 'batal', history: [{ at: '', status: 'batal', by: '', byName: '', note: 'Estimasi ditolak pelanggan', internal: false }] })).toBe(
+      'Estimasi ditolak pelanggan',
+    );
+  });
+
+  it('kolom terisi didahulukan atas riwayat', () => {
+    expect(
+      serviceCancelReason({
+        status: 'batal',
+        cancelReason: 'Dari kolom',
+        history: [{ at: '', status: 'batal', by: '', byName: '', note: 'Dari riwayat', internal: false }],
+      }),
+    ).toBe('Dari kolom');
+  });
+
+  it('kosong bila tiket tak berstatus Batal, walau kolomnya terisi', () => {
+    expect(serviceCancelReason({ status: 'pengerjaan', cancelReason: 'Sisa' })).toBe('');
+    expect(serviceCancelReason({ status: 'selesai' })).toBe('');
+  });
+
+  it('kosong bila tak ada alasan tertulis (kolom kosong, tanpa riwayat atau catatannya hanya label)', () => {
+    expect(serviceCancelReason({ status: 'batal' })).toBe('');
+    expect(serviceCancelReason({ status: 'batal', cancelReason: '' })).toBe('');
+    expect(serviceCancelReason({ status: 'batal', history: [{ at: '', status: 'batal', by: '', byName: '', note: STATUS_LABELS.batal, internal: false }] })).toBe('');
   });
 });
 

@@ -52,7 +52,6 @@ import {
   isTerminal,
   nextStatuses,
   canSetStatus,
-  cancelReason,
   estimateReadout,
   stepBackTarget,
   canGiveDiscount,
@@ -504,8 +503,6 @@ export function ServiceDetailPage() {
   };
 
   const log = [...history].reverse();
-  // Alasan batal tampil di bawah Keluhan, bukan hanya di Log (L-85).
-  const cancelReasonText = cancelReason(history);
   // Alamat yang sama dengan QR di nota dan tautan di pesan WhatsApp: `/t/<kode>`
   // bila kode lacaknya sudah dimuat, selain itu alamat lama `?org=&no=`.
   const trackingLink = servicePrint.trackLink;
@@ -996,12 +993,6 @@ export function ServiceDetailPage() {
         <section className={panel}>
           <h3 className={panelTitle}>{t('serviceDetail.intakeLabel')}</h3>
           <p className="mb-4 text-sm [overflow-wrap:anywhere]">{service.complaint || emptyValue}</p>
-          {cancelled && cancelReasonText && (
-            <div className="mb-4 grid gap-1 border-t border-dashed border-border pt-3 text-sm" data-cancel-reason>
-              <span className="text-xs font-medium text-muted-foreground">{t('serviceDetail.cancelReason')}</span>
-              <p className="m-0 [overflow-wrap:anywhere]">{cancelReasonText}</p>
-            </div>
-          )}
           <dl className="m-0 grid gap-2.5 text-sm">
             {[
               [t('serviceDetail.accessories'), service.accessories || emptyValue, ''],

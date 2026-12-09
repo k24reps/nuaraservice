@@ -7,7 +7,10 @@ import notifyRaw from './NotifyModal.tsx?raw';
 import handoverRaw from './HandoverModal.tsx?raw';
 import topbarRaw from '../../components/layout/Topbar.tsx?raw';
 import migrationRaw from '../../../supabase/migrations/0107_estimate_approval_and_express.sql?raw';
+import cancelReasonMigrationRaw from '../../../supabase/migrations/0120_service_cancel_reason.sql?raw';
 import { id as idDict } from '@/i18n/id';
+import { SERVICE_LIST_COLUMNS } from '@/data/types';
+import { STATUS_LABELS } from '@/lib/business/services';
 
 // Checkout Windows (core.autocrlf) memberi CRLF pada ?raw.
 const lf = (s: string) => s.replace(/\r\n/g, '\n');
@@ -107,15 +110,10 @@ describe('Detail tiket', () => {
     expect(detail).toContain('data-estimate-decision={readout.tone}');
   });
 
-  it('alasan batal tampil di panel Penerimaan unit tepat di bawah Keluhan, hanya untuk tiket Batal (L-85)', () => {
-    expect(detail).toContain('const cancelReasonText = cancelReason(history);');
-    expect(detail).toContain('{cancelled && cancelReasonText && (');
-    const complaintAt = detail.indexOf('{service.complaint || emptyValue}');
-    const reasonAt = detail.indexOf("t('serviceDetail.cancelReason')");
-    expect(complaintAt).toBeGreaterThan(0);
-    expect(reasonAt).toBeGreaterThan(complaintAt);
-    expect(reasonAt - complaintAt).toBeLessThan(600);
-    expect(idDict['serviceDetail.cancelReason']).toBe('Alasan batal');
+  it('alasan batal tak ada di panel Penerimaan unit; di detail ia hanya di kartu riwayat tahap (dikembalikan di L-86)', () => {
+    expect(detail).not.toContain('cancelReason');
+    expect(detail).not.toContain('data-cancel-reason');
+    expect(detail).toContain('{l.note && <p className="mt-1 text-sm [overflow-wrap:anywhere]">{l.note}</p>}');
   });
 
   it('badge Express di samping nomor tiket', () => {
@@ -201,5 +199,29 @@ describe('Kamus Istilah di bilah atas (L-85)', () => {
     // Tanpa penjaga peran: kamus terbuka untuk semua peran (tak memuat angka toko).
     const glossaryLink = topbar.slice(topbar.indexOf('function GlossaryLink'), topbar.indexOf('function AccountMenu'));
     expect(glossaryLink).not.toMatch(/canSee|isManager|role/);
+  });
+});
+
+describe('Alasan batal di daftar Servis (L-86, 0120)', () => {
+  const sqlCancel = lf(cancelReasonMigrationRaw);
+
+  it('daftar cloud membaca kolom cancel_reason, bukan riwayat', () => {
+    expect(SERVICE_LIST_COLUMNS.split(',')).toContain('cancel_reason');
+    expect(SERVICE_LIST_COLUMNS.split(',')).not.toContain('history');
+    expect(list).toContain('serviceCancelReason');
+    expect(list).toContain("t('services.colCancelReason')");
+    expect(idDict['services.colCancelReason']).toBe('Alasan batal');
+  });
+
+  it('server menurunkan nilainya saat pindah ke Batal; klien tak menulisnya', () => {
+    expect(sqlCancel).toContain('alter table services add column if not exists cancel_reason text not null default');
+    expect(sqlCancel).toContain('create trigger services_validate_cancel_reason');
+    expect(sqlCancel).toContain('new.cancel_reason := service_cancel_reason(new.history);');
+    expect(statusModal).not.toContain('cancelReason');
+    expect(statusModal).not.toContain('cancel_reason');
+  });
+
+  it('label tahap yang diabaikan di server sama dengan STATUS_LABELS.batal di klien', () => {
+    expect(sqlCancel).toContain(`in ('', '${STATUS_LABELS.batal}')`);
   });
 });

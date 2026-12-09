@@ -1,6 +1,6 @@
 # AFD (App Flow Document) - Nuara Dashboard
 
-> Versi: 0.5 | Diperbarui: 2026-12-07 | Merujuk: PRD.md (F-xx, peran)
+> Versi: 0.6 | Diperbarui: 2026-12-07 | Merujuk: PRD.md (F-xx, peran)
 
 > [!note] Sejak 2026-11-21 (wawancara P13)
 > Layar S-xx di sini adalah target. Aplikasi sekarang memakai layar dan rute FixMaster (mis. `/services`, `/t/<kode>`); selisihnya dicatat di IPD "Daftar Selisih". Teks pesan baru tetap ditulis di sini lebih dulu.
@@ -88,7 +88,7 @@ Teks pesan persis yang tampil di layar hanya ditulis di bagian 3 sampai 5 dokume
 4. Notifikasi "Status diubah ke <tahap>."; untuk lima tahap yang punya template (Konfirmasi biaya, Tunggu part, Selesai, Diambil, Batal), Admin/Pemilik langsung melihat dialog WhatsApp dengan template tahap itu terpilih (F-05, L-85).
 
 **Teks tambahan L-85 (permintaan Pemilik 2026-12-07, P32):**
-- Tiket Dibatalkan (P32.1): di panel Penerimaan unit S-06, tepat di bawah Keluhan dan di atas Kelengkapan, tampil baris berlabel "Alasan batal" berisi catatan batal apa adanya (termasuk "Part terpakai: ..." bila ada). Tanpa alasan tersimpan, baris tidak tampil. Alasan tidak dikirim ke S-07 (F-04.8).
+- Tiket Dibatalkan (P32.7, L-86; menggantikan blok "Alasan batal" di detail yang dibuat di L-85): di daftar Servis S-04, tampilan daftar dan kartu, slot Penanganan tiket itu diganti baris berlabel "Alasan batal" berisi catatan batal apa adanya (termasuk "Part terpakai: ..." bila ada), paling banyak dua baris dengan teks penuh di tooltip. Berlaku selama kolom Penanganan menyala di pengaturan kolom. Tanpa alasan tertulis, slot memakai aturan Penanganan biasa (catatan perbaikan bila ada). Label selalu tampil penuh, juga saat toko hanya memakai satu jenis catatan. Detail S-06 tidak punya blok alasan batal; alasan tetap terbaca di kartu riwayat tahap. Alasan tidak dikirim ke S-07 (F-04.8).
 
 ```mermaid
 flowchart TD

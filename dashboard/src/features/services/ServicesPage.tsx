@@ -95,7 +95,7 @@ import { SparepartPickerModal } from './SparepartPickerModal';
 import type { Service, ServiceSparepart, ServiceStatus } from '@/data/types';
 import { useT, type TranslationKey } from '@/i18n';
 import { interpolate, type WaTemplateKey } from '@/lib/business/notify';
-import { PICKUP_NOTE, UNPICK_NOTE, followUpReason } from '@/lib/business/services';
+import { PICKUP_NOTE, UNPICK_NOTE, followUpReason, serviceCancelReason } from '@/lib/business/services';
 
 /**
  * Kartu di <=1024px, daftar baris di layar yang lebih lebar (DBD bagian 4,
@@ -476,6 +476,42 @@ export function ServicesPage() {
   // menampilkan tanda kosong, karena itu catatan yang lupa diisi.
   const showFixLine = (s: Service) =>
     showFix && (!!s.completionNote || s.status === 'selesai' || s.status === 'lunas');
+
+  // Tiket Dibatalkan tak punya penanganan, jadi slot itu memuat alasan batal (L-86, P32.7):
+  // staf tak perlu membuka detail untuk tahu kenapa tiketnya batal. Tanpa alasan tertulis,
+  // slot kembali ke aturan penanganan di atas. Daftar tak memuat riwayat; alasannya dibaca
+  // dari kolom `cancel_reason` (0120).
+  const cancelReasonOf = (s: Service) => (showFix ? serviceCancelReason(s) : '');
+  const renderFixLine = (s: Service) => {
+    const reason = cancelReasonOf(s);
+    if (reason) {
+      return (
+        <span className="line-clamp-2 text-xs text-muted-foreground" title={reason} data-cancel-reason>
+          <b className="mr-1 font-semibold text-foreground/70">{t('services.colCancelReason')}</b> {reason}
+        </span>
+      );
+    }
+    if (!showFixLine(s)) return null;
+    return (
+      <span className="line-clamp-3 text-xs text-muted-foreground" title={s.completionNote || undefined}>
+        <b className={cn('mr-1 font-semibold text-foreground/70', showComplaint !== showFix && wide.srOnly)}>
+          {t('services.colFix')}
+        </b>{' '}
+        {s.completionNote || emptyValue}
+      </span>
+    );
+  };
+  const renderFixNote = (s: Service) => {
+    const reason = cancelReasonOf(s);
+    const label = reason ? t('services.colCancelReason') : t('services.colFix');
+    const text = reason || (showFix ? s.completionNote : '');
+    if (!text) return null;
+    return (
+      <small className="mt-1 block text-xs text-muted-foreground" {...(reason ? { 'data-cancel-reason': true } : {})}>
+        <b className="mr-1 font-semibold text-foreground/70">{label}</b> {text}
+      </small>
+    );
+  };
 
   // Lajur segmen Daftar dari kolom yang diaktifkan toko, supaya segmen antar
   // baris sejajar. Urutan = urutan segmen di JSX (nomor dulu). Tiap lajur punya
@@ -1456,14 +1492,7 @@ export function ServicesPage() {
                             {s.complaint || emptyValue}
                           </span>
                         )}
-                        {showFixLine(s) && (
-                          <span className="line-clamp-3 text-xs text-muted-foreground" title={s.completionNote || undefined}>
-                            <b className={cn('mr-1 font-semibold text-foreground/70', showComplaint !== showFix && wide.srOnly)}>
-                              {t('services.colFix')}
-                            </b>{' '}
-                            {s.completionNote || emptyValue}
-                          </span>
-                        )}
+                        {renderFixLine(s)}
                       </div>
                     )}
                     {showTech && (
@@ -1532,11 +1561,7 @@ export function ServicesPage() {
                       <b className="mr-1 font-semibold text-foreground/70">{t('services.colComplaint')}</b> {s.complaint}
                     </small>
                   )}
-                  {showFix && s.completionNote && (
-                    <small className="mt-1 block text-xs text-muted-foreground">
-                      <b className="mr-1 font-semibold text-foreground/70">{t('services.colFix')}</b> {s.completionNote}
-                    </small>
-                  )}
+                  {renderFixNote(s)}
                   {renderStall(s)}
                   {renderFollowUp(s)}
                 </div>
