@@ -481,7 +481,18 @@ Dilakukan di komputer produksi yang sama, jadi bukan stack Supabase kedua (port 
 
 Ulangi uji ini tiap 3 bulan (jadwal di bagian 10).
 
-Belum dikerjakan: pemantau UptimeRobot dan uji pulih stack penuh.
+### Pemantau uptime (terpasang 9 Des 2026)
+
+UptimeRobot paket gratis, pengecekan tiap 5 menit, alarm ke email dan aplikasi HP Pemilik. Dua monitor:
+
+| Monitor | Jenis dan alamat | Alarm bila |
+|---|---|---|
+| Nuara Supabase API | Keyword, `https://api.nuaraservice.my.id/functions/v1/health`, kata kunci `"db":"up"` | kata kunci tidak ada |
+| Nuara Dashboard | HTTP(s), `https://app.nuaraservice.my.id/` | tidak membalas 2xx |
+
+Alarm uji (kata kunci diganti sementara menjadi `"db":"down"`) sampai ke email dan HP. Arti alarm: hanya API yang Down berarti WSL2 atau Docker mati; `522`, `1033`, atau tidak terhubung berarti `cloudflared` atau komputer mati; hanya Dashboard yang Down berarti masalah di Vercel. Fungsi `health` memeriksa tabel `organizations` (warisan FixMaster); bila tabel itu kelak dihapus, balasannya `"db":"down"` dan alarm palsu menyala.
+
+Belum dikerjakan: uji pulih stack penuh dan UJI REBOOT #2.
 
 ## 10. Perawatan khusus Windows
 
