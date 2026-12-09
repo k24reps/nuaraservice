@@ -93,7 +93,7 @@ Variabel lingkungan aplikasi (`dashboard/.env.example`):
 | VITE_SUPABASE_URL | URL proyek Supabase |
 | VITE_SUPABASE_ANON_KEY | Kunci publik Supabase (aman di browser; RLS menegakkan akses) |
 | VITE_SENTRY_DSN | Opsional, pelacakan error |
-| VITE_TRACK_ORIGIN | Opsional sampai L-44: host publik halaman lacak (`https://lacak.nuaraservice.my.id`); kosong = link `/t/<kode>` di host aplikasi |
+| VITE_TRACK_ORIGIN | Host publik halaman lacak (`https://lacak.nuaraservice.my.id`); kosong = link `/t/<kode>` di host aplikasi |
 
 Secret Vault Supabase (dibaca pg_cron untuk memanggil Edge Function backup): `project_url` dan `backup_cron_secret`. Secret Edge Function: `BACKUP_CRON_SECRET` (sama dengan `backup_cron_secret`), `RESEND_API_KEY` dan `MAIL_FROM` (opsional; kosong = email backup hanya dicatat), `MAIL_REPLY_TO` (opsional), `SUPABASE_PUBLIC_URL`.
 
@@ -116,7 +116,7 @@ CI/CD:
 | Build | `npm run build` |
 | Migrasi DB | `supabase db push` (setelah `supabase link` ke proyek Nuara) |
 | Probe UI | `BASE_URL=http://localhost:5173 node scripts/audit-mobile.mjs` dan `scripts/audit-zoom.mjs` (dev server jalan; di container cloud tambah `PW_CHROMIUM=/opt/pw-browsers/chromium`) |
-| Uji migrasi lokal | `bash scripts/simulasi/jalankan.sh <migrasi.sql> <uji.sql>` (PostgreSQL 16 sementara dengan tiruan Supabase; pengganti staging sampai L-44, contoh: `0106_teknisi_role_hardening.sql scripts/simulasi/uji-0106.sql`) |
+| Uji migrasi lokal | `bash scripts/simulasi/jalankan.sh <migrasi.sql> <uji.sql>` (PostgreSQL 16 sementara dengan tiruan Supabase; pengganti staging: produksi tidak dipakai untuk uji, contoh: `0106_teknisi_role_hardening.sql scripts/simulasi/uji-0106.sql`) |
 | Uji keadaan akhir | `bash scripts/simulasi/jalankan-akhir.sh` (semua migrasi dipasang, lalu setiap `uji-*.sql` dijalankan; menangkap migrasi baru yang merusak jaminan migrasi lama; keluar bukan 0 bila ada yang gagal) |
 | Katalog komponen | `npm run dev`, buka `/dev/komponen` |
 | Ikon | `npm run brand:render` (butuh ImageMagick) |
@@ -136,4 +136,4 @@ CI/CD:
 - Migrasi Nuara dijalankan ke proyek yang salah (mis. proyek FixMaster yang tercatat di vault) -> skrip deploy FixMaster tidak disalin; `supabase link` selalu dengan ref proyek Nuara; dicek ulang sebelum `db push`.
 - Fase B: Tailwind dan CSS Modules hidup berdampingan -> aturan elemen global.css bisa merembes ke komponen dens-ui dan sebaliknya; ditangani di L-46 (layer, preflight terbatas, perisai, `@source` terbatas) dan dibuktikan dengan foto per piksel + probe `audit-*`. Pengukuran yang sama diulang setiap langkah Fase B.
 - Teks dan alur FixMaster berbeda dari PRD (sapaan "Anda", format nomor tiket, login email) -> dicatat di daftar selisih IPD, bukan diperbaiki diam-diam.
-- Tes integrasi belum pernah dijalankan untuk salinan ini (belum ada staging Nuara) -> dijalankan di L-44.
+- Tes integrasi hanya aman ke stack uji kosong, bukan ke database produksi (satu toko, data sungguhan). Dijalankan sekali ke stack uji self-host (4 Des 2026, 26 berkas, 241 tes lulus, L-44); ulangi dengan stack uji baru bila migrasi menyentuh akses atau RLS.
