@@ -465,11 +465,23 @@ Versi sederhana dari skrip tahap 11 runbook utama: `/opt/nuara/nuara-backup.sh`.
 - Tujuan: `C:\Users\AIO\Documents\nuara-backup\` (dari WSL2: `/mnt/c/Users/AIO/Documents/nuara-backup`). Simpan 28 arsip terbaru. `STATUS.txt` di folder itu berisi `OK ...` atau `GAGAL ...` dengan waktunya.
 - Jadwal: `/etc/cron.d/nuara-backup`, pukul 02:00 dan 13:00 WIB. Log: `/var/log/nuara-backup.log`.
 - Password arsip: `/root/.config/nuara/backup-pw` (izin 600). **Salinannya wajib ada di pengelola password**; tanpanya arsip tidak bisa dibuka. Membuatnya: `read -rsp` ke berkas itu (jangan lewat `echo`, supaya tidak masuk riwayat shell).
-- Salinan luar: skrip ikut mengunggah ke remote rclone `gdrive:nuara-backup` begitu remote bernama `gdrive` ada (`rclone listremotes`) dan menghapus arsip di sana yang lebih tua dari 14 hari. **Remote itu belum disambungkan**, jadi hari ini cadangan hanya ada di komputer yang sama.
+- Salinan luar: skrip ikut mengunggah ke remote rclone `gdrive:nuara-backup` begitu remote bernama `gdrive` ada (`rclone listremotes`) dan menghapus arsip di sana yang lebih tua dari 14 hari. Remote `gdrive` tersambung sejak 9 Des 2026 dengan izin `drive.file` (rclone hanya melihat berkas yang ia buat sendiri, bukan seluruh Drive; sengaja lebih sempit dari `scope=drive` di runbook utama). Akibatnya `rclone lsd gdrive:` gagal dengan `ACCESS_TOKEN_SCOPE_INSUFFICIENT` (ia mencoba mendaftar Shared Drives): itu normal, jangan dipakai. Cek dengan `rclone lsf gdrive:nuara-backup`. Token ada di `/root/.config/rclone/rclone.conf` (izin 600). Menyambung ulang: `rclone config create gdrive drive scope=drive.file config_is_local=false`, lalu `rclone config reconnect gdrive:`; jawab `n` untuk browser otomatis, jalankan perintah `rclone authorize ...` yang tercetak di PowerShell Windows (`winget install Rclone.Rclone`), dan tempel hasilnya di `config_token>`.
 - Cek harian cukup: `cat /mnt/c/Users/AIO/Documents/nuara-backup/STATUS.txt` (harus `OK` dengan tanggal hari ini).
 - Hasil uji pertama: arsip 955 KB, `OK`.
 
-Belum dikerjakan: remote rclone ke Google Drive, uji pulih (runbook utama tahap 11, "Uji pulih"), dan pemantau UptimeRobot.
+### Uji pulih (dilakukan 9 Des 2026: lulus)
+
+Dilakukan di komputer produksi yang sama, jadi bukan stack Supabase kedua (port dan nama kontainer bentrok). Yang diuji: arsip dari Drive bisa dibuka dengan password, dump terbaca, dan datanya utuh. Yang BELUM diuji: memasang stack baru dari `.env` dan berkas compose lalu menerapkan migrasi (runbook utama tahap 11, "Uji pulih"); lakukan sekali di komputer lain atau saat ada jeda.
+
+1. Ambil arsip terbaru: `rclone copy gdrive:nuara-backup /tmp/uji-pulih --include 'nuara-*.7z'`, lalu `7z x -p"$(cat /root/.config/nuara/backup-pw)" <arsip> -oisi`. Folder `isi` memuat `.env`: hapus sesudahnya.
+2. Postgres sementara dengan image yang sama, tanpa port dan tanpa volume: `docker run -d --name uji-pulih -e POSTGRES_PASSWORD=hanya-uji $(docker inspect supabase-db --format '{{.Config.Image}}')`, tunggu `pg_isready`.
+3. `docker cp nuara.dump uji-pulih:/tmp/`, `createdb -U supabase_admin uji_pulih`, lalu `pg_restore -U supabase_admin -d uji_pulih --no-owner --no-privileges /tmp/nuara.dump`. Beberapa galat soal `pg_cron` atau role yang tak ada di kontainer sementara wajar.
+4. Bandingkan jumlah baris `public.services`, `public.service_contacts`, `public.memberships`, `auth.users` di produksi dan di `uji_pulih`. Hasil 9 Des 2026: sama.
+5. Bersihkan: `docker rm -f uji-pulih` dan hapus `/tmp/uji-pulih`.
+
+Ulangi uji ini tiap 3 bulan (jadwal di bagian 10).
+
+Belum dikerjakan: pemantau UptimeRobot dan uji pulih stack penuh.
 
 ## 10. Perawatan khusus Windows
 
