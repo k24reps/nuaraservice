@@ -441,6 +441,59 @@ Lanjutkan `runbook-selfhost.md` tahap 7 sampai 12. Perbedaannya:
 | 11 Pulih | Bila file disk WSL rusak: `wsl --unregister Ubuntu-24.04`, pasang distro baru (W2), lalu pulihkan dari arsip seperti di runbook utama |
 | 12 Uji reboot | UJI REBOOT #2: restart Windows, JANGAN login RDP, tunggu 10 menit, lalu dari luar `https://api.nuaraservice.my.id/functions/v1/health` harus memuat `"db":"up"` |
 
+## 9b. Keadaan nyata komputer Nuara (diperiksa 9 Des 2026)
+
+Dicatat dari pemeriksaan langsung di komputer produksi, bukan dari rancangan. Bila berbeda dengan bagian lain berkas ini (mis. contoh pengguna `nuara`, atau tahap 11 runbook utama), bagian ini yang berlaku. Tidak ada rahasia di sini; nilainya ada di `.env` dan pengelola password.
+
+| Hal | Kenyataan |
+|---|---|
+| Komputer | Windows 11, host `DESKTOP-PTPOQ8S`, pengguna Windows `AIO`. WSL2 distro `Ubuntu-24.04`, masuk sebagai `root` |
+| Folder Supabase | `/opt/nuara/supabase`: `docker-compose.yml`, `docker-compose.envoy.yml`, `docker-compose.nuara.yml` (override Nuara), `.env` (izin 600), `.env.sebelum-resend` |
+| Gateway | Envoy, `127.0.0.1:8000`. Tanpa Caddy atau Kong |
+| Data database | `/opt/nuara/supabase/volumes/db/data` (bind mount, bukan volume Docker bernama). Volume bernama hanya `supabase_db-config` dan `supabase_deno-cache` |
+| Berkas lain di `/opt/nuara` | `terapkan-migrasi.sh` (penerap migrasi; pakai ini, bukan `docker exec` manual), `setup.sh`, `config/`, `app-supabase/`, `src/` |
+| Mulai sendiri | Semua kontainer `restart: unless-stopped`; `docker` dan `cron` aktif di systemd; tugas Windows `Nuara WSL` berjalan; layanan `cloudflared` `Automatic` dan `Running` |
+| Dashboard (frontend) | Vercel, proyek `dashboard`. Production dibangun dari `main`; branch lain hanya menghasilkan Preview. Tidak berjalan di komputer ini |
+| Disk | `df` di WSL2 menampilkan 1007G: itu batas maksimum disk virtual, bukan ruang kosong. Yang menentukan ruang kosong drive C: (9 Des 2026: 72 GB kosong, 46 GB terpakai). Lokasi `ext4.vhdx` belum ditemukan di `%LOCALAPPDATA%` |
+| Cadangan bawaan aplikasi | Job `pg_cron` `fixmaster-auto-backup` (`0 18 * * *` UTC = 01:00 WIB) ke bucket `org-backups`, dan `fixmaster-backup-email` tiap Senin. Tersimpan di komputer yang sama, jadi bukan cadangan luar |
+
+### Cadangan terjadwal (terpasang 9 Des 2026)
+
+Versi sederhana dari skrip tahap 11 runbook utama: `/opt/nuara/nuara-backup.sh`.
+
+- Isi arsip: dump database (`pg_dump -Fc` sebagai `supabase_admin`), `.env`, ketiga berkas compose, `volumes/functions`, `volumes/proxy` dan `volumes/storage` bila ada, `terapkan-migrasi.sh`, `config/`. Dienkripsi 7-Zip AES-256 (nama berkas ikut terenkripsi), diuji sesudah dibuat.
+- Tujuan: `C:\Users\AIO\Documents\nuara-backup\` (dari WSL2: `/mnt/c/Users/AIO/Documents/nuara-backup`). Simpan 28 arsip terbaru. `STATUS.txt` di folder itu berisi `OK ...` atau `GAGAL ...` dengan waktunya.
+- Jadwal: `/etc/cron.d/nuara-backup`, pukul 02:00 dan 13:00 WIB. Log: `/var/log/nuara-backup.log`.
+- Password arsip: `/root/.config/nuara/backup-pw` (izin 600). **Salinannya wajib ada di pengelola password**; tanpanya arsip tidak bisa dibuka. Membuatnya: `read -rsp` ke berkas itu (jangan lewat `echo`, supaya tidak masuk riwayat shell).
+- Salinan luar: skrip ikut mengunggah ke remote rclone `gdrive:nuara-backup` begitu remote bernama `gdrive` ada (`rclone listremotes`) dan menghapus arsip di sana yang lebih tua dari 14 hari. Remote `gdrive` tersambung sejak 9 Des 2026 dengan izin `drive.file` (rclone hanya melihat berkas yang ia buat sendiri, bukan seluruh Drive; sengaja lebih sempit dari `scope=drive` di runbook utama). Akibatnya `rclone lsd gdrive:` gagal dengan `ACCESS_TOKEN_SCOPE_INSUFFICIENT` (ia mencoba mendaftar Shared Drives): itu normal, jangan dipakai. Cek dengan `rclone lsf gdrive:nuara-backup`. Token ada di `/root/.config/rclone/rclone.conf` (izin 600). Menyambung ulang: `rclone config create gdrive drive scope=drive.file config_is_local=false`, lalu `rclone config reconnect gdrive:`; jawab `n` untuk browser otomatis, jalankan perintah `rclone authorize ...` yang tercetak di PowerShell Windows (`winget install Rclone.Rclone`), dan tempel hasilnya di `config_token>`.
+- Cek harian cukup: `cat /mnt/c/Users/AIO/Documents/nuara-backup/STATUS.txt` (harus `OK` dengan tanggal hari ini).
+- Hasil uji pertama: arsip 955 KB, `OK`.
+
+### Uji pulih (dilakukan 9 Des 2026: lulus)
+
+Dilakukan di komputer produksi yang sama, jadi bukan stack Supabase kedua (port dan nama kontainer bentrok). Yang diuji: arsip dari Drive bisa dibuka dengan password, dump terbaca, dan datanya utuh. Yang BELUM diuji: memasang stack baru dari `.env` dan berkas compose lalu menerapkan migrasi (runbook utama tahap 11, "Uji pulih"); lakukan sekali di komputer lain atau saat ada jeda.
+
+1. Ambil arsip terbaru: `rclone copy gdrive:nuara-backup /tmp/uji-pulih --include 'nuara-*.7z'`, lalu `7z x -p"$(cat /root/.config/nuara/backup-pw)" <arsip> -oisi`. Folder `isi` memuat `.env`: hapus sesudahnya.
+2. Postgres sementara dengan image yang sama, tanpa port dan tanpa volume: `docker run -d --name uji-pulih -e POSTGRES_PASSWORD=hanya-uji $(docker inspect supabase-db --format '{{.Config.Image}}')`, tunggu `pg_isready`.
+3. `docker cp nuara.dump uji-pulih:/tmp/`, `createdb -U supabase_admin uji_pulih`, lalu `pg_restore -U supabase_admin -d uji_pulih --no-owner --no-privileges /tmp/nuara.dump`. Beberapa galat soal `pg_cron` atau role yang tak ada di kontainer sementara wajar.
+4. Bandingkan jumlah baris `public.services`, `public.service_contacts`, `public.memberships`, `auth.users` di produksi dan di `uji_pulih`. Hasil 9 Des 2026: sama.
+5. Bersihkan: `docker rm -f uji-pulih` dan hapus `/tmp/uji-pulih`.
+
+Ulangi uji ini tiap 3 bulan (jadwal di bagian 10).
+
+### Pemantau uptime (terpasang 9 Des 2026)
+
+UptimeRobot paket gratis, pengecekan tiap 5 menit, alarm ke email dan aplikasi HP Pemilik. Dua monitor:
+
+| Monitor | Jenis dan alamat | Alarm bila |
+|---|---|---|
+| Nuara Supabase API | Keyword, `https://api.nuaraservice.my.id/functions/v1/health`, kata kunci `"db":"up"` | kata kunci tidak ada |
+| Nuara Dashboard | HTTP(s), `https://app.nuaraservice.my.id/` | tidak membalas 2xx |
+
+Alarm uji (kata kunci diganti sementara menjadi `"db":"down"`) sampai ke email dan HP. Arti alarm: hanya API yang Down berarti WSL2 atau Docker mati; `522`, `1033`, atau tidak terhubung berarti `cloudflared` atau komputer mati; hanya Dashboard yang Down berarti masalah di Vercel. Fungsi `health` memeriksa tabel `organizations` (warisan FixMaster); bila tabel itu kelak dihapus, balasannya `"db":"down"` dan alarm palsu menyala.
+
+Belum dikerjakan: uji pulih stack penuh dan UJI REBOOT #2.
+
 ## 10. Perawatan khusus Windows
 
 | Kapan | Apa |

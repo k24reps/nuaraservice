@@ -16,6 +16,8 @@ import {
   payBarState,
   payBarReady,
   type CartItem,
+  nextSaleNo,
+  SALE_NO_PREFIX,
 } from './pos';
 import type { SaleLine } from '@/data/types';
 
@@ -209,5 +211,22 @@ describe('payBarState', () => {
     expect(payBarReady({ kind: 'exact' })).toBe(true);
     for (const kind of ['pick', 'excess', 'discount'] as const) expect(payBarReady({ kind })).toBe(false);
     expect(payBarReady({ kind: 'due', amount: 1 })).toBe(false);
+  });
+});
+
+describe('nextSaleNo (L-87, P33.4)', () => {
+  it('penjualan pertama bernomor JL-0001', () => {
+    expect(SALE_NO_PREFIX).toBe('JL');
+    expect(nextSaleNo([])).toBe('JL-0001');
+  });
+  it('nota lama INV tidak ikut dihitung: urutan JL mulai dari 0001, bukan melanjutkan INV', () => {
+    expect(nextSaleNo(['INV-0001', 'INV-0007'])).toBe('JL-0001');
+  });
+  it('campuran INV dan JL: urutan JL naik dari JL terbesar', () => {
+    expect(nextSaleNo(['INV-0007', 'JL-0001', 'JL-0002'])).toBe('JL-0003');
+    expect(nextSaleNo(['JL-0009', 'INV-0100'])).toBe('JL-0010');
+  });
+  it('nomor tiket NS- tidak pernah bercampur dengan nota penjualan', () => {
+    expect(nextSaleNo(['NS-0042', 'JL-0004'])).toBe('JL-0005');
   });
 });

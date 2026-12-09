@@ -8,7 +8,7 @@ import type { Sale, Service } from '@/data/types';
  * teknisi, DP, garansi, QR) dan cukup panjang untuk memperlihatkan bagaimana
  * baris panjang tertata di 58mm.
  *
- * Nomornya FM-0000 / INV-0000: nol tak pernah dipakai transaksi sungguhan,
+ * Nomornya FM-0000 / JL-0000: nol tak pernah dipakai transaksi sungguhan,
  * sehingga QR pada pratinjau tak menunjuk ke tiket pelanggan siapa pun.
  */
 
@@ -53,7 +53,7 @@ export function sampleSale(text: SampleText, now: Date = new Date()): { sale: Sa
     orgId: 'sample',
     outletId: null,
     createdAt: now.toISOString(),
-    saleNo: 'INV-0000',
+    saleNo: 'JL-0000',
     date: localDateStr(now),
     lines: [
       { itemId: 'a', name: text.item1, qty: 2, sellPrice: 35000, costPrice: 10000 },
