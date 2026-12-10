@@ -356,12 +356,15 @@ for (const theme of ['light']) {
       await page.locator('main [role="button"][title] button[aria-label="Ubah"]').first().click();
       await page.waitForTimeout(400);
     }],
-    // Keuangan pindah ke dens-ui di L-52: sel wallet terpilih (filter buku kas).
+    // Keuangan pindah ke dens-ui di L-52; sejak L-92 wallet adalah baris yang membuka
+    // persamaan saldo, dan "Lihat transaksi" menyaring buku kas (wallet tersaring).
     ['Keuangan-Wallet', async () => {
       await page.keyboard.press('Escape');
       await page.getByRole('link', { name: /^Keuangan/ }).first().click();
       await page.waitForTimeout(900);
-      await page.locator('main button[aria-pressed]').filter({ hasText: /Rp/ }).first().click();
+      await page.locator('main ul.divide-y > li > button[aria-expanded]').first().click();
+      await page.waitForTimeout(200);
+      await page.locator('main').getByRole('button', { name: 'Lihat transaksi' }).first().click();
       await page.waitForTimeout(300);
     }],
     // Modal Keuangan pindah ke dens-ui di L-63.
@@ -372,7 +375,8 @@ for (const theme of ['light']) {
     ['Keuangan-Hitung', async () => {
       await page.keyboard.press('Escape');
       await page.waitForTimeout(300);
-      await page.locator('main button:visible', { hasText: /^Hitung/ }).first().click();
+      await page.locator('main button[aria-haspopup="menu"]', { hasText: /^Lainnya/ }).first().click();
+      await page.getByRole('menuitem', { name: /^Hitung saldo/ }).click();
       await page.waitForTimeout(300);
       await page.locator('[role="dialog"] input[inputmode="numeric"]').first().fill('1.000');
       await page.waitForTimeout(200);
@@ -380,7 +384,8 @@ for (const theme of ['light']) {
     ['Keuangan-Transfer', async () => {
       await page.keyboard.press('Escape');
       await page.waitForTimeout(300);
-      await page.locator('main button:visible', { hasText: /^Transfer$/ }).first().click();
+      await page.locator('main button[aria-haspopup="menu"]', { hasText: /^Lainnya/ }).first().click();
+      await page.getByRole('menuitem', { name: /^Transfer/ }).click();
       await page.waitForTimeout(400);
     }],
     ['Supplier-Vendor', async () => {

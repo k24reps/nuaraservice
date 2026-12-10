@@ -377,7 +377,12 @@ export const en: Dictionary = {
   'finance.countMatch': '{wallet} balance matches the count',
   'finance.countApplied': '{wallet} difference recorded. Balance now matches the count',
   'finance.lockSale': 'locked · void from POS',
-  'finance.opening': 'opening',
+  'finance.eqOpening': 'Opening',
+  'finance.eqIn': 'In',
+  'finance.eqOut': 'Out',
+  'finance.eqBalance': 'Balance',
+  'finance.viewLedger': 'View transactions',
+  'finance.moreActions': 'More',
   'finance.branchMove': 'this branch only',
   'finance.balanceNow': 'Current balance',
   // ---------- Keuangan (i18n tahap 5) ----------
@@ -401,8 +406,9 @@ export const en: Dictionary = {
   'finance.income': 'Income',
   'finance.expense': 'Expenses',
   'finance.netCash': 'Net Cash Flow',
-  'finance.capitalLead': 'Non-operating flows this month:',
-  'finance.capitalTail': '. Wallet balances include these, but they are not counted as income, expense, or the net cash flow above.',
+  'finance.outsideFlow': 'Outside this month\'s cash flow',
+  'finance.outsideCount': '{n} categories',
+  'finance.capitalNote': 'Wallet balances include these, but they are not counted as income, expense, or the net cash flow above.',
   'finance.ledger': 'Cash Book',
   'finance.allWallets': 'All wallets',
   'finance.tabAll': 'All',
@@ -1026,7 +1032,6 @@ export const en: Dictionary = {
   'serviceDetail.lockFailed': 'Could not open the screen lock',
   // ---------- Wallet per cabang & tunai (0095) ----------
   'pos.changeRuleCash': 'Change always comes from {wallet} (cash).',
-  'finance.countShort': 'Count',
   'finance.branchPlusShared': 'this branch + shared',
   // ---------- Catatan kecil UX (28 Sep 2026) ----------
   'serviceDetail.unpicked': 'Pickup undone',

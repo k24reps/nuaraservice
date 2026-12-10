@@ -293,6 +293,7 @@ flowchart TD
 **Alur utama:**
 1. Isi tanggal, nominal, akun kas, keterangan (atau akun asal, akun tujuan, nominal) -> tersimpan, saldo berubah.
 2. S-15 menampilkan mutasi per hari per akun dan saldo saat ini.
+3. Susunan layar (L-92, P38): satu panel berisi Total saldo, tiga angka bulan (Pemasukan, Pengeluaran, Arus Kas Bersih), dan satu baris per akun kas (nama dan saldo). Baris akun tertutup; diketuk membuka Awal, Masuk, Keluar, Transfer (bila ada), dan Saldo, serta tombol "Lihat transaksi" yang menyaring Buku Kas ke akun itu (lagi: "Semua wallet"). Baris "Di luar arus kas bulan ini" (jumlah kategori) membuka rincian per kategori bertanda + atau − dan kalimat penjelasnya; tanpa jumlah gabungan. Di bawah panel: "Pengeluaran" (utama) dan "Pemasukan"; menu "Lainnya" memuat Transfer, Bayar Gaji, dan Hitung saldo. Awal hanya untuk bulan berjalan dan bukan untuk akun milik seluruh usaha di tampilan semua cabang.
 
 **Alur alternatif / gagal:**
 - Saldo kurang -> "Saldo <akun> tidak cukup (tersisa Rp<x>)." Pengeluaran yang melebihi saldo akun ditolak, tidak lagi diperingatkan sekali lalu boleh disimpan (L-81, P18.26). Berlaku untuk pengeluaran baru dan untuk mengubah pengeluaran (nominal naik atau pindah akun, dihitung selisihnya), barang masuk, beli dadakan, bayar gaji, dan pembelian PO; pindah saldo dan pengembalian kelebihan bayar sudah menolak sebelumnya. Pesan di bawah kolom nominal; saldo yang sudah minus tetap menolak setiap uang keluar berikutnya ("tersisa Rp -<x>").
