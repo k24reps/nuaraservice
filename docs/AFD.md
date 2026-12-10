@@ -128,6 +128,12 @@ flowchart TD
 - Koneksi putus -> pita "Tidak ada koneksi"; tombol menunggu, lalu Coba lagi.
 - Sesi habis -> ke S-01, lalu kembali ke S-06.
 
+**Teks tambahan L-95 (permintaan Pemilik 2026-12-10, P41):** tinjauan teks dashboard menemukan label yang tidak menjelaskan dirinya; bunyi berikut menggantikan teks lama di daftar Servis S-04.
+- Ringkasan di atas daftar, satu nama di semua lebar layar (tidak ada lagi versi pendek ponsel): "Semua Tiket" (semua tiket sepanjang waktu, bukan hanya bulan ini), "Dikerjakan" (sudah diterima dan belum selesai dikerjakan), "Siap Diambil" (Selesai atau Lunas, unit belum diambil pelanggan), "Selesai" (selesai dikerjakan, termasuk yang sudah dibayar lunas), dan "Nilai Tiket Lunas" (tidak berubah). Tiap kartu membawa penjelasan sebagai tooltip; tooltip hanya tambahan, nama harus terbaca sendiri. Dulu: Total Servis, Dalam Proses, Menunggu Diambil, Selesai / Lunas; di ponsel Total, Proses, Siap ambil, Selesai.
+- Sakelar lingkup di atas chip status: "Semua", "Belum beres" (semua tiket kecuali arsip; dulu "Belum tuntas"), "Perlu ditindak" (dulu "Tertahan"; tooltip: "Menunggu terlalu lama: konfirmasi biaya ≥ 2 hari, dikerjakan ≥ 3 hari, atau siap diambil ≥ 7 hari tanpa aktivitas"), lalu tombol "Filter" (dulu "Filter lainnya"). Penanda per baris tetap "Tertahan 3 hari" dan "Perlu ditindaklanjuti" (label estimasi, F-03): kedua kata itu berdekatan dengan "Perlu ditindak" dan dirapikan di L-96, bukan di sini.
+- Modal dan profit (hanya Pemilik): di bawah biaya tiket yang punya modal tampil dua label, mis. FM-0001 biaya "Rp 1.500.000", lalu "Modal 850.000" dan "Profit +650.000". Profit hijau, rugi kuning. Di lajur biaya yang sempit kedua label boleh turun ke baris sendiri, tak pernah terpotong. Dulu angkanya tampil tanpa tulisan ("-850.000 +650.000").
+- Tombol sparepart di baris tiket yang masih dikerjakan bertulis "+ Part" (dulu ikon chip tanpa tulisan); nama lengkapnya "Tambah sparepart" tetap untuk tooltip dan pembaca layar.
+
 ### F-03 Estimasi + persetujuan
 **Layar:** S-06, S-04, S-03
 **Pemicu:** Teknisi yang ditugaskan menekan "Isi estimasi".
@@ -256,7 +262,7 @@ flowchart TD
 
 ### F-09 Stok sparepart
 **Layar:** S-12, S-13, S-06, S-04, S-03
-**Pemicu:** Admin menambah barang/barang masuk di S-12/S-13; Teknisi menekan "Pakai sparepart" di S-06, atau "Tambah sparepart" di baris tiket S-04 / daftar tiket Teknisi di S-03.
+**Pemicu:** Admin menambah barang/barang masuk di S-12/S-13; Teknisi menekan "Pakai sparepart" di S-06, atau "+ Part" ("Tambah sparepart", L-95) di baris tiket S-04 / daftar tiket Teknisi di S-03.
 **Alur utama:**
 1. Barang masuk: jumlah, harga beli, akun kas -> stok bertambah, harga modal dihitung ulang, uang keluar tercatat.
 2. Pakai sparepart di tiket (dari S-06, atau dialog cepat di S-04/S-03 tanpa membuka detail): cari barang, isi jumlah -> stok berkurang, modal tiket bertambah (terlihat Pemilik); dialog tertutup dan baris tiket tetap di tempatnya.
@@ -312,6 +318,8 @@ flowchart TD
 3. Kartu "Tiket per Tahap" (menggantikan "Tahapan Servis (tiket masuk periode ini)"): lima baris Masuk, Selesai, Diambil, Dibatalkan, Dikembalikan; tiap baris menghitung tiket menurut TANGGAL tahap itu di dalam periode, bukan status tiket sekarang (P18.39). Tiket masuk 29 Okt dan selesai 3 Nov dihitung Masuk di Oktober dan Selesai di November. Dikembalikan = tiket Dibatalkan yang unitnya sudah diserahkan kembali, tanggalnya hari ditandai dikembalikan. Judul kartu: "Tiket per Tahap (menurut tanggal tahap)"; kosong: "Belum ada tiket pada periode ini".
 4. "Performa Teknisi" dihitung dari tiket yang Diambil dalam periode (omzet, laba, median hari dari masuk sampai selesai); label "urut laba · diambil periode ini"; kosong: "Belum ada unit diambil". "Laba per Kategori Perangkat" berlabel "Diambil periode ini"; kosong: "Belum ada unit diambil".
 5. Kartu "Unit Menunggu Diambil" tetap memuat tiket Selesai dan Lunas yang belum diambil serta tiket Dibatalkan yang belum dikembalikan; kolom status tiket batal menulis "Belum dikembalikan" (P30.2). Keterangan kartu: "Unit selesai atau batal yang belum diambil pelanggan, tertua dulu".
+6. Kepala laporan (L-95, P41), tiga baris: vonis "Arus kas bersih Rp 1.600.000."; hitungan berlabel "Pemasukan Rp 6.450.000 − Pengeluaran Rp 4.850.000 = Rp 1.600.000"; lalu catatan pembanding di baris sendiri: tanpa periode sebelumnya "Belum ada periode sebelumnya untuk dibandingkan.", dengan periode sebelumnya "Pembanding <rentang tanggal>: <arus kas bersih periode itu>" (vonis menambah "lebih baik" atau "lebih buruk" dan persennya). Dulu rumus dan catatan disambung satu baris dengan titik tengah, dengan catatan berhuruf kecil.
+7. Laba Rugi periode yang masih berjalan: baris akhir "Surplus setelah beban operasional" atau "Kurang untuk menutup beban operasional" (dulu "Surplus setelah overhead" dan "Kurang untuk impas"; "impas" tak dijelaskan di layar). Periode yang sudah tutup tetap "Laba usaha" atau "Rugi usaha".
 **Alur alternatif / gagal:**
 - Bulan tanpa data -> "Belum ada data untuk <bulan>."
 - Admin/Teknisi membuka -> S-21 "Halaman ini khusus Pemilik." Server juga menolak laba per kategori bagi selain Pemilik: "Laba per kategori hanya untuk Pemilik."; piutang dan belanja pelanggan bagi Teknisi: "Hanya Admin atau Pemilik." (L-83, P31.1).
@@ -373,6 +381,8 @@ flowchart TD
 1. Cari barang, isi jumlah (bisa beberapa barang), diskon opsional, pembeli opsional yang dipilih dari pelanggan terdaftar (P33.5).
 2. Bayar dengan satu atau beberapa akun kas -> nota JL-xxxx (penjualan lama tetap INV-xxxx, P33.4), stok berkurang.
 3. Tawarkan cetak nota (S-09) atau kirim via WA (jika pembeli yang dipilih punya nomor WA).
+
+4. Teks Kasir (L-95, P41): panel total keranjang berlabel "Belum dibayar" selama belum dibayar dan "Lunas" sesudah dibayar (dulu "Live"); kartu barang menulis stok lalu batas minimumnya, mis. "3 · batas min 2" (dulu "3 · min 2").
 
 **Alur alternatif / gagal:**
 - Jumlah > stok -> "Stok <nama> tinggal <n>."

@@ -56,7 +56,7 @@ async function gotoInApp(page, path, w) {
     await primary.click();
     return;
   }
-  // Bukan nama tombol: di /services ada juga "Filter lainnya" (strict mode gagal).
+  // Bukan nama tombol: di /services ada juga "Filter" (strict mode gagal).
   await page.locator('button[aria-controls="mobile-more-sheet"]').click();
   await page.waitForTimeout(250);
   await page.locator(`#mobile-more-sheet a[href="${path}"]`).first().click();

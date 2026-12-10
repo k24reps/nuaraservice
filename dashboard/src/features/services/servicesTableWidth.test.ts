@@ -102,14 +102,30 @@ describe('tampilan Daftar servis', () => {
     expect(tsx).toContain('canQuickAddParts(s.status) && (');
     expect(tsx).toContain('<SparepartPickerModal');
     expect(tsx).toContain('await addServicePart(partsService, line)');
-    // Lajur aksi memuat tiga tombol 40px; membuka tiket = klik barisnya.
-    expect(tsx).toContain("const ROW_COST =\n  'grid-cols-[minmax(0,1fr)_11rem_9rem_7.5rem]");
-    expect(tsx).toContain("const ROW_NO_COST =\n  'grid-cols-[minmax(0,1fr)_11rem_7.5rem]");
-    expect(rem('7.5')).toBe(3 * 40);
-    // Layar sentuh: tiga tombol 44px, bukan empat, selama lajurnya tetap.
-    expect(tsx).toContain('pointer-coarse:@min-[861px]/svc:grid-cols-[minmax(0,1fr)_11rem_9rem_8.25rem]');
-    expect(tsx).toContain('pointer-coarse:@min-[861px]/svc:grid-cols-[minmax(0,1fr)_11rem_8.25rem]');
-    expect(rem('8.25')).toBe(3 * 44);
+    // Lajur aksi memuat tombol "+ Part" dan dua ikon 40px; membuka tiket = klik barisnya.
+    expect(tsx).toContain("const ROW_COST =\n  'grid-cols-[minmax(0,1fr)_11rem_8rem_8.5rem]");
+    expect(tsx).toContain("const ROW_NO_COST =\n  'grid-cols-[minmax(0,1fr)_11rem_8.5rem]");
+    // Lebar tombol terukur 54,8px (Chromium, Figtree 600 12px, padding px-2.5, bingkai 1px): label baru
+    // harus diukur ulang, jadi labelnya dikunci di sini.
+    expect(id['services.addPartShort']).toBe('+ Part');
+    const partPill = 55;
+    expect(partPill + 2 * 40).toBeLessThanOrEqual(rem('8.5'));
+    // Layar sentuh: tombol 44px, bukan tiga ikon, selama lajurnya tetap.
+    expect(tsx).toContain('pointer-coarse:@min-[861px]/svc:grid-cols-[minmax(0,1fr)_11rem_8rem_9rem]');
+    expect(tsx).toContain('pointer-coarse:@min-[861px]/svc:grid-cols-[minmax(0,1fr)_11rem_9rem]');
+    expect(partPill + 2 * 44).toBeLessThanOrEqual(rem('9'));
+    // Biaya menyerahkan 1rem ke aksi: jumlah lajur kanan tetap 27,5rem, jadi ambang tabel tak bergeser.
+    expect(11 + 8 + 8.5).toBe(27.5);
+  });
+
+  it('tombol sparepart bertulis "+ Part", bukan ikon chip tanpa tulisan (L-95)', () => {
+    const at = tsx.indexOf('onClick={() => setPartsFor(s.id)}');
+    const btn = tsx.slice(tsx.lastIndexOf('<Button', at), tsx.indexOf('</Button>', at));
+    expect(btn).toContain("{t('services.addPartShort')}");
+    // Nama lengkap tetap untuk pembaca layar dan tooltip.
+    expect(btn).toContain("aria-label={t('services.addPart')}");
+    expect(btn).not.toContain('<Cpu');
+    expect(id['services.addPart']).toBe('Tambah sparepart');
   });
 
   it('seluruh baris membuka tiket; ikon "Lihat tiket" hanya tersisa di Kartu', () => {
@@ -279,12 +295,21 @@ describe('tampilan Daftar servis', () => {
     expect(tsx).toContain('group-focus-visible/status:opacity-100');
   });
 
-  it('label margin lewat teks tersembunyi; aria-label pada <span> tak dibacakan', () => {
-    expect(tsx).not.toMatch(/<span[^>]*aria-label=\{interpolate\(t\('services\.(modal|profit)Aria'\)/);
-    expect(tsx).toContain('<span aria-hidden>-{fmtNumber(modal)}</span>');
-    expect(tsx).toContain("interpolate(t('services.modalAria'), { amount: fmtRp(modal) })");
-    expect(tsx).toContain("interpolate(t('services.profitAria'), { amount: fmtRp(profit) })");
-    expect(tsx.match(/className="sr-only"/g)?.length).toBeGreaterThanOrEqual(3);
+  it('modal dan profit di baris tiket berlabel tertulis, bukan hanya tanda dan warna (L-95)', () => {
+    const at = tsx.indexOf("{t('services.modalLabel')}");
+    expect(at).toBeGreaterThan(0);
+    const sub = tsx.slice(tsx.lastIndexOf('{isOwner && modal > 0 && (', at), tsx.indexOf('</>', at));
+    // Label terlihat dan angkanya mono; tak ada lagi teks tersembunyi pengganti label.
+    expect(sub).toContain("{t('services.modalLabel')} <span className=\"font-mono tabular-nums\">{fmtNumber(modal)}</span>");
+    expect(sub).toContain("{t('services.profitLabel')}{' '}");
+    expect(sub).not.toContain('sr-only');
+    expect(sub).not.toContain('aria-hidden');
+    expect(tsx).not.toMatch(/services\.(modal|profit)Aria/);
+    // Dua label boleh turun baris di lajur biaya yang sempit, tak pernah terpotong.
+    expect(sub).toContain('flex-wrap');
+    expect(sub.match(/whitespace-nowrap/g)).toHaveLength(2);
+    expect(id['services.modalLabel']).toBe('Modal');
+    expect(id['services.profitLabel']).toBe('Profit');
   });
 
   it('judul kolom yang hanya label disembunyikan dari pembaca layar; tiap sel membawa labelnya sendiri', () => {

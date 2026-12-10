@@ -5,7 +5,6 @@ import {
   ArrowUp,
   Calendar,
   CircleCheck,
-  Cpu,
   ExternalLink,
   LoaderCircle,
   Package,
@@ -142,15 +141,17 @@ const TABLE_AT = {
 } as const;
 
 /*
- * Lajur baris: utama (segmen), status 11rem, biaya 9rem, aksi 7.5rem (tiga
- * tombol 40px; membuka tiket = klik barisnya). Di layar sentuh aksi 8.25rem
- * (tiga tombol 44px), hanya selama lajurnya tetap. Di wadah <861px biaya dan
- * aksi turun ke baris kedua, seperti Inventori.
+ * Lajur baris: utama (segmen), status 11rem, biaya 8rem, aksi 8.5rem (tombol
+ * "+ Part" 55px + dua ikon 40px; membuka tiket = klik barisnya). Di layar sentuh
+ * aksi 9rem (tombol 44px), hanya selama lajurnya tetap. Biaya menyerahkan 1rem
+ * ke aksi (L-95) supaya jumlah lajur kanan tetap 27,5rem: ambang judul kolom
+ * (TABLE_AT) tak bergeser. Di wadah <861px biaya dan aksi turun ke baris kedua,
+ * seperti Inventori.
  */
 const ROW_COST =
-  'grid-cols-[minmax(0,1fr)_11rem_9rem_7.5rem] [grid-template-areas:"main_status_cost_actions"] pointer-coarse:@min-[861px]/svc:grid-cols-[minmax(0,1fr)_11rem_9rem_8.25rem]';
+  'grid-cols-[minmax(0,1fr)_11rem_8rem_8.5rem] [grid-template-areas:"main_status_cost_actions"] pointer-coarse:@min-[861px]/svc:grid-cols-[minmax(0,1fr)_11rem_8rem_9rem]';
 const ROW_NO_COST =
-  'grid-cols-[minmax(0,1fr)_11rem_7.5rem] [grid-template-areas:"main_status_actions"] pointer-coarse:@min-[861px]/svc:grid-cols-[minmax(0,1fr)_11rem_8.25rem]';
+  'grid-cols-[minmax(0,1fr)_11rem_8.5rem] [grid-template-areas:"main_status_actions"] pointer-coarse:@min-[861px]/svc:grid-cols-[minmax(0,1fr)_11rem_9rem]';
 const ROW_BASE =
   'relative grid min-h-14 items-center gap-x-4 py-2 pl-4 pr-1 @max-[861px]/svc:grid-cols-[minmax(0,1fr)_auto] @max-[861px]/svc:gap-y-0.5 @max-[861px]/svc:[grid-template-areas:"main_status"_"cost_actions"]';
 
@@ -928,32 +929,30 @@ export function ServicesPage() {
         )}
         {/* Hanya kalau ada modal. Tanpa sparepart, profit SAMA DENGAN biaya, dan
             sub-baris cuma mengulang angka di atasnya. Angka tanpa "Rp": baris di
-            atasnya sudah menetapkan mata uangnya. Tanda dan warna yang membawa
-            arti: abu = modal keluar, hijau = profit, kuning = rugi. */}
+            atasnya sudah menetapkan mata uangnya. Label tertulis (L-95): tanda
+            minus dan warna saja tak menyebut mana modal dan mana profit. Warna
+            tetap menandai profit (hijau) dan rugi (kuning). Di lajur biaya yang
+            sempit kedua label boleh turun ke baris sendiri, tak pernah terpotong. */}
         {isOwner && modal > 0 && (
           <span
             className={cn(
-              'mt-0.5 flex gap-2 font-mono text-xs font-medium leading-snug tabular-nums',
+              'mt-0.5 flex flex-wrap gap-x-2 text-xs font-medium leading-snug',
               // Di wadah sempit biaya turun ke baris kedua, rata kiri; rinciannya ikut.
               align === 'end' ? 'justify-end @max-[861px]/svc:justify-start' : 'justify-start',
             )}
           >
-            {/* Label margin lewat teks tersembunyi, bukan aria-label: aria-label pada
-                <span> biasa tak dibacakan, sehingga pembaca layar hanya mengucap
-                "-850.000 +650.000" tanpa tahu mana modal dan mana profit. */}
-            <span className="text-muted-foreground">
-              <span aria-hidden>-{fmtNumber(modal)}</span>
-              <span className="sr-only">{interpolate(t('services.modalAria'), { amount: fmtRp(modal) })}</span>
+            <span className="whitespace-nowrap text-muted-foreground">
+              {t('services.modalLabel')} <span className="font-mono tabular-nums">{fmtNumber(modal)}</span>
             </span>
             <span
-              className={profit < 0 ? 'text-warning-foreground' : 'text-success-foreground'}
+              className={cn('whitespace-nowrap', profit < 0 ? 'text-warning-foreground' : 'text-success-foreground')}
               data-loss={profit < 0 ? 'true' : undefined}
             >
-              <span aria-hidden>
+              {t('services.profitLabel')}{' '}
+              <span className="font-mono tabular-nums">
                 {profit >= 0 && '+'}
                 {fmtNumber(profit)}
               </span>
-              <span className="sr-only">{interpolate(t('services.profitAria'), { amount: fmtRp(profit) })}</span>
             </span>
           </span>
         )}
@@ -961,25 +960,26 @@ export function ServicesPage() {
     );
   };
 
-  // Aksi sama di Daftar dan Kartu. Tiga aksi tetap untuk semua tiket; tanda ambil
-  // ada di label status ambil (renderPickup). Sparepart hanya untuk tiket yang
-  // masih dikerjakan, dan ditaruh paling kiri: kelompoknya rata kanan, jadi tiga
-  // aksi tetap sejajar antarbaris. `viewLink` hanya untuk Kartu: di Daftar seluruh
+  // Aksi sama di Daftar dan Kartu. Dua ikon tetap untuk semua tiket (WhatsApp,
+  // Ubah); tanda ambil ada di label status ambil (renderPickup). Sparepart hanya
+  // untuk tiket yang masih dikerjakan, bertulis "+ Part" (ikon chip tanpa tulisan
+  // tak terbaca di layar sentuh, L-95), dan ditaruh paling kiri: kelompoknya rata
+  // kanan, jadi kedua ikon tetap sejajar antarbaris. `viewLink` hanya untuk Kartu: di Daftar seluruh
   // baris sudah tautan ke tiket (openTicket).
   const iconBtn = 'text-muted-foreground hover:text-foreground [&_svg]:size-[18px]';
   const renderActions = (s: Service, viewLink = false) => (
     <>
       {canWork(s) && canQuickAddParts(s.status) && (
         <Button
-          variant="ghost"
-          size="icon"
-          className={iconBtn}
+          variant="outline"
+          size="sm"
+          className="px-2.5 text-xs text-muted-foreground hover:text-foreground pointer-coarse:h-11"
           onClick={() => setPartsFor(s.id)}
           title={t('services.addPart')}
           aria-label={t('services.addPart')}
           aria-describedby={noId(s)}
         >
-          <Cpu aria-hidden />
+          {t('services.addPartShort')}
         </Button>
       )}
       {viewLink && (
@@ -1072,20 +1072,20 @@ export function ServicesPage() {
       <SummaryStrip
         label={t('services.summaryAria')}
         items={[
-          { label: t('services.statTotal'), short: t('services.statTotalShort'), value: stats.total },
+          { label: t('services.statTotal'), hint: t('services.statTotalHint'), value: stats.total },
           {
             label: t('services.statInProcess'),
-            short: t('services.statInProcessShort'),
+            hint: t('services.statInProcessHint'),
             value: stats.inProcess,
             tone: stats.inProcess > 0 ? 'info' : undefined,
           },
           {
             label: t('services.statAwaiting'),
-            short: t('services.statAwaitingShort'),
+            hint: t('services.statAwaitingHint'),
             value: stats.awaitingPickup,
             tone: stats.awaitingPickup > 0 ? 'accent' : undefined,
           },
-          { label: t('services.statDone'), short: t('services.statDoneShort'), value: stats.done },
+          { label: t('services.statDone'), hint: t('services.statDoneHint'), value: stats.done },
           // Jumlah biaya final tiket Lunas — bukan "pendapatan" (itu kas masuk per bulan di Dashboard/Keuangan).
           ...(canSeeValue
             ? [{ label: t('services.statPaidValue'), value: fmtRp(stats.lunasValue), wide: true, hideOnPhone: true }]

@@ -729,7 +729,7 @@ export function PosPage() {
           <div className="mb-2 flex items-center justify-between text-xs font-medium text-primary-foreground/80">
             <span className="inline-flex items-center gap-1.5">
               <span aria-hidden className={cn('size-2 rounded-full', done ? 'bg-highlight' : 'bg-primary-foreground/50')} />
-              {done ? t('pos.lcdPaid') : t('pos.lcdLive')}
+              {done ? t('pos.lcdPaid') : t('pos.lcdUnpaid')}
             </span>
             <span>{t('common.total')}</span>
           </div>
