@@ -19,7 +19,7 @@ Serah dengan sisa tagihan (HandoverModal, L-74b) tidak membuka dialog WhatsApp, 
 - **Template `diambil_kurang`** ("Diambil, kurang bayar") di `lib/business/notify.ts`, tepat sesudah `diambil`; variabel baru `{sisa}` = `outstandingBalance` (tagihan dikurangi diskon dan DP). Tanpa tenggat, denda, atau garansi (fakta bisnis hanya dari Pemilik). Kalimat tautan satu baris supaya `withoutTrackLine` membuangnya utuh tanpa kode lacak.
 - **Tab mengikuti keadaan tiket**: `visibleWaTemplateKeys(keys, hasReviewLink, handedUnpaid)`. Tiket `isHandedUnpaid` hanya ditawari `diambil_kurang` (bukan `diambil`); tiket lain kebalikannya. `NotifyModal` menyimpan pilihan sebagai `pickedKey` dan memakai `templateKey` turunan: pilihan yang tak lagi tampil jatuh ke `defaultWaTemplate(service)`. Ini penting karena tawaran terbuka sesaat sebelum tiket di penyimpanan lokal ikut berubah.
 - **Alur**: `HandoverModal.onOfferWa` dipanggil sesudah `onClose` dan toast; detail dan daftar meneruskan `offerWa`. Tiket yang dilunasi lebih dulu lalu diserahkan tidak lewat HandoverModal, jadi tetap tawaran "Diambil".
-- **Tidak diubah**: tab "Selesai" dan "Ingatkan Ambil" masih tampil untuk tiket yang sudah diserahkan kurang bayar (di luar batas P39.1). Tanpa migrasi.
+- **Tab lain ikut ditutup (P39.4)**: untuk tiket kurang bayar `visibleWaTemplateKeys` juga menyembunyikan `selesai` dan `pengingat_ambil` (bunyinya "siap diambil", salah untuk unit yang sudah dibawa). Tampil: Diterima, Konfirmasi, Tunggu Part, Diambil kurang bayar, Ulasan (bila link diisi), Batal. Tanpa migrasi.
 
 #whatsapp #servis #decision
 
