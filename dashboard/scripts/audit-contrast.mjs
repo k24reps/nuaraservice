@@ -231,6 +231,13 @@ for (const theme of ['light']) {
   // terbuka tanpa interaksi, sehingga teks petunjuk StatusModal (.dp, 1,9:1 di
   // tema terang) dan "Lunas" di panel biaya detail (3,1:1) lolos sampai critique
   // 27 Sep 2026 menemukannya.
+  // Aksi jarang Keuangan (L-94): tombol langsung di wadah lebar (viewport audit 1440px), menu Lainnya di ponsel.
+  const openAction = async (name) => {
+    const direct = page.locator('main button:visible', { hasText: name }).first();
+    if (await direct.count()) return direct.click();
+    await page.locator('main button[aria-haspopup="menu"]', { hasText: /^Lainnya/ }).first().click();
+    await page.getByRole('menuitem', { name }).click();
+  };
   const steps = [
     ['Servis-UpdateStatus', async () => {
       await page.getByRole('link', { name: /^Servis/ }).first().click();
@@ -356,15 +363,16 @@ for (const theme of ['light']) {
       await page.locator('main [role="button"][title] button[aria-label="Ubah"]').first().click();
       await page.waitForTimeout(400);
     }],
-    // Keuangan pindah ke dens-ui di L-52; sejak L-92 wallet adalah baris yang membuka
-    // persamaan saldo, dan "Lihat transaksi" menyaring buku kas (wallet tersaring).
+    // Keuangan pindah ke dens-ui di L-52; sejak L-94 (susunan B) wallet adalah sel strip yang menyaring
+    // buku kas (wallet tersaring), dan "Rincian saldo" membuka tabel bila belum terbuka.
     ['Keuangan-Wallet', async () => {
       await page.keyboard.press('Escape');
       await page.getByRole('link', { name: /^Keuangan/ }).first().click();
       await page.waitForTimeout(900);
-      await page.locator('main ul.divide-y > li > button[aria-expanded]').first().click();
+      const detail = page.locator('main').getByRole('button', { name: 'Rincian saldo' });
+      if ((await detail.getAttribute('aria-expanded')) !== 'true') await detail.click();
       await page.waitForTimeout(200);
-      await page.locator('main').getByRole('button', { name: 'Lihat transaksi' }).first().click();
+      await page.locator('main ul[aria-label] button[aria-pressed]').first().click();
       await page.waitForTimeout(300);
     }],
     // Modal Keuangan pindah ke dens-ui di L-63.
@@ -375,8 +383,7 @@ for (const theme of ['light']) {
     ['Keuangan-Hitung', async () => {
       await page.keyboard.press('Escape');
       await page.waitForTimeout(300);
-      await page.locator('main button[aria-haspopup="menu"]', { hasText: /^Lainnya/ }).first().click();
-      await page.getByRole('menuitem', { name: /^Hitung saldo/ }).click();
+      await openAction(/^Hitung saldo/);
       await page.waitForTimeout(300);
       await page.locator('[role="dialog"] input[inputmode="numeric"]').first().fill('1.000');
       await page.waitForTimeout(200);
@@ -384,8 +391,7 @@ for (const theme of ['light']) {
     ['Keuangan-Transfer', async () => {
       await page.keyboard.press('Escape');
       await page.waitForTimeout(300);
-      await page.locator('main button[aria-haspopup="menu"]', { hasText: /^Lainnya/ }).first().click();
-      await page.getByRole('menuitem', { name: /^Transfer/ }).click();
+      await openAction(/^Transfer/);
       await page.waitForTimeout(400);
     }],
     ['Supplier-Vendor', async () => {

@@ -23,7 +23,20 @@ Serah dengan sisa tagihan (HandoverModal, L-74b) tidak membuka dialog WhatsApp, 
 
 #whatsapp #servis #decision
 
-### Halaman Keuangan: satu panel saldo, wallet tertutup, aksi jarang di menu (L-92, 10 Des 2026)
+### Halaman Keuangan: susunan B menggantikan susunan A (L-94, 10 Des 2026)
+
+Sesudah L-92 dipasang, Pemilik meminta susunan B dari dua mockup L-92. Keputusan di wawancara P40; angka dan aturan hitung tidak berubah, hanya `BalancePanel.tsx` (ditulis ulang) dan blok aksi di `FinancePage.tsx`. Entri L-92 di bawah tetap benar untuk alasan angkanya (non-operasional per arah, Awal hanya bulan berjalan, dialog dari menu), tetapi susunan panelnya sudah diganti.
+- **Strip**: `ul` sel (Total + satu per wallet), garis antar sel lewat bayangan dalam kanan-bawah dengan `-mr-px -mb-px` pada `ul`, bukan `gap-px` di atas latar bergaris: wallet ganjil di dua kolom meninggalkan petak abu-abu kosong. Di wadah sempit Total satu baris penuh dan wallet terakhir yang sendirian melebar penuh (`last:even:col-span-2`). Sel wallet = tombol `aria-pressed` yang menyaring Buku Kas (kembali ke satu target per sel; P38.4 menghindarinya karena baris punya dua target); Total jadi tombol "Semua wallet" hanya saat ada saringan.
+- **Kartu bulan**: persamaan Pemasukan − Pengeluaran = Arus Kas Bersih di wadah lebar (operator `aria-hidden`), daftar tiga baris di wadah sempit; hanya Arus Kas Bersih berlatar (peringatan bila negatif). `role="list"` dan nama aksesibel lama dipertahankan.
+- **Rincian saldo**: satu DOM berperan `table`/`row`/`cell` (bukan `<table>`, supaya display grid/flex tidak merusak semantik); di wadah sempit baris menjadi blok bertumpuk dan label kolom datang dari `data-label` lewat `::before` (header kolom `sr-only`). Kolom Awal ikut hilang dari header, sel, dan jumlah kolom grid bila `showOpening` salah (bulan lalu). Baris Total: Awal hanya bila semua wallet punya Awal; Transfer total tampil "0" bila saling meniadakan.
+- **Terbuka bawaan** diukur dari lebar kartu saat mount (`getBoundingClientRect().width >= 642`, `useLayoutEffect`), selaras ambang container query 641/642px halaman; jsdom (lebar 0) berarti tertutup.
+- **Catatan kaki**: jumlah masuk dan keluar non-operasional per arah, tiap kategori disebut (satu kategori: namanya saja; beberapa: nama dan jumlah). Hanya `toLowerCase()` pada nama kategori, bukan pada kalimat (kesalahan awal: "Rp" jadi "rp").
+- **Aksi**: wadah lebar = Pengeluaran, Pemasukan, Transfer, Bayar Gaji, Hitung saldo berbaris; wadah sempit = Pengeluaran, Pemasukan, Lainnya. Tiga tombol langsung `@max-[641px]/finance:hidden`, pemicu menu `@min-[642px]/finance:hidden`; menu dan `afterMenu` (fokus kembali ke Lainnya) tak berubah.
+- **Probe**: `audit-contrast.mjs` memakai `openAction` (tombol langsung bila terlihat, menu bila tidak) dan langkah wallet kini mengetuk sel strip.
+
+#keuangan #layout #decision
+
+### Halaman Keuangan: satu panel saldo, wallet tertutup, aksi jarang di menu (L-92, 10 Des 2026; susunan panelnya diganti L-94)
 
 Pemilik menilai halaman Keuangan produksi (Desember 2026) "acak-acakan" di ponsel dan desktop. Sebabnya: kartu wallet memuat saldo plus empat angka kecil berwarna dan sekaligus berfungsi sebagai tombol saringan Buku Kas; tiga blok ringkasan setara; arus non-operasional berupa satu kalimat panjang; lima tombol aksi sama berat. Angka dan aturan hitung TIDAK berubah (`summarize`, `walletMovement`, `isCapitalFlow` utuh); hanya susunan. Dua mockup statis (A satu panel, B strip + tabel rincian) dinilai Pemilik; dipilih A (P38).
 - **`features/finance/BalancePanel.tsx`** (baru, tanpa `data-nu` sendiri; memakai kontainer `@container/finance` halaman): Total saldo besar, tiga angka bulan (tiga kolom lalu satu baris tiap angka di wadah <=641px; Arus Kas Bersih negatif tetap `data-tone=warn` + titik), lalu satu baris per wallet. Baris wallet **tertutup bawaan**; diketuk membuka persamaan Awal, Masuk, Keluar, Transfer (hanya bila tak nol), Saldo. Lima kolom di wadah lebar, daftar baris label-kiri/nilai-kanan di <=641px: ambang dari min-content terukur (12 karakter mono 14px = 101px; tiga kolom gagal di ponsel 320px, dibuktikan dengan angka terburuk "−100.000.000" di DOM). `Awal` tetap hanya bulan berjalan dan bukan untuk wallet milik seluruh usaha di tampilan semua cabang (aturan lama).

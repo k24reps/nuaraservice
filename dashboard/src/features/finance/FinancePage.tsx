@@ -716,6 +716,7 @@ export function FinancePage() {
         wallets={shownWallets}
         totalBalance={totalBalance}
         pastMonth={monthOffset > 0}
+        monthLabel={monthLabel}
         moves={moves}
         showOpening={monthOffset === 0}
         orgWide={orgWide}
@@ -737,7 +738,9 @@ export function FinancePage() {
           dicatat berkali-kali sehari adalah pengeluaran. Mencatat dari tampilan
           bulan lalu kembali ke bulan ini dulu — entrinya selalu bertanggal bulan
           ini, dan dulu "hilang" dari tampilan yang sedang dibuka. Transfer, gaji,
-          dan hitung saldo jarang dipakai: satu menu, bukan lima tombol sama berat. */}
+          dan hitung saldo jarang dipakai: di wadah lebar tombol langsung berbaris sesudah dua aksi utama
+          (P40.3), di wadah sempit (ponsel) masuk satu menu "Lainnya". Dua tampilan itu satu daftar aksi
+          dengan pemicu berbeda, dipilih lewat container query. */}
       <div className="flex flex-wrap items-center gap-3 @max-[561px]/finance:flex-nowrap @max-[561px]/finance:gap-2 @max-[361px]/finance:[&_button]:px-3 @max-[361px]/finance:[&_svg]:hidden">
         <Button
           className="@max-[561px]/finance:min-w-0 @max-[561px]/finance:flex-1"
@@ -761,9 +764,41 @@ export function FinancePage() {
           {t('finance.income')}
         </Button>
         {wallets.length > 0 && (
+          <>
+            {wallets.length >= 2 && (
+              <Button
+                variant="outline"
+                className="@max-[641px]/finance:hidden"
+                onClick={() => {
+                  setEditingTransfer(null);
+                  setTransferOpen(true);
+                }}
+              >
+                <ArrowLeftRight aria-hidden />
+                {t('finance.transfer')}
+              </Button>
+            )}
+            <Button
+              variant="outline"
+              className="@max-[641px]/finance:hidden"
+              onClick={() => {
+                setMonthOffset(0);
+                setPayrollOpen(true);
+              }}
+            >
+              <Users aria-hidden />
+              {t('payroll.open')}
+            </Button>
+            <Button variant="outline" className="@max-[641px]/finance:hidden" onClick={() => setCountOpen(true)}>
+              <ListChecks aria-hidden />
+              {t('finance.countAction')}
+            </Button>
+          </>
+        )}
+        {wallets.length > 0 && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button ref={moreTrigger} variant="outline">
+              <Button ref={moreTrigger} variant="outline" className="@min-[642px]/finance:hidden">
                 {t('finance.moreActions')}
                 <ChevronDown aria-hidden />
               </Button>

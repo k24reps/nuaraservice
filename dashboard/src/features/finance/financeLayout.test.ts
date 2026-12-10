@@ -54,40 +54,56 @@ describe('halaman Keuangan', () => {
     expect(pageTsx).toContain('pr-[calc(1.25rem+var(--tape-btns)+0.75rem)]');
   });
 
-  it('panel saldo (L-92): satu panel, wallet tertutup bawaan, susunan menyesuaikan lebar wadah, bukan layar', () => {
+  it('panel saldo (L-94, susunan B): strip sel, persamaan bulan, rincian saldo; susunan mengikuti lebar wadah, bukan layar', () => {
     expect(pageTsx).toContain('<BalancePanel');
     expect(pageTsx).toContain('onPickWallet={pickWallet}');
-    // Tiga angka bulan: tiga kolom lalu satu kolom; persamaan saldo lima kolom lalu daftar baris.
-    expect(panelTsx).toContain('grid-cols-3 border-y border-border @max-[641px]/finance:grid-cols-1');
-    expect(panelTsx).toContain('grid grid-flow-col auto-cols-fr gap-x-3 @max-[641px]/finance:grid-flow-row');
-    expect(panelTsx).toContain('useState<ReadonlySet<string>>(() => new Set())');
-    expect(panelTsx).toContain('aria-expanded={isOpen}');
-    expect(panelTsx).toContain("t(filtered ? 'finance.allWallets' : 'finance.viewLedger')");
+    expect(pageTsx).toContain('monthLabel={monthLabel}');
+    // Strip: sel dengan garis tipis (bayangan dalam, tanpa petak kosong berwarna); di wadah sempit dua kolom,
+    // Total satu baris penuh, dan wallet terakhir yang sendirian di barisnya melebar penuh.
+    expect(panelTsx).toContain('grid-cols-[repeat(auto-fit,minmax(10.5rem,1fr))]');
+    expect(panelTsx).toContain('shadow-[inset_-1px_-1px_0_0_var(--color-border)]');
+    expect(panelTsx).toContain('@max-[641px]/finance:last:even:col-span-2');
+    expect(panelTsx).not.toContain('gap-px bg-border');
+    expect(panelTsx).toContain('@max-[641px]/finance:grid-cols-2');
+    expect(panelTsx).toContain('@max-[641px]/finance:col-span-2');
+    expect(panelTsx).toContain('aria-pressed={picked}');
+    // Rincian: terbuka sendiri hanya bila wadah lebar (diukur), tabel berperan ARIA dan satu DOM untuk dua bentuk.
+    expect(panelTsx).toContain('const WIDE_FROM = 642;');
+    expect(panelTsx).toContain('getBoundingClientRect().width');
+    expect(panelTsx).toContain('role="table"');
+    expect(panelTsx).toContain('@max-[641px]/finance:before:content-[attr(data-label)]');
+    expect(panelTsx).toContain('@max-[641px]/finance:sr-only');
     // Arus non-operasional beda arah: tak ada jumlah gabungan.
     expect(panelTsx).not.toMatch(/outside\.reduce|outside\.map\([^)]*\)\.reduce/);
     expect(panelTsx).not.toMatch(/[\s'"](narrow|compact):/);
     expect(pageTsx).not.toMatch(/[\s'"](narrow|compact):/);
-    // Kartu wallet-tombol-saringan dan lima tombol sama berat sudah diganti.
+    // Susunan A (baris wallet yang membuka persamaan, baris "Di luar arus kas") sudah diganti.
+    expect(panelTsx).not.toContain("'finance.viewLedger'");
+    expect(panelTsx).not.toContain("'finance.outsideFlow'");
     expect(pageTsx).not.toContain('grid-cols-[repeat(auto-fit,minmax(170px,1fr))]');
     expect(pageTsx).not.toContain("t('finance.countShort')");
   });
 
-  it('aksi (L-92): Pengeluaran dan Pemasukan menonjol; Transfer, Bayar Gaji, Hitung saldo di menu Lainnya', () => {
-    const actions = pageTsx.slice(pageTsx.indexOf('<DropdownMenu>'), pageTsx.indexOf('</DropdownMenu>'));
-    expect(actions).toContain("t('finance.moreActions')");
-    expect(actions).toContain('setTransferOpen(true);');
-    expect(actions).toContain('setPayrollOpen(true);');
-    expect(actions).toContain('setCountOpen(true)');
-    // Di luar menu hanya dua tombol: Pengeluaran lalu Pemasukan.
-    const outside = pageTsx.slice(0, pageTsx.indexOf('<DropdownMenu>'));
-    const tail = outside.slice(outside.indexOf('<BalancePanel'));
-    expect(tail.match(/<Button\b/g)).toHaveLength(2);
-    expect(tail.indexOf("setModalKind('expense')")).toBeLessThan(tail.indexOf("setModalKind('income')"));
+  it('aksi (L-94): Pengeluaran dan Pemasukan menonjol; di wadah lebar Transfer, Bayar Gaji, Hitung saldo berbaris langsung, di wadah sempit satu menu Lainnya', () => {
+    const start = pageTsx.indexOf('<BalancePanel');
+    const area = pageTsx.slice(start, pageTsx.indexOf('id="buku-kas"'));
+    const menu = area.slice(area.indexOf('<DropdownMenu>'), area.indexOf('</DropdownMenu>'));
+    const direct = area.slice(area.indexOf("setModalKind('income')"), area.indexOf('<DropdownMenu>'));
+    // Tombol langsung: tiga, tersembunyi di wadah sempit; pemicu menu tersembunyi di wadah lebar.
+    expect(direct.match(/@max-\[641px\]\/finance:hidden/g)).toHaveLength(3);
+    expect(direct).toContain('setTransferOpen(true);');
+    expect(direct).toContain('setPayrollOpen(true);');
+    expect(direct).toContain('setCountOpen(true)');
+    expect(menu).toContain('@min-[642px]/finance:hidden');
+    // Menu Lainnya tetap berisi tiga aksi itu; dialognya dibuka sesudah menu tertutup (fokus kembali ke Lainnya).
+    expect(menu).toContain("t('finance.moreActions')");
+    expect(menu.match(/afterMenu\.current = \(\) =>/g)).toHaveLength(3);
+    expect(menu).toContain('onCloseAutoFocus');
+    expect(menu).not.toMatch(/onSelect=\{\(\) => (setTransferOpen|setPayrollOpen|setCountOpen)\(/);
+    // Dua aksi utama lebih dulu: Pengeluaran lalu Pemasukan, sebelum tombol langsung.
+    expect(area.indexOf("setModalKind('expense')")).toBeGreaterThan(-1);
+    expect(area.indexOf("setModalKind('expense')")).toBeLessThan(area.indexOf("setModalKind('income')"));
     expect(pageTsx).toContain('@max-[361px]/finance:[&_svg]:hidden');
-    // Jendela dibuka setelah menu tertutup, supaya fokus kembali ke tombol Lainnya saat jendela ditutup.
-    expect(actions.match(/afterMenu\.current = \(\) =>/g)).toHaveLength(3);
-    expect(actions).toContain('onCloseAutoFocus');
-    expect(actions).not.toMatch(/onSelect=\{\(\) => (setTransferOpen|setPayrollOpen|setCountOpen)\(/);
   });
 
   it('filter kategori tetap bergrup (Radix Select tak menerima value kosong)', () => {
