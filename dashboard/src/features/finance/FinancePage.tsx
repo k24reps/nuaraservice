@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useT, type TranslationKey } from '@/i18n';
 import { EXPENSE_GROUPS, EXPENSE_GROUP_LABEL, expenseGroupOf, categoryLabel } from '@/lib/business/overhead';
@@ -7,6 +7,7 @@ import {
   ArrowDown,
   ArrowLeftRight,
   ArrowUp,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   CircleHelp,
@@ -16,11 +17,11 @@ import {
   Receipt,
   Trash2,
   Users,
-  Wallet,
   X,
 } from 'lucide-react';
-import { LoadState, loadPending, Term } from '@/components/ui';
+import { LoadState, loadPending } from '@/components/ui';
 import { Button } from '@/components/dens/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/dens/dropdown-menu';
 import { ConfirmDialog } from '@/components/dens/confirm-dialog';
 import { EmptyState } from '@/components/dens/empty-state';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/dens/select';
@@ -28,7 +29,7 @@ import { cn } from '@/lib/utils';
 import { useCollection } from '@/hooks/useCollection';
 import { useCollectionRange } from '@/hooks/useCollectionRange';
 import { repository } from '@/data';
-import { fmtNumber, fmtRp, EMPTY_VALUE } from '@/lib/format';
+import { fmtRp, EMPTY_VALUE } from '@/lib/format';
 import { fmtDate, localDateStr, monthRange } from '@/lib/time';
 import {
   summarize,
@@ -50,6 +51,7 @@ import { logActivity } from '@/lib/activity';
 import { deleteFinanceEntry } from '@/data/supabase-client';
 import { isCloudMode } from '@/stores/demo';
 import { toast } from '@/stores/toast';
+import { BalancePanel, type OutsideFlow } from './BalancePanel';
 import { EntryModal } from './EntryModal';
 import { TransferModal } from './TransferModal';
 import { CountModal } from './CountModal';
@@ -126,6 +128,9 @@ export function FinancePage() {
   const [limit, setLimit] = useState(PAGE_SIZE);
   // Klik kartu wallet → tampilkan hanya transaksi wallet itu.
   const [walletFilter, setWalletFilter] = useState<string | null>(null);
+  // Menu Lainnya: aksi yang dipilih dijalankan setelah menu tertutup (lihat DropdownMenuContent).
+  const moreTrigger = useRef<HTMLButtonElement>(null);
+  const afterMenu = useRef<(() => void) | null>(null);
 
   // Bulan berjalan = batas kunci (0071); bulan yang dilihat = jendela tarik.
   const { from: openFrom } = monthRange();
@@ -177,15 +182,21 @@ export function FinancePage() {
     [wallets, incomes, expenses, walletTransfers],
   );
 
-  // Arus kas pemilik bulan ini, dihitung TERPISAH dari arus kas operasional. Ditampilkan supaya
-  // turunnya Pemasukan setelah re-kategorisasi ada penjelasannya — bukan angka
-  // yang hilang diam-diam.
-  const capital = useMemo(() => {
-    const totals = new Map<string, number>();
-    for (const r of [...incomes, ...expenses]) {
-      if (isCapitalFlow(r)) totals.set(r.category, (totals.get(r.category) ?? 0) + r.amount);
+  // Arus non-operasional bulan ini (modal, prive, aset, kasbon), dihitung TERPISAH dari arus kas
+  // operasional. Ditampilkan supaya turunnya Pemasukan setelah re-kategorisasi ada penjelasannya,
+  // bukan angka yang hilang diam-diam. Per kategori dan arah: arah berbeda tak dijumlahkan.
+  const outside = useMemo<OutsideFlow[]>(() => {
+    const totals = new Map<string, OutsideFlow>();
+    for (const [kind, rows] of [['income', incomes], ['expense', expenses]] as const) {
+      for (const r of rows) {
+        if (!isCapitalFlow(r)) continue;
+        const key = `${kind}-${r.category}`;
+        const cur = totals.get(key);
+        if (cur) cur.amount += r.amount;
+        else totals.set(key, { category: r.category, kind, amount: r.amount });
+      }
     }
-    return [...totals.entries()].filter(([, v]) => v > 0);
+    return [...totals.values()].filter((o) => o.amount > 0);
   }, [incomes, expenses]);
 
   const transfers = useMemo<LedgerRow[]>(
@@ -660,9 +671,6 @@ export function FinancePage() {
     );
   };
 
-  const cell = 'relative -mr-px -mb-px flex min-w-0 flex-col gap-1 border-r border-b border-dashed border-border px-4 py-3 text-left @max-[561px]/finance:gap-0.5 @max-[561px]/finance:px-3 @max-[561px]/finance:py-2.5';
-  const cellLabel = 'text-xs font-medium text-muted-foreground [overflow-wrap:anywhere]';
-  const strip = 'grid overflow-hidden rounded-2xl bg-card text-card-foreground shadow-panel ring-1 ring-border/60';
   const panel = 'overflow-hidden rounded-2xl bg-card text-card-foreground shadow-panel ring-1 ring-border/60';
 
   return (
@@ -704,169 +712,35 @@ export function FinancePage() {
         </Button>
       </div>
 
-      {/* Wallet = strip readout dengan sel Total, dan pergerakan bulan yang
-          dilihat di tiap sel — cukup untuk mencocokkan saldo dengan laci/rekening. */}
-      {loadPending(walletsLoad) ? (
-        <div className={panel}>
-          <LoadState queries={[walletsLoad]} />
-        </div>
-      ) : wallets.length === 0 ? (
-        <div className={cn(panel, 'px-5 py-4')}>
-          <p className="text-sm text-muted-foreground">{t('finance.noWallet')}</p>
-        </div>
-      ) : (
-        <div
-          className={cn(
-            strip,
-            'grid-cols-[repeat(auto-fit,minmax(170px,1fr))]',
-            '@max-[561px]/finance:grid-cols-2 @max-[561px]/finance:[&>:last-child:nth-child(odd)]:col-span-full',
-          )}
-        >
-          {/* Total = jumlah, bukan salah satu wallet: latar permukaan dan angka tebal. */}
-          <div className={cn(cell, 'bg-surface')}>
-            <span className={cellLabel}>{t(monthOffset > 0 ? 'finance.balanceNow' : 'finance.totalBalance')}</span>
-            {/* Rupiah panjang menyusut mengikuti lebar wadah, dan boleh patah daripada terpotong. */}
-            <strong className="font-mono text-[length:clamp(1rem,3.2cqi,1.25rem)] font-semibold tabular-nums [overflow-wrap:anywhere]">
-              {fmtRp(totalBalance)}
-            </strong>
-            <span className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-              <span className="font-mono text-xs text-muted-foreground">
-                {orgWide
-                  ? t('finance.branchPlusShared')
-                  : interpolate(t('finance.walletCount'), { n: String(shownWallets.length) })}
-              </span>
-              {/* Sempit: Hitung saldo menempel di Total, tombol di baris aksi disembunyikan. */}
-              <Button
-                variant="outline"
-                size="sm"
-                className="hidden h-7 px-3 text-xs shadow-none @max-[561px]/finance:inline-flex pointer-coarse:h-11"
-                onClick={() => setCountOpen(true)}
-              >
-                {t('finance.countShort')}
-              </Button>
-            </span>
-          </div>
-          {shownWallets.map((w) => {
-            const m = moves.get(w.id);
-            const on = walletFilter === w.id;
-            return (
-              <button
-                key={w.id}
-                type="button"
-                className={cn(
-                  cell,
-                  'outline-none transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring aria-pressed:bg-accent',
-                )}
-                aria-pressed={on}
-                onClick={() => pickWallet(w.id)}
-              >
-                <span className={cn(cellLabel, 'inline-flex items-center gap-1.5', on && 'text-foreground')}>
-                  <span aria-hidden className={cn('size-2 shrink-0 rounded-full', on ? 'bg-primary' : 'bg-primary/30')} />
-                  {w.name}
-                </span>
-                <strong className="font-mono text-[length:clamp(1rem,3.2cqi,1.25rem)] font-semibold tabular-nums [overflow-wrap:anywhere]">
-                  {fmtRp(w.balance)}
-                </strong>
-                {m && (
-                  // Tiap angka utuh; yang turun baris angkanya, bukan "Rp" / "550.000".
-                  <span className="flex flex-wrap gap-x-1.5 font-mono text-xs text-muted-foreground tabular-nums [&>span]:whitespace-nowrap">
-                    {/* Persamaan yang bisa dicocokkan dengan laci: saldo awal bulan
-                        + masuk − keluar ± transfer = saldo. Hanya untuk bulan berjalan
-                        dan tampilan semua cabang — wallet milik seluruh usaha,
-                        pergerakan per cabang tak akan menutup persamaannya. */}
-                    {monthOffset === 0 && (!orgWide || !!w.outletId) && (
-                      <span>
-                        {t('finance.opening')} {fmtNumber(w.balance - (m.in - m.out + m.transfer))}
-                      </span>
-                    )}
-                    {orgWide && !w.outletId && <span>{t('finance.branchMove')}</span>}
-                    {/* Tanpa "Rp": saldo di atasnya sudah bermata uang, dan gerak muat sebaris di ponsel. */}
-                    <span className={TONE.inc}>+{fmtNumber(m.in)}</span>
-                    <span className={TONE.exp}>−{fmtNumber(m.out)}</span>
-                    {m.transfer !== 0 && (
-                      <span>
-                        {m.transfer > 0 ? '⇄ +' : '⇄ −'}
-                        {fmtNumber(Math.abs(m.transfer))}
-                      </span>
-                    )}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Pengeluaran rutin bukan alarm: nominalnya bertinta utama, tanda − yang
-          membawa arah. Kas bersih netral selama positif; saat negatif ia
-          berwarna peringatan, karena di situlah pemilik perlu berhenti membaca. */}
-      <div
-        className={cn(
-          strip,
-          'grid-cols-[repeat(auto-fit,minmax(170px,1fr))]',
-          // Sempit: satu baris tiga sel, buku kas naik ke layar pertama.
-          '@max-[561px]/finance:grid-cols-3',
-        )}
-        role="list"
-        aria-label={t('finance.summaryAria')}
-      >
-        {(
-          [
-            ['income', <>{t('finance.income')}{scopeSuffix}</>, summary.income, TONE.inc],
-            ['expense', <>{t('finance.expense')}{scopeSuffix}</>, summary.expense, TONE.exp],
-            [
-              'net',
-              <>
-                <Term id="arus-kas-bersih">{t('finance.netCash')}</Term>
-                {scopeSuffix}
-              </>,
-              summary.net,
-              summary.net < 0 ? 'text-warning-foreground' : TONE.exp,
-            ],
-          ] as const
-        ).map(([key, label, value, tone]) => (
-          <div
-            key={key}
-            role="listitem"
-            data-tone={key === 'net' && value < 0 ? 'warn' : undefined}
-            className={cn(cell, 'data-[tone=warn]:bg-warning/60 @max-[561px]/finance:p-2')}
-          >
-            <span className={cellLabel}>{label}</span>
-            {/* Sempit: nominal utuh sebaris, 12px mono muat di sepertiga 320px (terukur). */}
-            <strong
-              className={cn(
-                'inline-flex items-center gap-2 font-mono text-lg font-semibold tabular-nums [overflow-wrap:anywhere] @max-[561px]/finance:text-xs @max-[561px]/finance:whitespace-nowrap',
-                tone,
-              )}
-            >
-              {key === 'net' && value < 0 && <span aria-hidden className="size-2 shrink-0 rounded-full bg-warning-foreground" />}
-              {fmtRp(value)}
-            </strong>
-          </div>
-        ))}
-      </div>
-
-      {/* Catatan arus kas pemilik (modal/prive): satu baris redup, bukan kartu
-          keempat — dia konteks, bukan KPI. */}
-      {capital.length > 0 && (
-        <p className="-mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-border px-4 py-2.5 text-xs text-muted-foreground [&_strong]:font-mono [&_strong]:text-foreground [&>svg]:size-3.5">
-          <Wallet aria-hidden /> {t('finance.capitalLead')}{' '}
-          {capital.map(([cat, amount], k) => (
-            <span key={cat}>
-              {k > 0 && ' · '}
-              {categoryLabel(cat)} <strong>{fmtRp(amount)}</strong>
-            </span>
-          ))}
-          {t('finance.capitalTail')}
-        </p>
-      )}
+      <BalancePanel
+        wallets={shownWallets}
+        totalBalance={totalBalance}
+        pastMonth={monthOffset > 0}
+        moves={moves}
+        showOpening={monthOffset === 0}
+        orgWide={orgWide}
+        filteredWalletId={walletFilter}
+        onPickWallet={pickWallet}
+        summary={summary}
+        scopeSuffix={scopeSuffix}
+        outside={outside}
+        walletsNote={
+          loadPending(walletsLoad) ? (
+            <LoadState queries={[walletsLoad]} />
+          ) : wallets.length === 0 ? (
+            <p className="px-5 py-4 text-sm text-muted-foreground">{t('finance.noWallet')}</p>
+          ) : null
+        }
+      />
 
       {/* Pengeluaran = aksi utama: pemasukan manual tinggal Modal/Lainnya, yang
           dicatat berkali-kali sehari adalah pengeluaran. Mencatat dari tampilan
           bulan lalu kembali ke bulan ini dulu — entrinya selalu bertanggal bulan
-          ini, dan dulu "hilang" dari tampilan yang sedang dibuka. */}
-      <div className="flex flex-wrap gap-3 @max-[561px]/finance:grid @max-[561px]/finance:grid-cols-3 @max-[561px]/finance:gap-2 @max-[561px]/finance:[&>*]:px-2 @max-[361px]/finance:[&_svg]:hidden">
+          ini, dan dulu "hilang" dari tampilan yang sedang dibuka. Transfer, gaji,
+          dan hitung saldo jarang dipakai: satu menu, bukan lima tombol sama berat. */}
+      <div className="flex flex-wrap items-center gap-3 @max-[561px]/finance:flex-nowrap @max-[561px]/finance:gap-2 @max-[361px]/finance:[&_button]:px-3 @max-[361px]/finance:[&_svg]:hidden">
         <Button
+          className="@max-[561px]/finance:min-w-0 @max-[561px]/finance:flex-1"
           onClick={() => {
             setMonthOffset(0);
             setModalKind('expense');
@@ -877,6 +751,7 @@ export function FinancePage() {
         </Button>
         <Button
           variant="outline"
+          className="@max-[561px]/finance:min-w-0 @max-[561px]/finance:flex-1"
           onClick={() => {
             setMonthOffset(0);
             setModalKind('income');
@@ -886,34 +761,61 @@ export function FinancePage() {
           {t('finance.income')}
         </Button>
         {wallets.length > 0 && (
-          <Button
-            variant="outline"
-            onClick={() => {
-              setMonthOffset(0);
-              setPayrollOpen(true);
-            }}
-          >
-            <Users aria-hidden />
-            {t('payroll.open')}
-          </Button>
-        )}
-        {wallets.length >= 2 && (
-          <Button
-            variant="outline"
-            onClick={() => {
-              setEditingTransfer(null);
-              setTransferOpen(true);
-            }}
-          >
-            <ArrowLeftRight aria-hidden />
-            {t('finance.transfer')}
-          </Button>
-        )}
-        {wallets.length > 0 && (
-          <Button variant="outline" className="@max-[561px]/finance:hidden" onClick={() => setCountOpen(true)}>
-            <ListChecks aria-hidden />
-            {t('finance.countAction')}
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button ref={moreTrigger} variant="outline">
+                {t('finance.moreActions')}
+                <ChevronDown aria-hidden />
+              </Button>
+            </DropdownMenuTrigger>
+            {/* Jendela dibuka setelah menu tertutup dan fokus kembali ke tombol Lainnya: dibuka
+                langsung dari item menu, fokus jatuh ke body saat jendela ditutup. */}
+            <DropdownMenuContent
+              align="start"
+              className="min-w-52"
+              onCloseAutoFocus={(e) => {
+                const go = afterMenu.current;
+                if (!go) return;
+                afterMenu.current = null;
+                e.preventDefault();
+                moreTrigger.current?.focus();
+                go();
+              }}
+            >
+              {wallets.length >= 2 && (
+                <DropdownMenuItem
+                  onSelect={() => {
+                    afterMenu.current = () => {
+                      setEditingTransfer(null);
+                      setTransferOpen(true);
+                    };
+                  }}
+                >
+                  <ArrowLeftRight aria-hidden />
+                  {t('finance.transfer')}
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuItem
+                onSelect={() => {
+                  afterMenu.current = () => {
+                    setMonthOffset(0);
+                    setPayrollOpen(true);
+                  };
+                }}
+              >
+                <Users aria-hidden />
+                {t('payroll.open')}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onSelect={() => {
+                  afterMenu.current = () => setCountOpen(true);
+                }}
+              >
+                <ListChecks aria-hidden />
+                {t('finance.countAction')}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         )}
       </div>
 

@@ -385,7 +385,12 @@ export const id = {
   'finance.countMatch': 'Saldo {wallet} cocok dengan hitungan',
   'finance.countApplied': 'Selisih {wallet} dicatat. Saldo kini sesuai hitungan',
   'finance.lockSale': 'terkunci · batalkan dari Kasir',
-  'finance.opening': 'awal',
+  'finance.eqOpening': 'Awal',
+  'finance.eqIn': 'Masuk',
+  'finance.eqOut': 'Keluar',
+  'finance.eqBalance': 'Saldo',
+  'finance.viewLedger': 'Lihat transaksi',
+  'finance.moreActions': 'Lainnya',
   'finance.branchMove': 'mutasi cabang ini',
   'finance.balanceNow': 'Saldo sekarang',
   // ---------- Keuangan (i18n tahap 5) ----------
@@ -409,9 +414,10 @@ export const id = {
   'finance.income': 'Pemasukan',
   'finance.expense': 'Pengeluaran',
   'finance.netCash': 'Arus Kas Bersih',
-  'finance.capitalLead': 'Arus non-operasional bulan ini:',
-  'finance.capitalTail':
-    '. Sudah masuk saldo wallet, tetapi tidak dihitung dalam pemasukan, pengeluaran, atau arus kas bersih.',
+  'finance.outsideFlow': 'Di luar arus kas bulan ini',
+  'finance.outsideCount': '{n} kategori',
+  'finance.capitalNote':
+    'Sudah masuk saldo wallet, tetapi tidak dihitung dalam pemasukan, pengeluaran, atau arus kas bersih.',
   'finance.ledger': 'Buku Kas',
   'finance.allWallets': 'Semua wallet',
   'finance.tabAll': 'Semua',
@@ -1036,7 +1042,6 @@ export const id = {
   'serviceDetail.lockFailed': 'Kunci layar gagal dibuka',
   // ---------- Wallet per cabang & tunai (0095) ----------
   'pos.changeRuleCash': 'Kembalian selalu diambil dari {wallet} (uang tunai).',
-  'finance.countShort': 'Hitung',
   'finance.branchPlusShared': 'cabang ini + bersama',
   // ---------- Catatan kecil UX (28 Sep 2026) ----------
   'serviceDetail.unpicked': 'Batal diambil',
