@@ -5,7 +5,6 @@ import { AuthSplash } from './AuthSplash';
 import { appChildRoutes } from './appChildRoutes';
 import { RouteError } from './RouteError';
 import { lazyChunk } from '@/lib/lazyChunk';
-import { isTrackHost } from '@/lib/trackHost';
 
 // Route pages and the authenticated shell are code-split. Signed-out visitors
 // do not download AppLayout.
@@ -24,17 +23,6 @@ const trackingElement = (
     <TrackingPage />
   </Suspense>
 );
-
-/**
- * Host lacak (`VITE_TRACK_ORIGIN`, PRD F-04.1, L-83): HANYA halaman lacak. `/<kode>` adalah alamat QR nota;
- * `/t/<kode>` ikut terbuka supaya link lama tetap jalan. Alamat lain (`/`, `/masuk`, ...) dijawab sebagai
- * link tidak aktif (AFD 396), bukan dasbor atau layar masuk.
- */
-const trackHostRoutes = [
-  { path: '/t/:code', errorElement: <RouteError />, element: trackingElement },
-  { path: '/:code', errorElement: <RouteError />, element: trackingElement },
-  { path: '*', errorElement: <RouteError />, element: trackingElement },
-];
 
 const appRoutes = [
   {
@@ -69,4 +57,4 @@ const appRoutes = [
   },
 ];
 
-export const router = createBrowserRouter(isTrackHost() ? trackHostRoutes : appRoutes);
+export const router = createBrowserRouter(appRoutes);

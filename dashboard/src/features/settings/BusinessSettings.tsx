@@ -36,7 +36,7 @@ export function BusinessSettings({ isOwner }: { isOwner: boolean }) {
 const Spinner = () => <LoaderCircle aria-hidden className="animate-spin motion-reduce:animate-none" />;
 
 /**
- * Downscale a picked image to a PNG Blob (max 256 px) without using
+ * Downscale a picked image to a PNG Blob (max 192 px) without using
  * fetch(data:URL) — that call is blocked by CSP connect-src in production.
  * Uses canvas.toBlob() directly instead.
  */
@@ -60,7 +60,9 @@ async function fileToLogoBlob(file: File): Promise<Blob> {
     // Di luar komponen: tak ada hook, jadi bahasa dibaca langsung dari store.
     throw new Error(translate(useSettingsStore.getState().language, 'settingsPage.logoRatio'));
   }
-  const MAX = 256;
+  // 192 = lebar terbesar logo di nota termal (`.logo` max-width 192 titik, receiptStyle.ts); lebih besar
+  // hanya menambah unduhan halaman lacak (F-04.6). Tinggi nota maksimal 128 titik, jadi aman.
+  const MAX = 192;
   const scale = Math.min(1, MAX / Math.max(img.width, img.height));
   const w = Math.round(img.width * scale);
   const h = Math.round(img.height * scale);

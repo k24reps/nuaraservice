@@ -20,15 +20,14 @@ import {
 } from 'lucide-react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { repository, isSupabaseConfigured } from '@/data';
-import { isCloudMode } from '@/stores/demo';
 import { trackPath } from '@/lib/trackHost';
 import {
+  isTrackConfigured,
   trackServiceByCode,
   TrackRateLimitedError,
   type TrackServiceResult,
-} from '@/data/supabase-client';
-import { STATUS_LABELS, historyKindForStaff, partWarranties } from '@/lib/business/services';
+} from '@/data/track-client';
+import { STATUS_LABELS, historyKindForStaff } from '@/lib/business/services';
 import type { ServiceStatus } from '@/data/types';
 import {
   nextStepFor,
@@ -36,8 +35,6 @@ import {
   publicTrackHistory,
   relativeSince,
   routeUrl,
-  trackLinkActive,
-  workshopPoint,
   type TrackHistoryItem,
 } from '@/lib/business/tracking';
 import { waLink, interpolate } from '@/lib/business/notify';
@@ -47,10 +44,9 @@ import { slidingWindowAllow } from '@/lib/rate-limit';
 import { fmtDate, localDateOf, localTimeStr } from '@/lib/time';
 import { WhatsAppIcon } from '@/components/dens/whatsapp-icon';
 import { cn } from '@/lib/utils';
-import { useSessionStore } from '@/stores/session';
 
 /** Normalized tracking result shared by both the cloud-RPC and local paths. */
-interface TrackResult {
+export interface TrackResult {
   orgName: string;
   /** Store contact so the customer knows who/where to reach. No pricing. */
   orgPhone: string;
@@ -135,6 +131,8 @@ const KARTU =
 // Label cetak: huruf sempit kapital kecil.
 const LABEL =
   'block text-[0.78rem] font-extrabold tracking-[0.05em] text-ink-soft uppercase [font-variation-settings:"wdth"_75]';
+/** Website Nuara Service (landing page). Tautan kecil di kaki halaman, bukan aksi utama (L-89). */
+const WEBSITE_URL = 'https://nuaraservice.my.id';
 const HINT = 'text-sm leading-normal text-ink-soft';
 // Tombol aksi di kartu kertas: amber penuh untuk yang utama (chat), garis tinta untuk Rute.
 const AKSI_UTAMA =
@@ -211,14 +209,12 @@ export function TrackingPage() {
   const { code: routeCode } = useParams<{ code?: string }>();
   // Cloud: selalu mode kode. Alamat tanpa kode (mis. `/` atau `/masuk` di host lacak) ditanyakan sebagai
   // kode kosong, dan server menjawabnya seperti kode tak terdaftar (F-04.7, AFD 396).
-  const codeMode = routeCode !== undefined || isCloudMode();
+  const codeMode = routeCode !== undefined || isTrackConfigured;
   const trackCode = codeMode ? normalizeTrackCode(routeCode ?? '') : null;
-  // Tracking is inherently org-scoped (service numbers like FM-0001 repeat
-  // across shops). Prefer the ?org= param from a shared link; if absent (e.g.
-  // an owner opening /track directly while logged in), fall back to the
-  // session org so the lookup still works.
-  const sessionOrgId = useSessionStore((s) => s.org?.id ?? '');
-  const orgId = params.get('org') || sessionOrgId;
+  // Hanya pratinjau lokal (`/dev/lacak`) yang membutuhkan toko dari `?org=`: nomor tiket seperti FM-0001
+  // berulang di setiap toko. Sejak L-89 halaman ini tak lagi membaca sesi login (tak mengunduh kode
+  // aplikasi), jadi tanpa `?org=` mode nomor menjawab "toko tidak diketahui".
+  const orgId = params.get('org') ?? '';
   const initialNo = params.get('no') ?? '';
 
   const [query, setQuery] = useState(codeMode ? (trackCode ?? routeCode ?? '') : initialNo);
@@ -269,7 +265,7 @@ export function TrackingPage() {
   // Mode lokal tak punya server untuk menerjemahkan kode, jadi jawabannya pasti kosong.
   // Kode salah bentuk TETAP ditanyakan: server menjawabnya seperti kode tak terdaftar,
   // dan jawaban itu membawa nomor WA toko untuk tombol Chat WhatsApp (L-77, F-04.7).
-  const codeUnresolvable = codeMode && !isSupabaseConfigured;
+  const codeUnresolvable = codeMode && !isTrackConfigured;
 
   const { data, error, isFetching, isFetched, isError, refetch } = useQuery<TrackResult>({
     queryKey: codeMode ? ['track-code', trackCode ?? routeCode] : ['track', orgId, searchNo],
@@ -278,53 +274,10 @@ export function TrackingPage() {
     retry: (count, err) => !(err instanceof TrackRateLimitedError) && count < 3,
     queryFn: async () => {
       if (codeMode) return fromCloud(await trackServiceByCode(trackCode ?? routeCode ?? ''));
-      // Pratinjau lokal (`/dev/lacak`): baca repository, dibatasi org dari param.
-      repository.setScope(orgId, null);
-      const [org, services, outlets] = await Promise.all([
-        repository.getSingleton('organization'),
-        repository.list('services'),
-        repository.list('outlets'),
-      ]);
-      const svc =
-        services.find((s) => s.serviceNo.toLowerCase() === searchNo.trim().toLowerCase()) ?? null;
-      const orgRec = org as
-        | {
-            name?: string;
-            phone?: string;
-            address?: string;
-            logoDataUrl?: string | null;
-            settings?: { publicNote?: string; privacyNotice?: string };
-          }
-        | null;
-      // Cermin server (0114): tiket di luar masa aktif hanya meninggalkan kontak toko.
-      const inactive = !!svc && !trackLinkActive(svc);
-      const live = svc && !inactive ? svc : null;
-      const point = live ? workshopPoint(outlets, live.outletId) : null;
-      return {
-        orgName: orgRec?.name ?? 'Nuara Service',
-        orgPhone: orgRec?.phone ?? '',
-        orgAddress: inactive ? '' : (orgRec?.address ?? ''),
-        orgLogoUrl: inactive ? null : (orgRec?.logoDataUrl ?? null),
-        orgNote: inactive ? '' : (orgRec?.settings?.publicNote ?? '').trim(),
-        privacyNotice: inactive ? '' : (orgRec?.settings?.privacyNotice ?? '').trim(),
-        orgLat: point?.lat ?? null,
-        orgLng: point?.lng ?? null,
-        inactive,
-        service: live
-          ? {
-              serviceNo: live.serviceNo,
-              device: live.device,
-              category: live.category,
-              status: live.status,
-              accessories: live.accessories ?? '',
-              warrantyServiceUntil: live.warrantyServiceUntil,
-              warrantyPartsUntil: live.warrantyPartsUntil,
-              partWarranties: partWarranties(live.spareparts ?? []),
-              pickedUp: live.pickedUp,
-            }
-          : null,
-        publicHistory: live ? publicTrackHistory(live.history ?? []) : [],
-      };
+      // Pratinjau lokal (`/dev/lacak`): modulnya dimuat hanya di sini, supaya repository dan
+      // penyimpanan lokal tak ikut terunduh oleh pelanggan.
+      const { lookupLocalTrack } = await import('./trackLocal');
+      return lookupLocalTrack(orgId, searchNo);
     },
   });
 
@@ -544,7 +497,14 @@ export function TrackingPage() {
                 <header className="grid grid-cols-[auto_1fr] gap-x-3.5 gap-y-1 border-b-2 border-ink pb-3.5">
                   <span className="grid size-14 place-items-center overflow-hidden rounded-md bg-ink text-paper">
                     {orgLogoUrl ? (
-                      <img src={orgLogoUrl} alt="" className="size-full object-cover" />
+                      <img
+                        src={orgLogoUrl}
+                        alt=""
+                        width={56}
+                        height={56}
+                        decoding="async"
+                        className="size-full object-cover"
+                      />
                     ) : (
                       <Wrench className="size-6" aria-hidden />
                     )}
@@ -813,8 +773,20 @@ export function TrackingPage() {
           </>
         )}
 
-        <footer className="pt-2 text-center text-sm font-black tracking-[0.18em] text-on-counter-soft uppercase [font-variation-settings:'wdth'_118]">
-          {t('tracking.poweredBy')}
+        <footer className="flex flex-col items-center pt-2 text-center">
+          <p className="text-sm font-black tracking-[0.18em] text-on-counter-soft uppercase [font-variation-settings:'wdth'_118]">
+            {t('tracking.poweredBy')}
+          </p>
+          {/* Kode lacak ada di alamat halaman ini: referrerPolicy="origin" menjamin hanya host yang terkirim. */}
+          <a
+            href={WEBSITE_URL}
+            target="_blank"
+            rel="noopener"
+            referrerPolicy="origin"
+            className="inline-flex min-h-11 items-center rounded-md px-2 text-sm font-semibold text-on-counter-soft underline underline-offset-4 outline-none hover:text-on-counter focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-amber"
+          >
+            {t('tracking.website')}
+          </a>
         </footer>
       </main>
     </div>

@@ -1,7 +1,6 @@
 import { create } from 'zustand';
 import { toast } from './toast';
 import { authIntentHref } from '@/features/auth/auth-intent';
-import { trackEvent } from '@/lib/analytics';
 import { isSupabaseConfigured } from '@/data/supabase-client';
 import { translate, type TranslationKey } from '@/i18n';
 import { useSettingsStore } from './settings';
@@ -64,7 +63,6 @@ export function demoGuard(message: TranslationKey | { text: string } = 'demo.def
 
 /** Leave the demo and open the real signup (breaks out of the iframe if embedded). */
 export function exitDemoToSignup(): void {
-  trackEvent('demo_signup_clicked', { location: 'demo_chrome' });
   const top = window.top ?? window;
   top.location.href = authIntentHref({ mode: 'signup', source: 'demo' });
 }

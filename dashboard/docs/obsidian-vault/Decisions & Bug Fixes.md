@@ -13,6 +13,22 @@ Catatan keputusan desain penting + bug nyata yang ditemukan saat verifikasi.
 
 ## Keputusan desain
 
+### Halaman lacak dipisah dari dashboard (L-89, F-04.6, 10 Des 2026)
+
+PageSpeed mobile (Slow 4G) mencatat LCP 3,6 dtk di halaman lacak; target PRD F-04.6 < 2 dtk. Penyebab yang terukur: pelanggan mengunduh dashboard (sesi login, supabase-js ±50 kB, router aplikasi) hanya untuk membuka satu halaman, dan pertanyaan ke server baru dimulai setelah semua itu selesai dimuat.
+
+- **`main.tsx` hanya pemilih.** Ia memanggil `prefetchTrack` (pertanyaan ke server dimulai di sini, selagi kode halaman masih diunduh) lalu memuat `trackMain.tsx` (host lacak) atau `appMain.tsx` (dashboard, isi `main.tsx` lama). Pembantu preload Vite dipisah ke chunk `preload-helper` di `vite.config.ts`; tanpa itu ia ikut ke `router-vendor` dan titik masuk menunggu ±100 kB react + router.
+- **Dua `import()` di cabang if/else harus berbeda bentuk.** Pengecil kode melebur `if (a) import(X) else import(Y)` bentuk sama menjadi satu pemanggilan dengan SATU daftar preload (milik yang kedua), sehingga host lacak diam-diam ikut mengunduh Supabase dan seluruh dashboard. Cabang lacak memakai `.then(m => m.mount())`, cabang dashboard `await`. Diperiksa lewat isi `dist/assets/index-*.js` (dua daftar `__vite__mapDeps` terpisah) dan `trackEntry.test.ts`.
+- **`data/track-client.ts`: RPC `track_service_by_code` lewat `fetch`, bukan supabase-js.** Hanya impor tanpa dependensi berat (`serverMessage`, `trackCode`). Jawaban yang diminta lebih awal dipakai satu kali oleh pemanggil pertama dengan kode yang sama; coba lagi atau kode lain bertanya ke server lagi. `trackLookupCode` mencerminkan rute `TrackingPage` (`/t/<kode>` di host mana pun, `/<kode>` di host lacak, alamat lain = kode kosong).
+- **`TrackingPage` tak membaca sesi login, repository, atau demo store.** Mode nomor (hanya pratinjau `/dev/lacak`) pindah ke `trackLocal.ts` lewat `import()` dan memerlukan `?org=`; pratinjau memberinya sendiri setelah seed.
+- **Vercel Analytics dibuang** (`<Analytics />`, `lib/analytics.ts`, paket). Sumber galat konsol `/_vercel/insights/script.js` karena fitur itu tak aktif di Vercel, dan tak ada yang membaca angkanya. Google Analytics 4 tidak cocok untuk halaman lacak: kode lacak ada di alamat halaman, skrip ±50 kB, cookie. Bila perlu, pasang di landing page (pekerjaan terpisah).
+- **Logo toko** diperkecil saat diunggah ke maksimal 192 px (dulu 256), sama dengan lebar logo di nota termal (`.logo` 192 titik); 128 px membuat logo lebar buram di kertas. `<img>` di halaman lacak diberi `width`/`height`.
+- **Tautan "Kunjungi nuaraservice.my.id"** di kaki halaman lacak: tab baru, `rel="noopener"`, `referrerPolicy="origin"` supaya kode lacak (ada di alamat) tak ikut sebagai referrer. Nilai SEO-nya hampir nol karena halaman lacak `noindex`; gunanya jalan bagi pelanggan.
+- **Angka.** Graf chunk produksi: halaman lacak ±207 -> ±181 kB JS gzip, tanpa supabase-vendor. Pembanding lokal di mesin ini (throttling 1,6 Mbps / 150 ms / CPU 4x, API tiruan 500 md, tanpa kompresi, median 5): LCP 3.288 -> 2.280 md, transfer 390 -> 324 kB. Bukan PageSpeed; L-89 baru selesai setelah Pemilik mengukur ulang.
+- **Sisa yang terukur tapi tidak dikerjakan:** kamus bahasa Indonesia penuh (±33 kB gzip, chunk `settings`) dan `react-router` (±30 kB) masih ikut termuat di halaman lacak. Lihat Catatan L-89 di IPD.
+
+#decision #performance #tracking #l-89
+
 ### Tampilan Karyawan: Beranda dipertahankan, Nilai Tiket Lunas disembunyikan (L-45, L-88, 10 Des 2026)
 Uji peran Karyawan di `/demo` (Rizal) menemukan dua hal yang tidak diatur PRD, keduanya diputuskan Pemilik 10 Des 2026 (P34.1, P34.2).
 

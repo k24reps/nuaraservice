@@ -2221,6 +2221,7 @@ export const id = {
   'tracking.contact': 'Kontak Toko',
   'tracking.shopNote': 'Catatan Toko',
   'tracking.poweredBy': 'Nuara Service',
+  'tracking.website': 'Kunjungi nuaraservice.my.id',
   'tracking.next.pickedUp': 'Unit sudah diambil dari toko. Tidak ada lagi yang perlu kamu lakukan.',
   'tracking.next.returned': 'Unit sudah dikembalikan dari toko. Tidak ada lagi yang perlu kamu lakukan.',
   'tracking.next.ready': 'Perbaikan sudah selesai. Unit siap diambil di toko pada jam operasional. Tunjukkan nomor servis ini saat pengambilan.',

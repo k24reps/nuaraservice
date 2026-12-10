@@ -14,7 +14,7 @@ Versi 0.2 (Next.js + Drizzle, dibangun dari nol) dibatalkan 2026-11-21 (wawancar
 | Database | Proyek Supabase milik Nuara, region Singapura; migrasi `dashboard/supabase/migrations/` 0001 s.d. 0118 | - | 0105 khusus Nuara: satu toko, tanpa saldo unit (P13.5). 0106 sampai 0117: Fase C (L-71b sampai L-81). 0118: perbaikan hasil audit (L-83). |
 | Auth | Supabase Auth email + password; staf bergabung lewat undangan email Pemilik. Login PIN karyawan hanya ada di mode lokal tanpa Supabase dan tidak dipakai di Nuara (mode cloud) | - | Bawaan FixMaster. Diputuskan 2026-11-26 (P18.6): tetap email dan undangan, bukan username tanpa email seperti PRD awal. |
 | Hosting | Vercel paket Hobby, proyek kedua, Root Directory `dashboard/` | - | Sudah dipakai landing page; risiko Hobby di bagian 9. |
-| Pihak ketiga | Supabase Realtime (`postgres_changes`), WhatsApp `wa.me`, Sentry (opsional, aktif bila DSN diisi), Vercel Web Analytics, Resend untuk email backup (opsional) | - | Semua punya paket gratis; tanpa API WhatsApp berbayar. |
+| Pihak ketiga | Supabase Realtime (`postgres_changes`), WhatsApp `wa.me`, Sentry (opsional, aktif bila DSN diisi), Resend untuk email backup (opsional) | - | Semua punya paket gratis; tanpa API WhatsApp berbayar. |
 
 Runtime: Node 22 (CI) dan npm. PWA: `public/manifest.webmanifest` + `public/sw.js` (cache app shell, tanpa cache data).
 

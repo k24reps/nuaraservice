@@ -20,9 +20,6 @@ import { useSessionStore, resolveCreateOutlet, mustPickOutlet } from '@/stores/s
 import { useCollection } from '@/hooks/useCollection';
 import { useCustomerSearch } from '@/hooks/useCustomerSearch';
 import { useResetOnOpen } from '@/hooks/useResetOnOpen';
-import { isSupabaseConfigured } from '@/data/supabase-client';
-import { trackEvent } from '@/lib/analytics';
-import { useDemoStore } from '@/stores/demo';
 import type { Service, Customer, Employee, ScreenLockKind } from '@/data/types';
 import type { TranslationKey } from '@/i18n';
 import { saveScreenLock } from '@/data/serviceSecret';
@@ -537,11 +534,6 @@ export function ServiceModal({
           } catch (e) {
             toast.error(e instanceof Error ? e.message : t('serviceForm.lockFailed'));
           }
-        }
-        if (services.length === 0 && !useDemoStore.getState().isDemo) {
-          trackEvent('first_service_created', {
-            workspace_mode: isSupabaseConfigured ? 'cloud' : 'local',
-          });
         }
         logActivity({
           action: 'service.create',

@@ -123,7 +123,7 @@ describe('Halaman lacak: isi publik, Rute, privasi, link tidak aktif (L-77)', ()
     expect(pageTsx).toContain("t('tracking.inactive')");
     expect(pageTsx).toContain("t('tracking.inactiveHint')");
     expect(pageTsx).toContain("t('tracking.inactiveWa')");
-    expect(pageTsx).toContain('const codeUnresolvable = codeMode && !isSupabaseConfigured;');
+    expect(pageTsx).toContain('const codeUnresolvable = codeMode && !isTrackConfigured;');
     expect(pageTsx).not.toContain("t('tracking.notFoundCode')");
     expect(id).not.toHaveProperty(['tracking.notFoundCode']);
     expect(id['tracking.inactive']).toBe('Link ini tidak ditemukan atau sudah tidak aktif.');
