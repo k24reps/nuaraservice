@@ -2183,6 +2183,7 @@ export const en: Dictionary = {
   'tracking.contact': 'Shop Contact',
   'tracking.shopNote': 'Shop Note',
   'tracking.poweredBy': 'Nuara Service',
+  'tracking.website': 'Visit nuaraservice.my.id',
   'tracking.next.pickedUp': 'The device has been picked up from the shop. There is nothing more you need to do.',
   'tracking.next.returned': 'The device has been returned by the shop. There is nothing more you need to do.',
   'tracking.next.ready': 'The repair is finished. The device is ready for pickup at the shop during opening hours. Show this service number when you collect it.',

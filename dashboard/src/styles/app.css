@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Pintu masuk CSS Nuara Dashboard (diimpor main.tsx).
+   Pintu masuk CSS Nuara Dashboard (diimpor appMain.tsx dan trackMain.tsx).
 
    Tailwind + dens-ui adalah satu-satunya sistem gaya (L-69: CSS FixMaster,
    tokens.css dan global.css, sudah dicabut). Urutan cascade layer, dari

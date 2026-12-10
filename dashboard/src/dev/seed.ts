@@ -3,7 +3,7 @@
  * Playwright (and manual testing) can populate a realistic workspace and
  * land on the authenticated app without clicking through the wizard.
  *
- * NOT bundled in production (guarded by import.meta.env.DEV in main.tsx).
+ * NOT bundled in production (guarded by import.meta.env.DEV in appMain.tsx).
  *
  * Scope of this dataset: a SMALL but complete snapshot of the CURRENT month —
  * tickets, sales and cash spread over its days (28 Sep 2026; dulu semuanya

@@ -12,7 +12,6 @@ import { derivePrefix } from '@/lib/id';
 import { isSupabaseConfigured } from '@/data/supabase-client';
 import { useSessionStore } from '@/stores/session';
 import { toast } from '@/stores/toast';
-import { trackEvent } from '@/lib/analytics';
 import { useT, type TranslationKey } from '@/i18n';
 import { interpolate } from '@/lib/business/notify';
 import {
@@ -114,7 +113,6 @@ export function Wizard({ onComplete }: WizardProps) {
     setBusy(true);
     try {
       const { org, owner } = await commitWizard(data);
-      trackEvent('activation_completed', { workspace_mode: isCloud ? 'cloud' : 'local' });
       toast.success(t('onboarding.created'));
       onComplete(org.id, owner.id);
     } catch {

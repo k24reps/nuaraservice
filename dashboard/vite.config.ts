@@ -23,6 +23,10 @@ export default defineConfig({
         // they cache independently of app code and shrink the entry bundle.
         // Function form (Vite 8 / Rolldown types manualChunks as a function).
         manualChunks(id: string) {
+          // Pembantu preload `import()` Vite. Tanpa ini ia ikut ke router-vendor, sehingga titik masuk
+          // (main.tsx) baru berjalan setelah ±100 kB react + router terunduh, padahal tugasnya cuma
+          // memulai pertanyaan ke server dan memilih halaman (L-89).
+          if (id.includes('vite/preload-helper')) return 'preload-helper';
           if (!id.includes('node_modules')) return undefined;
           if (id.includes('@supabase')) return 'supabase-vendor';
           // react-router dipisah: react-vendor sendirian 601,8 kB melewati

@@ -1,12 +1,10 @@
 import { Suspense } from 'react';
 import { lazyChunk } from '@/lib/lazyChunk';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Analytics } from '@vercel/analytics/react';
 import { RouterProvider } from 'react-router-dom';
 import { router } from './app/router';
 import { AppToaster } from './components/layout/AppToaster';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { sanitizeAnalyticsEvent } from './lib/analytics';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -74,7 +72,6 @@ export function App() {
           <RouterProvider router={router} />
         )}
         <AppToaster />
-        <Analytics beforeSend={sanitizeAnalyticsEvent} />
       </QueryClientProvider>
     </ErrorBoundary>
   );

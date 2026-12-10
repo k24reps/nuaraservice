@@ -1,6 +1,6 @@
 # PRD (Product Requirements Document) - Nuara Dashboard
 
-> Versi: 0.7 | Diperbarui: 2026-12-10 | Status: Draft
+> Versi: 0.8 | Diperbarui: 2026-12-10 | Status: Draft
 
 > [!note] Sejak 2026-11-21 (wawancara P13)
 > Dasar kode Nuara Dashboard adalah salinan FixMaster (TRD 1). Dokumen ini tetap acuan fitur dan istilah. Perilaku aplikasi yang berbeda dari PRD dicatat di IPD bagian "Daftar Selisih" dan diputuskan Pemilik per butir; sampai diputuskan, aplikasi berperilaku seperti FixMaster.
@@ -139,6 +139,7 @@ Prioritas: P0 = wajib rilis, P1 = sebaiknya ada, P2 = jika sempat. Karena rilis 
 - F-04.6 Halaman termuat < 2 detik di koneksi 4G.
 - F-04.7 Kasus gagal: kode salah atau link kedaluwarsa menampilkan pesan link tidak aktif + tombol chat WA Nuara (teks di AFD F-04).
 - F-04.8 Tiket Dibatalkan atau Dikembalikan: riwayat menampilkan tahap Dibatalkan dan Dikembalikan (cap "Sudah Dikembalikan"); alasan batal, biaya cek, dan jumlah DP yang dikembalikan tidak tampil.
+- F-04.9 Kaki halaman lacak memuat tautan kecil ke website Nuara (nuaraservice.my.id), dibuka di tab baru, tanpa mengirim alamat halaman (kode lacak) sebagai referrer (P35.1). Tampil juga di halaman link tidak aktif.
 
 **F-05 Kabar status ke WA**
 - F-05.1 Admin/Pemilik menekan tombol yang membuka WhatsApp (wa.me) ke nomor pelanggan dengan pesan terisi dari template, lalu menekan kirim di WhatsApp workshop. Tanpa API berbayar. Teknisi tidak melihat nomor WA pelanggan.

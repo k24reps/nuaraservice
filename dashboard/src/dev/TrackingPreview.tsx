@@ -45,17 +45,18 @@ export function TrackingPreview() {
   const rahasia = q.get('rahasia') === '1';
   const [ready, setReady] = useState(false);
 
-  const router = useMemo(
-    () =>
-      createMemoryRouter(
-        [
-          { path: '/track', element: <TrackingPage /> },
-          { path: '/t/:code', element: <TrackingPage /> },
-        ],
-        { initialEntries: [kode ? `/t/${kode}` : `/track?no=${no}`] },
-      ),
-    [kode, no],
-  );
+  // TrackingPage tak lagi membaca sesi login (L-89), jadi toko contoh dikirim lewat `?org=`, seperti link
+  // bersama. Dibaca saat `ready`: sesi baru terisi setelah seed selesai.
+  const router = useMemo(() => {
+    const org = ready ? (useSessionStore.getState().org?.id ?? '') : '';
+    return createMemoryRouter(
+      [
+        { path: '/track', element: <TrackingPage /> },
+        { path: '/t/:code', element: <TrackingPage /> },
+      ],
+      { initialEntries: [kode ? `/t/${kode}` : `/track?no=${no}&org=${org}`] },
+    );
+  }, [kode, no, ready]);
 
   useEffect(() => {
     let cancelled = false;
