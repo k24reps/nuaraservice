@@ -182,9 +182,14 @@ describe('pesan serah kurang bayar (L-93, P39)', () => {
   it('tab kurang bayar hanya untuk unit yang diserahkan dengan sisa; "Diambil" (lunas) disembunyikan darinya', () => {
     const handed = visibleWaTemplateKeys(keys, false, true);
     expect(handed).toContain('diambil_kurang');
-    expect(handed).not.toContain('diambil');
+    // Unit sudah dibawa: pesan "lunas" dan "siap diambil" tak boleh ditawarkan (P39.4).
+    for (const k of ['diambil', 'selesai', 'pengingat_ambil']) expect(handed, k).not.toContain(k);
+    // Yang tetap: kabar lain yang masih masuk akal sesudah serah.
+    for (const k of ['diterima', 'konfirmasi', 'tunggu', 'batal']) expect(handed, k).toContain(k);
     const normal = visibleWaTemplateKeys(keys, false, false);
     expect(normal).toContain('diambil');
+    expect(normal).toContain('selesai');
+    expect(normal).toContain('pengingat_ambil');
     expect(normal).not.toContain('diambil_kurang');
   });
 

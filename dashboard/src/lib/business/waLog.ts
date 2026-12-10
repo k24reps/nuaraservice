@@ -38,8 +38,9 @@ export function linkUnsentCount(open: readonly Parameters<typeof isLinkUnsent>[0
 
 /**
  * Template yang ditawarkan di dialog WhatsApp. "Minta ulasan" hanya bila link ulasan Google sudah
- * diisi (PRD F-05.3). Unit yang diserahkan dengan sisa tagihan (`handedUnpaid`, L-93) tidak ditawari
- * "Diambil" (menyatakan lunas) dan sebaliknya hanya ia yang ditawari "Diambil, kurang bayar".
+ * diisi (PRD F-05.3). Unit yang diserahkan dengan sisa tagihan (`handedUnpaid`, L-93, P39.4) tidak ditawari
+ * "Diambil" (menyatakan lunas), "Selesai" dan "Ingatkan Ambil" (berbunyi siap diambil, padahal unit sudah
+ * dibawa); hanya ia yang ditawari "Diambil, kurang bayar".
  */
 export function visibleWaTemplateKeys<K extends string>(
   keys: readonly K[],
@@ -48,7 +49,7 @@ export function visibleWaTemplateKeys<K extends string>(
 ): K[] {
   return keys.filter((k) => {
     if (k === 'ulasan') return hasReviewLink;
-    if (k === 'diambil') return !handedUnpaid;
+    if (k === 'diambil' || k === 'selesai' || k === 'pengingat_ambil') return !handedUnpaid;
     if (k === 'diambil_kurang') return handedUnpaid;
     return true;
   });
