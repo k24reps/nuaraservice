@@ -39,7 +39,7 @@ import { cn } from '@/lib/utils';
 import { useCollection } from '@/hooks/useCollection';
 import { useCollectionRange, rangeForTimestamp } from '@/hooks/useCollectionRange';
 import { fmtRp, fmtPercent } from '@/lib/format';
-import { localDateStr, localDateOf, fmtDate, fmtDateRange, isInRange } from '@/lib/time';
+import { localDateStr, localDateOf, fmtDate, isInRange } from '@/lib/time';
 import { isCapitalFlow, summarize } from '@/lib/business/finance';
 import {
   trendSeries,
@@ -92,6 +92,7 @@ import { printReport } from './printReport';
 import type { TermId } from '@/features/glossary/terms';
 import { useT, type TranslationKey } from '@/i18n';
 import { interpolate } from '@/lib/business/notify';
+import { netVerdict } from './netVerdict';
 
 function monthRange() {
   const now = new Date();
@@ -298,35 +299,10 @@ export function ReportsPage() {
     comparison.previous.expense === 0 &&
     comparison.previous.net === 0;
 
-  // Kalimat vonis + sumbernya. Aturannya sengaja konservatif: ia hanya berani
-  // menyebut "lebih baik / lebih buruk" kalau ADA dasar pembanding. Tanpa itu
-  // ia menyebutkan laba apa adanya dan mengaku tidak bisa membandingkan —
-  // lebih berguna daripada kalimat percaya diri yang dikarang.
-  const verdict = useMemo(() => {
-    if (!rangeValid) {
-      return { headline: t('reports.rangeInvalid'), source: t('reports.rangeFix') };
-    }
-    const net = fmtRp(summary.net);
-    const src = `${fmtRp(summary.income)} − ${fmtRp(summary.expense)} = ${net}`;
-    if (noBaseline) {
-      return {
-        headline: interpolate(t('reports.netHeadline'), { net }),
-        source: `${src} · ${t('reports.noBaseline')}`,
-      };
-    }
-    const d = comparison.netDelta;
-    if (d === null || !Number.isFinite(d)) {
-      return { headline: interpolate(t('reports.netHeadline'), { net }), source: src };
-    }
-    const arah = d >= 0 ? t('reports.better') : t('reports.worse');
-    return {
-      headline: interpolate(t('reports.netVsPrev'), { net, dir: arah, pct: fmtPercent(Math.abs(d)) }),
-      source: `${src} · ${interpolate(t('reports.prevPeriod'), {
-        range: fmtDateRange(prevFrom, prevTo),
-        amount: fmtRp(comparison.previous.net),
-      })}`,
-    };
-  }, [rangeValid, summary, noBaseline, comparison, prevFrom, prevTo, t]);
+  const verdict = useMemo(
+    () => netVerdict({ rangeValid, summary, noBaseline, comparison, prevFrom, prevTo }, t),
+    [rangeValid, summary, noBaseline, comparison, prevFrom, prevTo, t],
+  );
 
   const salesTotal = fSales.reduce((sum, s) => sum + s.total, 0);
   // Keuangan menampilkan satu bulan: tautan membuka bulan terakhir periode.
@@ -706,6 +682,7 @@ export function ReportsPage() {
         </span>
         <p className="mt-2 text-xl leading-snug font-semibold tabular-nums @max-[721px]/laporan:text-lg">{verdict.headline}</p>
         <p className="mt-1.5 text-xs tabular-nums text-primary-foreground/80">{verdict.source}</p>
+        {verdict.note && <p className="mt-0.5 text-xs text-primary-foreground/80">{verdict.note}</p>}
       </div>
 
       <div className="grid grid-cols-4 gap-3 @max-[871px]/laporan:grid-cols-2 @max-[871px]/laporan:[&>:last-child:nth-child(odd)]:col-span-full">
@@ -1916,7 +1893,7 @@ function Metric({
   icon: ReactNode;
   tone: keyof typeof METRIC_TONE;
   /** Tanpa periode pembanding, delta `null` dan kartu diam: kalimat vonis di
-   *  atasnya sudah mengatakan "tidak ada data periode lalu" sekali. Dulu tiap
+   *  atasnya sudah mengatakan "belum ada periode sebelumnya" sekali. Dulu tiap
    *  kartu mengulanginya, tiga kali, dan membungkus empat baris di 1097px. */
   delta?: number | null;
   deltaInverse?: boolean;

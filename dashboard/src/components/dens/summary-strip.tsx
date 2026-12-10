@@ -18,6 +18,8 @@ export interface SummaryItem {
   label: string
   /** Label pendek untuk ponsel, tempat empat sel berbagi satu baris. */
   short?: string
+  /** Penjelasan arti angka, tampil sebagai tooltip sel (hanya tambahan: label harus sudah terbaca sendiri). */
+  hint?: string
   value: ReactNode
   /** Titik warna di samping angka. Kosongkan bila angkanya tidak menuntut perhatian. */
   tone?: SummaryTone
@@ -42,7 +44,8 @@ const TONE_DOT: Record<SummaryTone, string> = {
 const cellClass = (r: SummaryItem) =>
   cn(
     "-mb-px -mr-px flex min-w-0 flex-col gap-1 border-b border-r border-border/70 px-4 py-3 text-left",
-    "phone:flex-[1_1_4rem] phone:px-2 phone:py-2",
+    // justify-between: bila satu label patah dua baris di layar sempit, angkanya tetap sejajar di dasar sel.
+    "phone:flex-[1_1_4rem] phone:justify-between phone:px-2 phone:py-2",
     r.wide && "col-span-2 phone:basis-full",
     r.hideOnPhone && "phone:hidden",
   )
@@ -82,6 +85,7 @@ function SummaryStrip({ items, label, className }: { items: SummaryItem[]; label
             <button
               key={r.label}
               type="button"
+              title={r.hint}
               aria-pressed={!!r.pressed}
               onClick={r.onSelect}
               className={cn(
@@ -97,7 +101,7 @@ function SummaryStrip({ items, label, className }: { items: SummaryItem[]; label
               </span>
             </button>
           ) : (
-            <div key={r.label} className={cellClass(r)}>
+            <div key={r.label} title={r.hint} className={cellClass(r)}>
               <span className={labelClass}>
                 <Label r={r} />
               </span>
@@ -113,7 +117,7 @@ function SummaryStrip({ items, label, className }: { items: SummaryItem[]; label
   return (
     <dl data-slot="summary-strip" className={cn(stripClass, "m-0", className)} aria-label={label}>
       {items.map((r) => (
-        <div key={r.label} className={cellClass(r)}>
+        <div key={r.label} title={r.hint} className={cellClass(r)}>
           <dt className={labelClass}>
             <Label r={r} />
           </dt>

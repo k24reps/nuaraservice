@@ -195,7 +195,7 @@ export interface ReportDocData {
   from: string;
   to: string;
   scopeLabel: string;
-  verdict: { headline: string; source: string };
+  verdict: { headline: string; source: string; note?: string };
   summary: { income: number; expense: number; net: number };
   comparison: PeriodComparison;
   noBaseline: boolean;
@@ -348,7 +348,9 @@ function buildBody(d: ReportDocData): string {
 
   const verdict = `<div class="verdict">
     <div class="line">${esc(d.verdict.headline)}</div>
-    <div class="src num">${esc(d.verdict.source)}</div>
+    <div class="src num">${esc(d.verdict.source)}</div>${
+      d.verdict.note ? `\n    <div class="src">${esc(d.verdict.note)}</div>` : ''
+    }
   </div>`;
 
   const kpis = `<div class="kpis">

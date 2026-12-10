@@ -83,6 +83,21 @@ describe('reportDocHtml', () => {
     expect(html).toContain('Ana');
   });
 
+  it('catatan pembanding vonis dicetak di baris sendiri, terpisah dari hitungannya (L-95)', () => {
+    const verdict = {
+      headline: 'Arus kas bersih Rp 1.600.000.',
+      source: 'Pemasukan Rp 6.450.000 − Pengeluaran Rp 4.850.000 = Rp 1.600.000',
+      note: 'Belum ada periode sebelumnya untuk dibandingkan.',
+    };
+    const html = doc({ verdict });
+    expect(html).toContain('<div class="src num">Pemasukan Rp 6.450.000 − Pengeluaran Rp 4.850.000 = Rp 1.600.000</div>');
+    expect(html).toContain('<div class="src">Belum ada periode sebelumnya untuk dibandingkan.</div>');
+    // Tanpa catatan, baris itu tidak ada (tak ada baris kosong di kertas).
+    const bare = doc({ verdict: { headline: verdict.headline, source: verdict.source } });
+    expect(bare).not.toContain('Belum ada periode sebelumnya');
+    expect(bare.match(/<div class="src/g)).toHaveLength(1);
+  });
+
   it('target hanya dicetak untuk periode satu bulan kalender', () => {
     expect(doc({ target: { revenue: 10_000_000, serviceCount: 20, pace: null } })).not.toContain('Target Bulan Ini');
   });
@@ -108,7 +123,7 @@ describe('reportDocHtml', () => {
     );
     const html = doc({ breakEven, running: true });
     expect(html).toContain('Laba Rugi');
-    expect(html).toContain('Kurang untuk impas');
+    expect(html).toContain('Kurang untuk menutup beban operasional');
     expect(html).not.toContain('Rugi usaha');
     expect(doc({ breakEven, running: false })).toContain('Rugi usaha');
   });
