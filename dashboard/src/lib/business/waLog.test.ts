@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  WA_OFFER_AFTER_HANDOVER,
+  defaultWaTemplate,
   isLinkUnsent,
   linkUnsentCount,
   visibleWaTemplateKeys,
@@ -7,7 +9,14 @@ import {
   waOfferAfterStatus,
   waSentEntry,
 } from './waLog';
-import { DEFAULT_WA_TEMPLATES, WA_TEMPLATE_LABELS, WA_TEMPLATE_VARS, resolveWaTemplates, serviceVars } from './notify';
+import {
+  DEFAULT_WA_TEMPLATES,
+  WA_TEMPLATE_LABELS,
+  WA_TEMPLATE_VARS,
+  resolveWaTemplates,
+  serviceVars,
+  withoutTrackLine,
+} from './notify';
 import type { Organization, Service } from '@/data/types';
 
 const NOW = '2026-12-01T10:00:00.000Z';
@@ -76,8 +85,8 @@ describe('pesan minta ulasan Google (F-05.3, L-76, P26.2)', () => {
   it('tab "Minta ulasan" hanya bila link ulasan diisi', () => {
     expect(visibleWaTemplateKeys(keys, true)).toContain('ulasan');
     expect(visibleWaTemplateKeys(keys, false)).not.toContain('ulasan');
-    // Yang lain tetap utuh: tujuh template lama.
-    expect(visibleWaTemplateKeys(keys, false)).toEqual(keys.filter((k) => k !== 'ulasan'));
+    // Yang lain tetap utuh: tujuh template lama (tanpa template kurang bayar, L-93).
+    expect(visibleWaTemplateKeys(keys, false)).toEqual(keys.filter((k) => k !== 'ulasan' && k !== 'diambil_kurang'));
     expect(visibleWaTemplateKeys(keys, false)).toHaveLength(7);
   });
 
@@ -88,7 +97,9 @@ describe('pesan minta ulasan Google (F-05.3, L-76, P26.2)', () => {
   });
 
   it('ulasan ada di urutan tab setelah Diambil dan di daftar variabel', () => {
-    expect(keys.indexOf('ulasan')).toBe(keys.indexOf('diambil') + 1);
+    // Urutan tab yang terlihat (tiket biasa): kunci kurang bayar tersembunyi, jadi Ulasan tepat sesudah Diambil.
+    const tabs = visibleWaTemplateKeys(keys, true);
+    expect(tabs.indexOf('ulasan')).toBe(tabs.indexOf('diambil') + 1);
     expect(WA_TEMPLATE_VARS).toContain('link_ulasan');
     expect(WA_TEMPLATE_LABELS.ulasan).toBe('Minta ulasan');
   });
@@ -150,5 +161,74 @@ describe('tawaran WhatsApp sesudah Tandai diambil (L-85)', () => {
     expect(waOfferAfterPickup({ nowPicked: false, returning: false })).toBeNull();
     expect(waOfferAfterPickup({ nowPicked: true, returning: true })).toBeNull();
     expect(waOfferAfterPickup({ nowPicked: false, returning: true })).toBeNull();
+  });
+});
+
+describe('pesan serah kurang bayar (L-93, P39)', () => {
+  const keys = Object.keys(DEFAULT_WA_TEMPLATES);
+  const org = { name: 'Nuara Service' } as unknown as Organization;
+  // Kasus Pemilik: Andi Pratama mengambil Oppo Reno 8 (FM-0007), tagihan Rp 350.000, belum bayar.
+  const andi = {
+    customerName: 'Andi Pratama',
+    serviceNo: 'FM-0007',
+    device: 'Oppo Reno 8',
+    status: 'selesai',
+    pickedUp: true,
+    finalCost: 350000,
+    downPayment: 0,
+    estimateCost: 0,
+  } as Service;
+
+  it('tab kurang bayar hanya untuk unit yang diserahkan dengan sisa; "Diambil" (lunas) disembunyikan darinya', () => {
+    const handed = visibleWaTemplateKeys(keys, false, true);
+    expect(handed).toContain('diambil_kurang');
+    expect(handed).not.toContain('diambil');
+    const normal = visibleWaTemplateKeys(keys, false, false);
+    expect(normal).toContain('diambil');
+    expect(normal).not.toContain('diambil_kurang');
+  });
+
+  it('bunyi pesan untuk Andi: sisa, toko, tautan; tanpa lunas, garansi, tenggat, denda', () => {
+    const out = Object.entries({ ...serviceVars(andi, org), tautan: 'https://app.nuaraservice.my.id/t/abc' }).reduce(
+      (acc, [k, v]) => acc.split(`{${k}}`).join(v),
+      DEFAULT_WA_TEMPLATES.diambil_kurang,
+    );
+    expect(out).toContain('https://app.nuaraservice.my.id/t/abc');
+    expect(out).toContain('Halo Andi Pratama');
+    expect(out).toContain('*Oppo Reno 8*');
+    expect(out).toContain('*FM-0007*');
+    expect(out).toMatch(/Sisa tagihan \*Rp\s?350\.000\*/);
+    expect(out).toContain('*Nuara Service*');
+    expect(out).not.toMatch(/\{\w+\}/);
+    expect(out).not.toMatch(/lunas|garansi|tenggat|denda|batas/i);
+  });
+
+  it('tanpa kode lacak, baris tautan dibuang utuh: tak ada "Riwayat servis dapat dilihat di:" menggantung', () => {
+    const out = withoutTrackLine(DEFAULT_WA_TEMPLATES.diambil_kurang);
+    expect(out).not.toContain('Riwayat servis');
+    expect(out).not.toContain('{tautan}');
+  });
+
+  it('sisa memperhitungkan DP dan diskon', () => {
+    expect(serviceVars({ ...andi, downPayment: 100000 }, org).sisa).toMatch(/250\.000/);
+    expect(serviceVars({ ...andi, discount: 50000 } as Service, org).sisa).toMatch(/300\.000/);
+  });
+
+  it('dialog terbuka di pesan kurang bayar untuk tiket kurang bayar, "Selesai" untuk yang lain', () => {
+    expect(defaultWaTemplate(andi)).toBe('diambil_kurang');
+    expect(defaultWaTemplate({ ...andi, downPayment: 350000 })).toBe('selesai');
+    expect(defaultWaTemplate({ ...andi, pickedUp: false })).toBe('selesai');
+  });
+
+  it('tawaran sesudah serah kurang bayar adalah template yang ada; kasus lunas tetap "Diambil"', () => {
+    expect(WA_OFFER_AFTER_HANDOVER).toBe('diambil_kurang');
+    expect(WA_OFFER_AFTER_HANDOVER in DEFAULT_WA_TEMPLATES).toBe(true);
+    expect(waOfferAfterPickup({ nowPicked: true, returning: false })).toBe('diambil');
+  });
+
+  it('catatan pengiriman memakai labelnya sendiri', () => {
+    expect(WA_TEMPLATE_LABELS.diambil_kurang).toBe('Diambil, kurang bayar');
+    expect(WA_TEMPLATE_VARS).toContain('sisa');
+    expect(keys.indexOf('diambil_kurang')).toBe(keys.indexOf('diambil') + 1);
   });
 });

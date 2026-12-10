@@ -8,7 +8,7 @@ import { fmtRp } from '@/lib/format';
 import { fmtDate, localDateOf } from '@/lib/time';
 import { validateReviewUrl } from './settingsFields';
 import { displayIdPhone } from './phone';
-import { STATUS_LABELS, discountOf, netCost, partWarranties, warrantyDecided } from './services';
+import { STATUS_LABELS, discountOf, netCost, outstandingBalance, partWarranties, warrantyDecided } from './services';
 import { serviceMoney, type ServiceMoneyKey } from './receiptContent';
 
 /** Normalize an Indonesian phone to wa.me format (62xxxxxxxxxx, digits only). */
@@ -119,6 +119,8 @@ export function serviceVars(service: Service, org: Organization): Record<string,
     alamat: optionalLine('Alamat', org.address),
     garansi: warrantyBlock(service),
     rincian_bayar: paymentBlock(service),
+    // Sisa yang belum dibayar (tagihan dikurangi DP): bahan pesan serah kurang bayar (L-93).
+    sisa: fmtRp(outstandingBalance(service)),
     // Link ulasan Google dari Pengaturan (L-70); kosong bila belum diisi atau tak sah.
     link_ulasan: validateReviewUrl(org.settings?.reviewUrl ?? '').ok ? (org.settings?.reviewUrl ?? '').trim() : '',
   };
@@ -130,7 +132,7 @@ export function serviceVars(service: Service, org: Organization): Record<string,
  * dicari pelanggan sekilas (no servis, nominal, status).
  *
  * Urutan kuncinya mengikuti alur tiket (diterima → konfirmasi → tunggu →
- * selesai → ingatkan → diambil → batal), karena urutan di sini juga urutan tab di
+ * selesai → ingatkan → diambil → diambil kurang bayar → ulasan → batal), karena urutan di sini juga urutan tab di
  * NotifyModal dan urutan kotak edit di Pengaturan.
  *
  * `{tautan}` hanya dipakai di pesan yang statusnya memang bisa dilihat sendiri
@@ -194,6 +196,15 @@ Riwayat servis dan masa garansi dapat dilihat kapan saja di:
 
 Simpan pesan ini sebagai bukti garansi. Salam, {toko}`,
 
+  // Serah dengan sisa tagihan (L-93, P39). Pesan sendiri karena "Diambil" menyatakan lunas dan garansi.
+  // Sengaja tanpa tenggat, denda, atau garansi: aturan itu belum diputuskan Pemilik. Tab-nya hanya
+  // tampil untuk tiket yang sudah diserahkan dengan sisa (`visibleWaTemplateKeys`).
+  diambil_kurang: `Halo {nama}, unit *{perangkat}* (No. Servis *{no_servis}*) sudah diambil.
+
+Sisa tagihan *{sisa}* belum dibayar. Pembayaran dapat dilakukan di *{toko}*.
+
+Riwayat servis dapat dilihat di: {tautan}`,
+
   // Pesan sendiri, bukan bagian dari "Diambil": tab-nya hanya tampil bila link ulasan Google diisi
   // Pemilik (L-76, P26.2), dan Pemilik yang sudah menyunting "Diambil" tak perlu mengubah apa pun.
   ulasan: `Halo {nama}, terima kasih sudah mempercayakan unit *{perangkat}* (No. Servis *{no_servis}*) kepada {toko}.
@@ -222,6 +233,7 @@ export const WA_TEMPLATE_LABELS: Record<WaTemplateKey, string> = {
   selesai: 'Selesai',
   pengingat_ambil: 'Ingatkan Ambil',
   diambil: 'Diambil',
+  diambil_kurang: 'Diambil, kurang bayar',
   ulasan: 'Minta ulasan',
   batal: 'Batal',
 };
@@ -248,6 +260,7 @@ export const WA_TEMPLATE_VARS = [
   'alamat',
   'garansi',
   'rincian_bayar',
+  'sisa',
 ] as const;
 
 /**

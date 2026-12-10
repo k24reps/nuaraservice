@@ -71,10 +71,19 @@ describe('dialog WhatsApp', () => {
   });
 
   it('tab "Minta ulasan" hanya bila link ulasan diisi; petunjuk hanya untuk Pemilik', () => {
-    expect(modal).toContain('visibleWaTemplateKeys(Object.keys(templates) as TemplateKey[], hasReviewLink)');
+    expect(modal).toContain('visibleWaTemplateKeys(Object.keys(templates) as TemplateKey[], hasReviewLink, handedUnpaid)');
     expect(modal).toContain("const hasReviewLink = getReviewUrl() !== '';");
     expect(modal).toContain("me?.role === 'owner' && !hasReviewLink");
     expect(modal).toContain("{templateKeys.map((k) => (");
+  });
+});
+
+describe('dialog untuk tiket yang diserahkan kurang bayar (L-93)', () => {
+  it('mulai di pesan kurang bayar; pilihan yang tak lagi ditawarkan jatuh ke bawaan tiket', () => {
+    expect(modal).toContain('const handedUnpaid = !!service && isHandedUnpaid(service);');
+    expect(modal).toContain('else if (open && service && isHandedUnpaid(service)) setPickedKey(defaultWaTemplate(service));');
+    expect(modal).toContain('templateKeys.includes(pickedKey)');
+    expect(modal).toContain('onClick={() => setPickedKey(k)}');
   });
 });
 

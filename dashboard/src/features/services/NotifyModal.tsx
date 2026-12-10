@@ -14,7 +14,8 @@ import {
   withoutTrackLine,
   type WaTemplateKey,
 } from '@/lib/business/notify';
-import { visibleWaTemplateKeys } from '@/lib/business/waLog';
+import { defaultWaTemplate, visibleWaTemplateKeys } from '@/lib/business/waLog';
+import { isHandedUnpaid } from '@/lib/business/services';
 import { repository } from '@/data';
 import { recordWaSend } from '@/data/waSend';
 import { useServicePrint } from './useServicePrint';
@@ -43,12 +44,14 @@ export function NotifyModal({ open, onClose, service, initialTemplate, offer = f
   const org = useSessionStore((s) => s.org);
   const me = useSessionStore((s) => s.currentEmployee);
   const { trackCode, trackLink, print: printReceipt, canPrint } = useServicePrint(service);
-  const [templateKey, setTemplateKey] = useState<TemplateKey>(initialTemplate ?? 'selesai');
-  // Dibuka dari panel tiket baru / serah unit: mulai di template momen itu.
+  const [pickedKey, setPickedKey] = useState<TemplateKey>(initialTemplate ?? 'selesai');
+  // Dibuka dari panel tiket baru / serah unit: mulai di template momen itu. Tiket yang diserahkan dengan
+  // sisa tagihan mulai di pesan kurang bayarnya, bukan "Selesai" (L-93).
   const [wasOpen, setWasOpen] = useState(false);
   if (open !== wasOpen) {
     setWasOpen(open);
-    if (open && initialTemplate) setTemplateKey(initialTemplate);
+    if (open && initialTemplate) setPickedKey(initialTemplate);
+    else if (open && service && isHandedUnpaid(service)) setPickedKey(defaultWaTemplate(service));
   }
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -57,7 +60,14 @@ export function NotifyModal({ open, onClose, service, initialTemplate, offer = f
   const templates = resolveWaTemplates(getWaTemplateOverrides());
   // "Minta ulasan" hanya bila link ulasan Google sudah diisi Pemilik (PRD F-05.3).
   const hasReviewLink = getReviewUrl() !== '';
-  const templateKeys = visibleWaTemplateKeys(Object.keys(templates) as TemplateKey[], hasReviewLink);
+  const handedUnpaid = !!service && isHandedUnpaid(service);
+  const templateKeys = visibleWaTemplateKeys(Object.keys(templates) as TemplateKey[], hasReviewLink, handedUnpaid);
+  // Pilihan yang tak lagi ditawarkan (mis. "Diambil" sesudah tiket jadi kurang bayar) jatuh ke bawaan tiketnya.
+  const templateKey: TemplateKey = templateKeys.includes(pickedKey)
+    ? pickedKey
+    : service
+      ? defaultWaTemplate(service)
+      : 'selesai';
 
   // Include finalCost + updatedAt in the memo key so the message regenerates
   // when the cost (or any field) changes after the modal was first opened.
@@ -157,7 +167,7 @@ export function NotifyModal({ open, onClose, service, initialTemplate, offer = f
               type="button"
               aria-pressed={templateKey === k}
               className="min-h-9 flex-auto rounded-full bg-card px-3 text-[13px] font-medium text-foreground ring-1 ring-border outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:ring-primary pointer-coarse:min-h-11"
-              onClick={() => setTemplateKey(k)}
+              onClick={() => setPickedKey(k)}
             >
               {WA_TEMPLATE_LABELS[k]}
             </button>

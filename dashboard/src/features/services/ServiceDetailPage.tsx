@@ -1411,7 +1411,7 @@ export function ServiceDetailPage() {
         existingItemIds={service.spareparts.map((p) => p.itemId).filter((x): x is string => !!x)}
         onPick={addSparepartLine}
       />
-      <HandoverModal open={handoverOpen} onClose={() => setHandoverOpen(false)} service={service} />
+      <HandoverModal open={handoverOpen} onClose={() => setHandoverOpen(false)} service={service} onOfferWa={offerWa} />
       <ConfirmDialog
         open={confirmDelete}
         title={interpolate(t('serviceDelete.title'), { no: service.serviceNo })}
