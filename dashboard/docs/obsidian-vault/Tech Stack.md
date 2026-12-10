@@ -10,7 +10,7 @@ created: 2026-06-04
 Bagian dari [[00 - FixMaster MOC]].
 
 ## Inti
-- **React 19** + **react-router-dom 7** — UI & routing
+- **React 19** + **react-router-dom 7** — UI & routing (dashboard; host lacak tanpa router sejak L-91, alamat dibaca `lib/trackLocation.ts`)
 - **Vite 8** — dev server & bundler
 - **TypeScript** — strict typing di seluruh kode
 - **Zustand 5** — state global (session akun cloud `auth`, sesi workspace `session`, settings)

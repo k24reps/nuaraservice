@@ -1,4 +1,5 @@
 // Titik masuk dashboard (host aplikasi). Host lacak memakai trackMain.tsx; pemilihnya main.tsx.
+import './i18n/full';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';

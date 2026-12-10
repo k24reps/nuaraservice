@@ -3,7 +3,7 @@
  * kalimat yang dibaca pelanggan bisa diuji tanpa merender apa pun. Kalimatnya
  * tinggal di kamus i18n; helper ini hanya memilih kuncinya.
  */
-import type { TranslationKey } from '@/i18n';
+import type { TrackKey } from '@/i18n';
 import type { Service } from '@/data/types';
 import { interpolate } from './notify';
 import { PICKUP_NOTE, UNPICK_NOTE } from './services';
@@ -19,7 +19,7 @@ import { PICKUP_NOTE, UNPICK_NOTE } from './services';
  */
 export interface NextStep {
   tone: 'action' | 'wait' | 'done';
-  textKey: TranslationKey;
+  textKey: TrackKey;
 }
 
 export function nextStepFor(status: string, pickedUp: boolean): NextStep {
@@ -53,7 +53,7 @@ export function nextStepFor(status: string, pickedUp: boolean): NextStep {
  */
 export function relativeSince(
   iso: string,
-  t: (key: TranslationKey) => string,
+  t: (key: TrackKey) => string,
   now: number = Date.now(),
 ): string | null {
   const at = new Date(iso).getTime();
