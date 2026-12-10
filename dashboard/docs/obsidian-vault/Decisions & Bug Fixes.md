@@ -13,6 +13,10 @@ Catatan keputusan desain penting + bug nyata yang ditemukan saat verifikasi.
 
 ## Keputusan desain
 
+### Kategori tiket disatukan lewat migrasi (L-90, 10 Des 2026)
+
+`services.category` teks bebas per tiket; form hanya menawarkan `settings.deviceCategories` (Laptop/PC, HP/Tablet, Printer, Elektronik), tetapi tiket lama dan impor memakai ejaan lain, sehingga `category_profit` (0118) memecah satu jenis jadi beberapa baris. Pemilik memilih migrasi sekali jalan (0121) dengan pemetaan ke daftar pilihan: Laptop, PC / Komputer, Laptop/PC -> Laptop/PC; HP / Smartphone, HP/Tablet -> HP/Tablet; yang lain tak disentuh. Pencocokan `lower(btrim(category))`, sama dengan `trim` di `category_profit`. Hanya kolom `category` yang berubah (uji membandingkan `to_jsonb` baris tanpa kolom itu). Daftar keluhan tersimpan terikat nama jenis (`resolveComplaints`), jadi tiket yang berganti nama ikut memakai daftar keluhan jenis barunya. Tidak ada pencegahan ejaan baru: staf masih bisa mengetik kategori bebas. Ujinya `scripts/simulasi/uji-0121.sql`; penerapan produksi lewat `/opt/nuara/terapkan-migrasi.sh`.
+
 ### Halaman lacak dipisah dari dashboard (L-89, F-04.6, 10 Des 2026)
 
 PageSpeed mobile (Slow 4G) mencatat LCP 3,6 dtk di halaman lacak; target PRD F-04.6 < 2 dtk. Penyebab yang terukur: pelanggan mengunduh dashboard (sesi login, supabase-js ±50 kB, router aplikasi) hanya untuk membuka satu halaman, dan pertanyaan ke server baru dimulai setelah semua itu selesai dimuat.
