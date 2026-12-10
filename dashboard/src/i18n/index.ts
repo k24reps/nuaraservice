@@ -8,7 +8,8 @@
  * the whole app. Migratable to react-i18next later if many languages appear.
  */
 import { useCallback } from 'react';
-import { id, type TranslationKey } from './id';
+import type { TranslationKey } from './id';
+import type { TrackKey } from './idTrack';
 import { dictionary } from './registry';
 import { useSettingsStore, type Language } from '@/stores/settings';
 
@@ -18,7 +19,7 @@ import { useSettingsStore, type Language } from '@/stores/settings';
  * waits for the dictionary before switching, so the UI never mixes the two.
  */
 export function translate(lang: Language, key: TranslationKey): string {
-  return dictionary(lang)?.[key] ?? id[key] ?? key;
+  return dictionary(lang)?.[key] ?? dictionary('id')?.[key] ?? key;
 }
 
 /**
@@ -31,4 +32,13 @@ export function useT() {
   return useCallback((key: TranslationKey): string => translate(lang, key), [lang]);
 }
 
-export type { TranslationKey };
+/**
+ * Penerjemah halaman lacak (L-91): hanya menerima kunci dari kamus lacak (`idTrack.ts`). Host lacak
+ * tidak memuat kamus penuh, jadi kunci di luar itu tampil mentah ke pelanggan; dengan tipe ini kunci
+ * yang tertinggal menjadi galat TypeScript saat build.
+ */
+export function useTrackT(): (key: TrackKey) => string {
+  return useT();
+}
+
+export type { TranslationKey, TrackKey };

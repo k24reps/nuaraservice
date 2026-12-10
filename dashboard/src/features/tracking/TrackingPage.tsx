@@ -18,9 +18,9 @@ import {
   ChevronDown,
   type LucideIcon,
 } from 'lucide-react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { trackPath } from '@/lib/trackHost';
+import { goToTrackPath, useTrackLocation, type TrackAt } from '@/lib/trackLocation';
 import {
   isTrackConfigured,
   trackServiceByCode,
@@ -39,7 +39,7 @@ import {
 } from '@/lib/business/tracking';
 import { waLink, interpolate } from '@/lib/business/notify';
 import { termsClauses, termsOf, termsSentenceText } from '@/lib/business/serviceTerms';
-import { useT } from '@/i18n';
+import { useTrackT } from '@/i18n';
 import { slidingWindowAllow } from '@/lib/rate-limit';
 import { fmtDate, localDateOf, localTimeStr } from '@/lib/time';
 import { WhatsAppIcon } from '@/components/dens/whatsapp-icon';
@@ -202,11 +202,11 @@ function Notice({
  * Cloud reads go through a security-definer RPC granted to `anon` — a direct `services` table read is
  * blocked by RLS for anonymous visitors.
  */
-export function TrackingPage() {
-  const t = useT();
-  const [params] = useSearchParams();
-  const navigate = useNavigate();
-  const { code: routeCode } = useParams<{ code?: string }>();
+export function TrackingPage({ at }: { at?: TrackAt } = {}) {
+  const t = useTrackT();
+  const live = useTrackLocation();
+  // `at` hanya dipakai pratinjau dev (`/dev/lacak`), yang alamat browsernya bukan alamat lacak.
+  const { code: routeCode, params } = at ?? live;
   // Cloud: selalu mode kode. Alamat tanpa kode (mis. `/` atau `/masuk` di host lacak) ditanyakan sebagai
   // kode kosong, dan server menjawabnya seperti kode tak terdaftar (F-04.7, AFD 396).
   const codeMode = routeCode !== undefined || isTrackConfigured;
@@ -248,7 +248,7 @@ export function TrackingPage() {
         return;
       }
       setSearchOpen(false);
-      navigate(trackPath(next));
+      goToTrackPath(trackPath(next));
       return;
     }
     if (!orgId) {

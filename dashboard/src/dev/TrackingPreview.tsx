@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { TrackingPage } from '@/features/tracking/TrackingPage';
 import { InMemoryAdapter } from '@/data/in-memory-adapter';
 import { installRepository, repository, resetRepository } from '@/data';
@@ -46,16 +45,15 @@ export function TrackingPreview() {
   const [ready, setReady] = useState(false);
 
   // TrackingPage tak lagi membaca sesi login (L-89), jadi toko contoh dikirim lewat `?org=`, seperti link
-  // bersama. Dibaca saat `ready`: sesi baru terisi setelah seed selesai.
-  const router = useMemo(() => {
+  // bersama. Sejak L-91 halaman tak memakai router dan membaca alamat browser, yang di sini `/dev/lacak`;
+  // pratinjau memberinya kode dan parameter lewat prop `at`. Dibaca saat `ready`: sesi baru terisi setelah
+  // seed selesai.
+  const at = useMemo(() => {
     const org = ready ? (useSessionStore.getState().org?.id ?? '') : '';
-    return createMemoryRouter(
-      [
-        { path: '/track', element: <TrackingPage /> },
-        { path: '/t/:code', element: <TrackingPage /> },
-      ],
-      { initialEntries: [kode ? `/t/${kode}` : `/track?no=${no}&org=${org}`] },
-    );
+    return {
+      code: kode ?? undefined,
+      params: new URLSearchParams(kode ? '' : `no=${no}&org=${org}`),
+    };
   }, [kode, no, ready]);
 
   useEffect(() => {
@@ -158,5 +156,5 @@ export function TrackingPreview() {
   }, [gagal, terburuk, no, rute, privasi, mati, kembali, rahasia]);
 
   if (!ready) return null;
-  return <RouterProvider router={router} />;
+  return <TrackingPage at={at} />;
 }

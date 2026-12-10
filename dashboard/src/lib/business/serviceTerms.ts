@@ -1,7 +1,7 @@
 import { fmtRp } from '@/lib/format';
 import { interpolate } from '@/lib/business/notify';
 import { cleanReceiptText } from '@/lib/business/receiptTemplate';
-import type { TranslationKey } from '@/i18n';
+import type { TrackKey } from '@/i18n';
 import type { ServiceTerms, TermsSettings } from '@/data/types';
 
 /**
@@ -110,13 +110,13 @@ export function termsOf(history: readonly { terms?: unknown }[] | undefined): Se
 
 /** Satu kalimat pasal. Angka dibawa mentah; perender yang memformat. */
 export interface TermsSentence {
-  key: TranslationKey;
+  key: TrackKey;
   days?: number;
   fee?: number;
 }
 
 export interface TermsClause {
-  title: TranslationKey;
+  title: TrackKey;
   body: TermsSentence[];
 }
 
@@ -154,7 +154,7 @@ export function termsClauses(t: ServiceTerms): TermsClause[] {
  * cetak). Rupiah memakai spasi tak-putus: "Rp" yang tertinggal sendirian di
  * ujung baris, angkanya di baris berikut, terbaca seperti dua hal berbeda.
  */
-export function termsSentenceText(s: TermsSentence, tr: (key: TranslationKey) => string): string {
+export function termsSentenceText(s: TermsSentence, tr: (key: TrackKey) => string): string {
   return interpolate(tr(s.key), {
     days: s.days === undefined ? '' : String(s.days),
     fee: s.fee === undefined ? '' : fmtRp(s.fee).replace(' ', '\u00a0'),
