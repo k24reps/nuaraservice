@@ -8,8 +8,9 @@ import { repository } from '@/data';
 import type { Service } from '@/data/types';
 import { useResetOnOpen } from '@/hooks/useResetOnOpen';
 import { useT } from '@/i18n';
-import { interpolate } from '@/lib/business/notify';
+import { interpolate, type WaTemplateKey } from '@/lib/business/notify';
 import { PICKUP_NOTE, discountOf, handoverDue } from '@/lib/business/services';
+import { WA_OFFER_AFTER_HANDOVER } from '@/lib/business/waLog';
 import { fmtRp } from '@/lib/format';
 import { useSessionStore } from '@/stores/session';
 import { toast } from '@/stores/toast';
@@ -18,15 +19,18 @@ interface HandoverModalProps {
   open: boolean;
   onClose: () => void;
   service: Service;
+  /** Dipanggil sesudah serah tersimpan: membuka tawaran WhatsApp dengan pesan kurang bayar (L-93). */
+  onOfferWa?: (template: WaTemplateKey) => void;
 }
 
 /**
  * Serah unit tiket Selesai yang masih punya sisa tagihan (F-07.5, L-74b, P23.4): Admin atau
  * Pemilik langsung menyerahkan dengan alasan wajib, tanpa antre izin. Server (0111) menolak
  * tanpa alasan. Menulis dua entri riwayat: tanda ambil biasa (tampil di halaman lacak, seperti
- * serah lainnya) dan satu entri internal berisi alasan.
+ * serah lainnya) dan satu entri internal berisi alasan. Sesudahnya dialog WhatsApp ditawarkan dengan
+ * pesan kurang bayar (L-93), bukan "Diambil" yang menyatakan lunas.
  */
-export function HandoverModal({ open, onClose, service }: HandoverModalProps) {
+export function HandoverModal({ open, onClose, service, onOfferWa }: HandoverModalProps) {
   const t = useT();
   const me = useSessionStore((s) => s.currentEmployee);
   const [reason, setReason] = useState('');
@@ -79,6 +83,7 @@ export function HandoverModal({ open, onClose, service }: HandoverModalProps) {
       });
       toast.success(t('services.pickedToast'));
       onClose();
+      onOfferWa?.(WA_OFFER_AFTER_HANDOVER);
     } catch (e) {
       setError(e instanceof Error ? e.message : t('handover.failed'));
     } finally {

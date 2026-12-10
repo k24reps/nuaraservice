@@ -1059,7 +1059,14 @@ export function ServicesPage() {
 
   return (
     <div data-nu className="flex flex-col gap-4 phone:gap-3" ref={wrapRef}>
-      {handoverFor && <HandoverModal open onClose={() => setHandoverFor(null)} service={handoverFor} />}
+      {handoverFor && (
+        <HandoverModal
+          open
+          onClose={() => setHandoverFor(null)}
+          service={handoverFor}
+          onOfferWa={(template) => offerWa(handoverFor, template)}
+        />
+      )}
       {/* Satu strip ringkasan, bukan lima kartu. Di ponsel ia satu baris empat
           hitungan berlabel pendek; nilai rupiah ada di Dashboard & Laporan. */}
       <SummaryStrip

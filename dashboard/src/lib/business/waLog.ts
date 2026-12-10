@@ -1,5 +1,6 @@
 import type { Service, ServiceHistoryEntry, ServiceStatus } from '@/data/types';
 import { WA_TEMPLATE_LABELS, type WaTemplateKey } from './notify';
+import { isHandedUnpaid } from './services';
 
 /**
  * Catatan pengiriman WhatsApp (PRD F-05.4, L-76, P18.9): tiap kali staf mengirim lewat aplikasi, riwayat
@@ -37,10 +38,25 @@ export function linkUnsentCount(open: readonly Parameters<typeof isLinkUnsent>[0
 
 /**
  * Template yang ditawarkan di dialog WhatsApp. "Minta ulasan" hanya bila link ulasan Google sudah
- * diisi (PRD F-05.3); tanpa link tab itu tak tampil.
+ * diisi (PRD F-05.3). Unit yang diserahkan dengan sisa tagihan (`handedUnpaid`, L-93) tidak ditawari
+ * "Diambil" (menyatakan lunas) dan sebaliknya hanya ia yang ditawari "Diambil, kurang bayar".
  */
-export function visibleWaTemplateKeys<K extends string>(keys: readonly K[], hasReviewLink: boolean): K[] {
-  return keys.filter((k) => k !== 'ulasan' || hasReviewLink);
+export function visibleWaTemplateKeys<K extends string>(
+  keys: readonly K[],
+  hasReviewLink: boolean,
+  handedUnpaid = false,
+): K[] {
+  return keys.filter((k) => {
+    if (k === 'ulasan') return hasReviewLink;
+    if (k === 'diambil') return !handedUnpaid;
+    if (k === 'diambil_kurang') return handedUnpaid;
+    return true;
+  });
+}
+
+/** Template yang terpilih saat dialog WhatsApp dibuka tanpa tawaran: serah kurang bayar mengikuti keadaan tiketnya. */
+export function defaultWaTemplate(service: Parameters<typeof isHandedUnpaid>[0]): WaTemplateKey {
+  return isHandedUnpaid(service) ? 'diambil_kurang' : 'selesai';
 }
 
 /**
@@ -78,3 +94,9 @@ export function waOfferAfterStatus(args: {
 export function waOfferAfterPickup(args: { nowPicked: boolean; returning: boolean }): WaTemplateKey | null {
   return args.nowPicked && !args.returning ? 'diambil' : null;
 }
+
+/**
+ * Tawaran sesudah serah dengan sisa tagihan (HandoverModal, L-93): pesan khusus kurang bayar, karena
+ * "Diambil" menyatakan unit sudah lunas.
+ */
+export const WA_OFFER_AFTER_HANDOVER: WaTemplateKey = 'diambil_kurang';

@@ -13,6 +13,16 @@ Catatan keputusan desain penting + bug nyata yang ditemukan saat verifikasi.
 
 ## Keputusan desain
 
+### Pesan WhatsApp serah kurang bayar (L-93, K-32, 10 Des 2026)
+
+Serah dengan sisa tagihan (HandoverModal, L-74b) tidak membuka dialog WhatsApp, dan dialog manual salah dua kali untuk unit itu: tab "Selesai" berbunyi "siap diambil" padahal unit sudah dibawa, tab "Diambil" berbunyi "sudah diambil dan lunas". Pemilik memutuskan (P39) teks khusus dan dialog otomatis, hanya untuk kurang bayar.
+- **Template `diambil_kurang`** ("Diambil, kurang bayar") di `lib/business/notify.ts`, tepat sesudah `diambil`; variabel baru `{sisa}` = `outstandingBalance` (tagihan dikurangi diskon dan DP). Tanpa tenggat, denda, atau garansi (fakta bisnis hanya dari Pemilik). Kalimat tautan satu baris supaya `withoutTrackLine` membuangnya utuh tanpa kode lacak.
+- **Tab mengikuti keadaan tiket**: `visibleWaTemplateKeys(keys, hasReviewLink, handedUnpaid)`. Tiket `isHandedUnpaid` hanya ditawari `diambil_kurang` (bukan `diambil`); tiket lain kebalikannya. `NotifyModal` menyimpan pilihan sebagai `pickedKey` dan memakai `templateKey` turunan: pilihan yang tak lagi tampil jatuh ke `defaultWaTemplate(service)`. Ini penting karena tawaran terbuka sesaat sebelum tiket di penyimpanan lokal ikut berubah.
+- **Alur**: `HandoverModal.onOfferWa` dipanggil sesudah `onClose` dan toast; detail dan daftar meneruskan `offerWa`. Tiket yang dilunasi lebih dulu lalu diserahkan tidak lewat HandoverModal, jadi tetap tawaran "Diambil".
+- **Tidak diubah**: tab "Selesai" dan "Ingatkan Ambil" masih tampil untuk tiket yang sudah diserahkan kurang bayar (di luar batas P39.1). Tanpa migrasi.
+
+#whatsapp #servis #decision
+
 ### Halaman Keuangan: satu panel saldo, wallet tertutup, aksi jarang di menu (L-92, 10 Des 2026)
 
 Pemilik menilai halaman Keuangan produksi (Desember 2026) "acak-acakan" di ponsel dan desktop. Sebabnya: kartu wallet memuat saldo plus empat angka kecil berwarna dan sekaligus berfungsi sebagai tombol saringan Buku Kas; tiga blok ringkasan setara; arus non-operasional berupa satu kalimat panjang; lima tombol aksi sama berat. Angka dan aturan hitung TIDAK berubah (`summarize`, `walletMovement`, `isCapitalFlow` utuh); hanya susunan. Dua mockup statis (A satu panel, B strip + tabel rincian) dinilai Pemilik; dipilih A (P38).

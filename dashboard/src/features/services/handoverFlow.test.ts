@@ -76,7 +76,7 @@ describe('layar', () => {
     expect(detail).toContain('if (handoverDue(service) > 0) {');
     expect(detail).toContain('<HandoverModal open={handoverOpen}');
     expect(list).toContain('if (handoverDue(s) > 0) {');
-    expect(list).toContain('<HandoverModal open');
+    expect(list).toMatch(/<HandoverModal\s+open\b/);
   });
 
   it('dialog: alasan wajib, tiket basi ditolak, dua entri riwayat (tanda ambil biasa + internal beralasan)', () => {
@@ -98,5 +98,20 @@ describe('layar', () => {
     const express = statusModal.slice(statusModal.indexOf('if (express && paying) {'));
     expect(express.indexOf("status: 'lunas'")).toBeGreaterThan(-1);
     expect(express.indexOf("status: 'lunas'")).toBeLessThan(express.indexOf('pickedUp: true'));
+  });
+});
+
+describe('tawaran WhatsApp sesudah serah kurang bayar (L-93, P39)', () => {
+  it('dialog memanggil tawaran sesudah tersimpan, dengan pesan kurang bayar (bukan "Diambil")', () => {
+    expect(modal).toContain('WA_OFFER_AFTER_HANDOVER');
+    expect(modal.indexOf("toast.success(t('services.pickedToast'))")).toBeLessThan(
+      modal.indexOf('onOfferWa?.(WA_OFFER_AFTER_HANDOVER)'),
+    );
+    expect(modal).not.toContain("onOfferWa?.('diambil')");
+  });
+
+  it('detail dan daftar meneruskan tawaran ke offerWa dialog WhatsApp', () => {
+    expect(detail).toContain('onOfferWa={offerWa}');
+    expect(list).toContain('onOfferWa={(template) => offerWa(handoverFor, template)}');
   });
 });
