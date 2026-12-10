@@ -21,6 +21,14 @@ export function canSeeCustomerPhone(role: MaybeRole): boolean {
   return !!role && isManager(role);
 }
 
+/**
+ * Kartu "Nilai Tiket Lunas" (Rupiah) di ringkasan halaman Servis. Pendapatan toko,
+ * bukan pekerjaan Teknisi: Pemilik memutuskan disembunyikan bagi Karyawan (P34.2, L-88).
+ */
+export function canSeeServiceValue(role: MaybeRole): boolean {
+  return !!role && isManager(role);
+}
+
 /** Nama dan nomor pelanggan, penugasan teknisi, dan pilihan cabang di formulir tiket. */
 export function canEditServiceIdentity(role: MaybeRole): boolean {
   return !!role && isManager(role);

@@ -13,6 +13,14 @@ Catatan keputusan desain penting + bug nyata yang ditemukan saat verifikasi.
 
 ## Keputusan desain
 
+### Tampilan Karyawan: Beranda dipertahankan, Nilai Tiket Lunas disembunyikan (L-45, L-88, 10 Des 2026)
+Uji peran Karyawan di `/demo` (Rizal) menemukan dua hal yang tidak diatur PRD, keduanya diputuskan Pemilik 10 Des 2026 (P34.1, P34.2).
+
+- **Beranda Teknisi dipertahankan (G-39).** Selain "Meja saya", Karyawan melihat kartu hitungan toko (Perlu Tindakan, Unit Masuk, Servis Terbaru, Target Bulanan jumlah unit, Performa Teknisi jumlah diambil). Tidak ada Rupiah: kartu omzet, target Rupiah, dan laba tetap di balik `isMgr` dan `isOwner` di `DashboardPage.tsx`. PRD F-13.3 disesuaikan, bukan kodenya.
+- **Kartu "Nilai Tiket Lunas" disembunyikan (G-40, L-88).** `canSeeServiceValue(role)` di `lib/business/staffAccess.ts`, dipakai `ServicesPage.tsx` lewat spread kondisional pada item `SummaryStrip`; empat kartu hitungan tetap untuk semua peran.
+- **Batasnya.** Ini gerbang tampilan, bukan keamanan: total dihitung di klien dari tiket yang boleh dibaca Karyawan, dan biaya per tiket di baris daftar tetap tampil. Pelajaran seperti `canSeeCustomerPhone`: fungsi murni di `staffAccess.ts` plus tes bentuk-sumber agar gerbang tak hilang diam-diam saat halaman diubah.
+- **Yang belum terlihat di layar.** Seed `/demo` menugaskan semua tiket ke Rizal, jadi "tombol ubah hanya di tiket sendiri" tidak bisa dilihat di sana; dijaga tes unit `canWorkOnService` dan server (RLS dan trigger, L-71b).
+
 ### Nomor nota penjualan JL (L-87, 9 Des 2026)
 Keputusan P18.36 (G-38) tertinggal tanpa langkah: Kasir masih bernomor `INV-0001` padahal PRD F-17.1 memutuskan `JL-0001`. Diputuskan 9 Des 2026 (P33.4): penjualan baru bernomor JL, nota lama INV tidak diubah, urutan JL mulai dari `JL-0001`.
 
