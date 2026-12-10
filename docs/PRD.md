@@ -1,6 +1,6 @@
 # PRD (Product Requirements Document) - Nuara Dashboard
 
-> Versi: 0.6 | Diperbarui: 2026-12-09 | Status: Draft
+> Versi: 0.7 | Diperbarui: 2026-12-10 | Status: Draft
 
 > [!note] Sejak 2026-11-21 (wawancara P13)
 > Dasar kode Nuara Dashboard adalah salinan FixMaster (TRD 1). Dokumen ini tetap acuan fitur dan istilah. Perilaku aplikasi yang berbeda dari PRD dicatat di IPD bagian "Daftar Selisih" dan diputuskan Pemilik per butir; sampai diputuskan, aplikasi berperilaku seperti FixMaster.
@@ -119,6 +119,7 @@ Prioritas: P0 = wajib rilis, P1 = sebaiknya ada, P2 = jika sempat. Karena rilis 
 - F-02.9 Kasus gagal: perubahan tahap yang tidak diizinkan (melompat, tiket orang lain, syarat belum terpenuhi) ditolak dengan pesan yang menyebut syaratnya.
 - F-02.10 Tiket Dibatalkan menjadi Dikembalikan saat unit diserahkan kembali ke pelanggan, oleh Admin/Pemilik. Tombolnya "Tandai dikembalikan" dan tiket tampil di kartu Beranda "Dibatalkan, belum dikembalikan" yang terpisah dari tiket selesai; tidak ada penguncian khusus bagi tiket Dibatalkan (P18.4). Nama Dikembalikan dipakai di semua tempat staf (penanda, notifikasi, riwayat); strip "Menunggu Diambil" di daftar Servis hanya menghitung tiket Selesai dan Lunas (P22.1, P22.2). Sparepart yang belum dikembalikan ke stok tetap dihitung sebagai biaya (F-12.2).
 - F-02.11 Tiket Dibatalkan menampilkan alasan batal di daftar Servis tanpa membuka detail: slot Penanganan baris itu diganti baris "Alasan batal" berisi catatan batal apa adanya (P32.7). Detail tiket tidak punya blok khusus alasan batal; alasan tetap terbaca di riwayat tahap. Alasan tidak tampil di halaman tracking (F-04.8).
+- F-02.12 Ringkasan di atas daftar Servis: Total Servis, Dalam Proses, Menunggu Diambil, dan Selesai/Lunas (hitungan) tampil untuk semua peran; kartu "Nilai Tiket Lunas" (Rupiah, jumlah biaya final tiket Lunas) hanya untuk Admin dan Pemilik (P34.2).
 
 **F-03 Estimasi + persetujuan**
 - F-03.1 Teknisi yang ditugaskan (atau Admin/Pemilik) mengisi hasil diagnosa, estimasi biaya (satu angka total, Rupiah), dan perkiraan lama pengerjaan; tiket masuk tahap Konfirmasi biaya. Estimasi yang sudah Disetujui tidak bisa diubah; selisih biaya diselesaikan lewat biaya final (F-03.5).
@@ -214,7 +215,7 @@ Prioritas: P0 = wajib rilis, P1 = sebaiknya ada, P2 = jika sempat. Karena rilis 
 **F-13 Beranda ringkasan**
 - F-13.1 Pemilik: perlu tindakan (Konfirmasi biaya > 2 hari, estimasi Ditolak belum dibatalkan, siap diambil, Dibatalkan belum Dikembalikan, link belum dikirim, belum lunas, diserahkan dengan sisa tagihan), tiket aktif per tahap, kas hari ini per akun, stok menipis, absensi hari ini.
 - F-13.2 Admin: sama dengan Pemilik tanpa modal/profit dan angka bulanan.
-- F-13.3 Teknisi: tiket yang ditugaskan kepadanya + tombol absen.
+- F-13.3 Teknisi: "Meja saya" (tiket yang ditugaskan kepadanya, tugasnya, tombol absen) ditambah kartu hitungan toko tanpa Rupiah: perlu tindakan, unit masuk, servis terbaru, target jumlah unit, dan jumlah unit diambil per teknisi. Kartu Rupiah, target omzet, dan laba hanya Admin dan Pemilik (P34.1).
 - F-13.4 Angka berubah sendiri saat data berubah (realtime).
 
 **F-14 Data pelanggan + riwayat**

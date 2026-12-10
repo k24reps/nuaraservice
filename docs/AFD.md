@@ -1,6 +1,6 @@
 # AFD (App Flow Document) - Nuara Dashboard
 
-> Versi: 0.7 | Diperbarui: 2026-12-09 | Merujuk: PRD.md (F-xx, peran)
+> Versi: 0.8 | Diperbarui: 2026-12-10 | Merujuk: PRD.md (F-xx, peran)
 
 > [!note] Sejak 2026-11-21 (wawancara P13)
 > Layar S-xx di sini adalah target. Aplikasi sekarang memakai layar dan rute FixMaster (mis. `/services`, `/t/<kode>`); selisihnya dicatat di IPD "Daftar Selisih". Teks pesan baru tetap ditulis di sini lebih dulu.
@@ -319,7 +319,7 @@ flowchart TD
 **Layar:** S-03
 **Pemicu:** Login atau menu Beranda.
 **Alur utama:**
-1. Isi sesuai peran (PRD F-13.1-F-13.3); setiap kartu "perlu tindakan" membuka S-04 dengan filter terkait.
+1. Isi sesuai peran (PRD F-13.1-F-13.3); setiap kartu "perlu tindakan" membuka S-04 dengan filter terkait. Teknisi melihat "Meja saya" dan kartu hitungan tanpa Rupiah (F-13.3, P34.1).
    Papan "Performa Teknisi · bulan ini" menghitung unit DIAMBIL dalam periode, sama dengan Laporan (P30.1, L-83): baris "<n> diambil" (Admin dan Pemilik juga melihat nilai servisnya); kosong: "Belum ada data" + "Performa muncul setelah unit yang dikerjakan teknisi diambil pelanggan." Laba servis di panel kas hanya untuk Pemilik.
 2. Angka berubah sendiri lewat sinyal realtime.
 

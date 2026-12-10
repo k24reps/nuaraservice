@@ -4,6 +4,7 @@ import {
   canCreateService,
   canEditServiceIdentity,
   canSeeCustomerPhone,
+  canSeeServiceValue,
   canWorkOnService,
 } from './staffAccess';
 import type { Role } from '@/data/types';
@@ -26,6 +27,18 @@ describe('hak Teknisi atas tiket (P18.3)', () => {
       expect(fn(undefined)).toBe(false);
       expect(fn(null)).toBe(false);
     }
+  });
+});
+
+describe('canSeeServiceValue (L-88, P34.2)', () => {
+  it.each([
+    ['owner', true],
+    ['admin', true],
+    ['karyawan', false],
+    [null, false],
+    [undefined, false],
+  ] as const)('%s -> %s', (role, ok) => {
+    expect(canSeeServiceValue(role)).toBe(ok);
   });
 });
 

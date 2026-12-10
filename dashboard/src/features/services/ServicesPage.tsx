@@ -61,7 +61,7 @@ import { walletsForOutlet } from '@/lib/business/finance';
 import { addServiceModalLine, addServicePart } from '@/data/serviceParts';
 import { resolveServiceColumns } from '@/lib/business/serviceColumns';
 import { LIST_PAGE_SIZE, resolveListView, scrollRestoreStep } from '@/lib/business/serviceListView';
-import { canCreateService, canSeeCustomerPhone, canWorkOnService } from '@/lib/business/staffAccess';
+import { canCreateService, canSeeCustomerPhone, canSeeServiceValue, canWorkOnService } from '@/lib/business/staffAccess';
 import { readListSnapshot, readScroll, saveListScroll, saveListView, writeScroll } from './listMemory';
 import {
   SERVICE_SCOPES,
@@ -212,6 +212,7 @@ export function ServicesPage() {
   // Teknisi: tanpa Servis Baru dan nomor WA, dan hanya tiketnya sendiri yang bisa diubah (P18.3).
   const canCreate = canCreateService(role);
   const canSeePhone = canSeeCustomerPhone(role);
+  const canSeeValue = canSeeServiceValue(role);
   const canWork = (s: Service) => canWorkOnService(me, s);
   // Hanya untuk Modal Dadakan di aksi cepat sparepart, yang khusus owner/admin.
   const { data: allWallets } = useCollection('wallets', { enabled: isManager });
@@ -1079,7 +1080,9 @@ export function ServicesPage() {
           },
           { label: t('services.statDone'), short: t('services.statDoneShort'), value: stats.done },
           // Jumlah biaya final tiket Lunas — bukan "pendapatan" (itu kas masuk per bulan di Dashboard/Keuangan).
-          { label: t('services.statPaidValue'), value: fmtRp(stats.lunasValue), wide: true, hideOnPhone: true },
+          ...(canSeeValue
+            ? [{ label: t('services.statPaidValue'), value: fmtRp(stats.lunasValue), wide: true, hideOnPhone: true }]
+            : []),
         ]}
       />
 
