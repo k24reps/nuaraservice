@@ -911,7 +911,7 @@ export function ServicesPage() {
     if (shown.kind === 'none') return <span className="text-muted-foreground">{emptyValue}</span>;
     if (shown.kind === 'estimate') {
       return (
-        <span className="whitespace-nowrap font-mono text-xs text-muted-foreground" title={t('services.estimateHint')}>
+        <span className="whitespace-nowrap font-mono text-xs text-foreground" title={t('services.estimateHint')}>
           {interpolate(t('services.estimateShort'), { amount: fmtRp(shown.amount) })}
         </span>
       );

@@ -36,6 +36,21 @@ Tinjauan teks seluruh dashboard (permintaan Pemilik: "banyak teks gak jelas sepe
 
 #teks #servis #kasir #laporan #decision
 
+### Teks sisa dirapikan: Cabang, Dashboard, Pelanggan, Kalkulator (L-96, 10 Des 2026)
+
+Sepuluh temuan sisa tinjauan teks dashboard (temuan 9 sampai 18 dari L-95), keputusan di wawancara P42; tak ada perubahan data, migrasi, atau aturan hitung.
+- **"Cabang", bukan "Outlet"**: semua nilai teks layar memakai "Cabang" (kamus id/en, wizard, Pengaturan, Tugas, cetak Laporan). Nama kode dan koleksi tetap `outlets` (`useCollection('outlets')`, `outletId`); tes `teksSisa.test.ts` hanya melarang kata itu di NILAI kamus (placeholder `{outlet}` dikecualikan). Cetak Laporan membandingkan `scopeLabel === 'Semua Cabang'` untuk memutuskan catatan "disaring ke ...": nilainya berasal dari kamus (`reports.allOutlets`), jadi mengganti kata di kamus tanpa mengganti pembanding di `printReport.ts` diam-diam memunculkan catatan itu di laporan semua cabang. Tes mengunci keduanya.
+- **Cabang tunggal menyembunyikan penanda cabang**: konsol Dashboard (`showBranch = outlets.length > 1`; `outlets` dari `useCollection('outlets')` sudah tanpa cabang berarsip) dan chip cakupan Laporan. Tanpa baris cabang, "Hari ini" di ponsel sebaris dengan status data; dengan cabang ia baris sendiri di bawah garis putus (kelas `col-span-full`/`border-t` hanya bila `showBranch`). Diuji di `/demo` dengan mengarsipkan dua cabang lewat `import('/src/data/index.ts')` dari Playwright.
+- **Kartu Perlu Tindakan**: nilai kamus berkapital di awal; baris bawah hanya umur (`Tertua 3 hari`, `Sejak hari ini`), tanpa kata tujuan. `ALERT_COPY.action` tetap, tetapi hanya masuk `aria-label` tautan (pembaca layar tetap diberi tahu tujuannya).
+- **`dashboard.cashNote` dihapus** (id dan en). Penjelasan "arus kas bersih" dan "laba servis" sudah ada di entri Kamus lewat `Term` pada judul kartu. Kunci `customers.stat{Total,Repeat,Shown}Short` dihapus (satu nama di semua lebar, seperti Servis di L-95); `customers.statRepeatHint` baru dipakai sebagai tooltip kartu.
+- **Pelanggan**: kartu ketiga "Ditampilkan" hanya masuk larik `SummaryStrip` bila `filtered` (pencarian atau chip aktif); strip dua sel di 320px tidak meluap (ukur: lebar dokumen 320). Kode "ID-xxxxxx" di kartu dan baris, dan "VND-xxxxxx" di kartu Supplier, dihapus: nomor HP sudah menjadi kunci pencarian (kode itu tak bisa dicari, `matchesCustomer` hanya nama dan HP).
+- **Kalkulator**: baris markup hanya dirender bila `result.markup !== null`, jadi tanpa modal tak ada baris dengan tanda kosong. Tahap "Dilewati" di detail tiket tegak. Estimasi di daftar Servis memakai `text-foreground` (bukan `text-muted-foreground`), tanpa `font-semibold`.
+- **"Stok" menggantikan "inventori"** di teks layar (`nav.inventory` kini "Stok": hanya dipakai label sumber di pemilih sparepart). "Persediaan" (istilah akuntansi, `finance.groupStock`) tidak diubah.
+- **Sengaja tidak dikerjakan**: penanda per baris "Tertahan 3 hari" dan "Perlu ditindaklanjuti" (berdekatan dengan chip "Perlu ditindak"), "Barang" lawan "Kasir & Stok", kata "overhead" di bagian Laporan lain, nama cabang pada data demo.
+- **Tes**: `i18n/teksSisa.test.ts` (13: kamus dan bentuk-sumber halaman; sebelas kontrol negatif di Catatan L-96 IPD), empat tes lama (`handoverFlow`, `notifyFlow`, `returnFlow` x2) disesuaikan ke huruf kapital. Jumlah terkini di [[Testing & Security]].
+
+#teks #dashboard #pelanggan #decision
+
 ### Halaman Keuangan: susunan B menggantikan susunan A (L-94, 10 Des 2026)
 
 Sesudah L-92 dipasang, Pemilik meminta susunan B dari dua mockup L-92. Keputusan di wawancara P40; angka dan aturan hitung tidak berubah, hanya `BalancePanel.tsx` (ditulis ulang) dan blok aksi di `FinancePage.tsx`. Entri L-92 di bawah tetap benar untuk alasan angkanya (non-operasional per arah, Awal hanya bulan berjalan, dialog dari menu), tetapi susunan panelnya sudah diganti.

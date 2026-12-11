@@ -482,17 +482,17 @@ for (const theme of ['light']) {
       await page.locator('main [role="group"] button', { hasText: 'Operasional' }).first().click();
       await page.waitForTimeout(400);
     }],
-    // L-66: tab Tim, Wallet, Outlet (editor geofence terbuka), dan Navigasi Pengaturan.
+    // L-66: tab Tim, Wallet, Cabang (editor geofence terbuka; tab bernama Outlet sebelum L-96), dan Navigasi Pengaturan.
     // Dengan BASE_URL ke dev server berenv Supabase palsu, kartu undangan dan kontrol
     // anggota (mode cloud) ikut diperiksa.
-    ...['Tim', 'Wallet', 'Outlet', 'Navigasi'].map((tab) => [
+    ...['Tim', 'Wallet', 'Cabang', 'Navigasi'].map((tab) => [
       `Pengaturan-${tab}`,
       async () => {
         await page.getByRole('link', { name: /^Pengaturan/ }).first().click();
         await page.waitForTimeout(700);
         await page.locator('main [role="group"] button', { hasText: new RegExp(`^${tab}$`) }).first().click();
         await page.waitForTimeout(400);
-        if (tab === 'Outlet') {
+        if (tab === 'Cabang') {
           await page.locator('main button', { hasText: /^Geofence$/ }).first().click();
           await page.waitForTimeout(300);
         }

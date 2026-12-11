@@ -711,7 +711,7 @@ function buildBody(d: ReportDocData): string {
   const outlets =
     d.outletStats.length > 1
       ? section(
-          'Perbandingan Antar-Outlet',
+          'Perbandingan Antar-Cabang',
           `<table>
             <thead><tr><th>Cabang</th><th class="r">Pemasukan</th><th class="r">Pengeluaran</th><th class="r">Bersih</th></tr></thead>
             <tbody>${d.outletStats
@@ -728,7 +728,7 @@ function buildBody(d: ReportDocData): string {
               .join('')}</tbody>
           </table>
           ${
-            d.scopeLabel === 'Semua Outlet'
+            d.scopeLabel === 'Semua Cabang'
               ? ''
               : `<p class="note">Laporan ini disaring ke ${esc(d.scopeLabel)}; tabel ini tetap membandingkan semua cabang.</p>`
           }`,

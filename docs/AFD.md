@@ -134,6 +134,18 @@ flowchart TD
 - Modal dan profit (hanya Pemilik): di bawah biaya tiket yang punya modal tampil dua label, mis. FM-0001 biaya "Rp 1.500.000", lalu "Modal 850.000" dan "Profit +650.000". Profit hijau, rugi kuning. Di lajur biaya yang sempit kedua label boleh turun ke baris sendiri, tak pernah terpotong. Dulu angkanya tampil tanpa tulisan ("-850.000 +650.000").
 - Tombol sparepart di baris tiket yang masih dikerjakan bertulis "+ Part" (dulu ikon chip tanpa tulisan); nama lengkapnya "Tambah sparepart" tetap untuk tooltip dan pembaca layar.
 
+**Teks tambahan L-96 (permintaan Pemilik 2026-12-10, P42):** sisa temuan tinjauan teks dashboard; bunyi berikut menggantikan teks lama di layar yang disebut.
+- Cabang: satu kata "Cabang" di semua teks layar, tak ada lagi "Outlet" ("Semua Cabang", "Perbandingan Antar-Cabang", tab Pengaturan "Cabang", "Nama cabang", "Cabang Utama" di wizard, pilihan penerima tugas "Cabang"). Baris "Cabang: Semua cabang" di konsol Dashboard (S-03) dan chip cakupan di kepala Laporan (S-17) hanya tampil bila ada lebih dari satu cabang aktif; dengan satu cabang keduanya tidak ada (isinya hanya mengulang nama usaha). Tanpa baris cabang, "Hari ini" di ponsel duduk sebaris dengan status data. Nama cabang pada data (Pusat Bandung, Cabang Dago) tidak diubah.
+- Kartu "Perlu Tindakan" Dashboard (S-03): kalimat berhuruf kapital di awal ("Estimasi menunggu keputusan lebih dari 2 hari", "Unit menunggu diambil"), baris bawah hanya fakta umur ("Tertua 3 hari", "Sejak hari ini"; kartu tanpa umur tak punya baris bawah). Kata tujuan ("Buka antrean servis", "Periksa stok") tidak lagi tampil; panah tetap, dan label pembaca layar tetap menyebut tujuannya. Dulu: "estimasi menunggu ... " huruf kecil, "tertua 3 hari · Buka antrean servis".
+- Kalimat panjang di bawah kartu arus kas Dashboard dihapus; penjelasan "arus kas bersih" dan "laba servis" tetap lewat ikon Kamus pada judulnya.
+- "Inventori" menjadi "stok": "Periksa stok", "Ambil Sparepart dari Stok", "Stok masih kosong. Tambahkan barang di menu Kasir & Stok.", "Stoknya dikembalikan.", sumber di pemilih sparepart "Stok".
+- Absensi (S-16): shift yang belum ditutup bertulis "1 belum absen keluar" (dulu "1 blm tutup").
+- Pelanggan (S-10): ringkasan "Semua Pelanggan", "Servis Lebih dari Sekali" (tooltip: "Pelanggan dengan lebih dari satu tiket servis."), dan "Ditampilkan" hanya saat ada pencarian atau chip kategori aktif (tanpa saringan ia mengulang kartu pertama). Satu nama di semua lebar. Kartu memuat "Servis 3x" dan "Nilai Tiket Lunas" (dulu "Servis Lunas"). Kode "ID-xxxxxx" di kartu dan baris dihapus; nomor HP jadi pengenal.
+- Supplier (tak punya nomor layar di AFD): kode "VND-xxxxxx" di kartu dihapus.
+- Kalkulator (tak punya nomor layar di AFD; kartu rincian hanya terlihat Pemilik dan Admin): baris "Markup dari modal + ongkir" tidak tampil selama modal kosong (dulu bernilai tanda kosong).
+- Detail tiket (S-06): tahap yang dilewati bertulis "Dilewati", tegak (dulu "dilewati" miring).
+- Daftar Servis (S-04): estimasi "Est. Rp 500.000" memakai warna teks biasa dan berat normal (dulu abu pudar); awalan "Est." tetap, dan tetap tak setebal biaya final.
+
 ### F-03 Estimasi + persetujuan
 **Layar:** S-06, S-04, S-03
 **Pemicu:** Teknisi yang ditugaskan menekan "Isi estimasi".

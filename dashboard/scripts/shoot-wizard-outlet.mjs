@@ -31,7 +31,7 @@ await page.getByPlaceholder(/Sudirman/i).fill('Jl. Merdeka No. 1, Bandung');
 
 // Advance to the Outlet step (2nd visible step).
 await page.getByRole('button', { name: /Lanjut/i }).click();
-await page.getByText('Outlet / Lokasi').waitFor({ timeout: 5000 });
+await page.getByText('Cabang / Lokasi').waitFor({ timeout: 5000 });
 await page.waitForTimeout(400);
 await page.screenshot({ path: join(OUT, 'wizard-outlet-single.png'), fullPage: true });
 console.log('shot: wizard-outlet-single (default 1 outlet, inherits shop name)');

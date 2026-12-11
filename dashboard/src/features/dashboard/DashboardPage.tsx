@@ -1,4 +1,3 @@
-import { EmptyValue } from '@/components/ui/EmptyValue';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -267,6 +266,8 @@ export function DashboardPage() {
   // cabang dulu menghasilkan 2–5% yang tampak seperti toko gagal.
   const branchScoped = !!activeOutletId && outlets.length > 1;
   const activeOutlet = outlets.find((o) => o.id === activeOutletId) ?? null;
+  // Satu cabang aktif: baris "Cabang" cuma mengulang nama usaha, jadi disembunyikan.
+  const showBranch = outlets.length > 1;
   const pace = monthPace();
   const todayRevenue = useMemo(
     () => computeKpis(incomes, expenses, wallets, today, today).revenue,
@@ -324,13 +325,21 @@ export function DashboardPage() {
           '@max-[561px]/dashboard:grid @max-[561px]/dashboard:grid-cols-[minmax(0,1fr)_auto] @max-[561px]/dashboard:gap-x-3 @max-[561px]/dashboard:px-3 @max-[561px]/dashboard:py-2',
         )}
       >
-        <div className="grid min-w-0 gap-0.5">
-          <span className={consoleKey}>{t('dashboard.branch')}</span>
-          <span className="truncate text-sm font-semibold">
-            {activeOutlet?.name ?? (outlets.length > 1 ? t('dashboard.allBranches') : outlets[0]?.name ?? <EmptyValue />)}
-          </span>
-        </div>
-        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground @max-[561px]/dashboard:col-span-full @max-[561px]/dashboard:border-t @max-[561px]/dashboard:border-dashed @max-[561px]/dashboard:border-border @max-[561px]/dashboard:pt-2">
+        {showBranch && (
+          <div className="grid min-w-0 gap-0.5">
+            <span className={consoleKey}>{t('dashboard.branch')}</span>
+            <span className="truncate text-sm font-semibold">{activeOutlet?.name ?? t('dashboard.allBranches')}</span>
+          </div>
+        )}
+        <span
+          className={cn(
+            'inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground',
+            // Tanpa baris cabang, "Hari ini" duduk sebaris dengan status data
+            // (kolom kiri); dengan cabang, ia baris sendiri di bawah garis putus.
+            showBranch &&
+              '@max-[561px]/dashboard:col-span-full @max-[561px]/dashboard:border-t @max-[561px]/dashboard:border-dashed @max-[561px]/dashboard:border-border @max-[561px]/dashboard:pt-2',
+          )}
+        >
           <span aria-hidden className="size-2 rounded-full bg-highlight" /> {t('dashboard.today')}
         </span>
         <dl className="m-0 flex gap-5 @max-[561px]/dashboard:col-span-full @max-[561px]/dashboard:grid @max-[561px]/dashboard:grid-cols-3 @max-[561px]/dashboard:gap-2">
@@ -461,7 +470,7 @@ export function DashboardPage() {
                         <span className={cn('min-w-8 font-mono text-lg font-semibold tabular-nums', COUNT[alert.tone])}>{alert.count}</span>
                         <span className="grid min-w-0 flex-1 gap-0.5">
                           <strong className="text-sm font-semibold">{message}</strong>
-                          <small className="text-xs text-muted-foreground">{ageText ? `${ageText} · ${action}` : action}</small>
+                          {ageText && <small className="text-xs text-muted-foreground">{ageText}</small>}
                         </span>
                         <ArrowRight aria-hidden className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" />
                       </Link>
@@ -550,7 +559,6 @@ export function DashboardPage() {
                 )}
               </div>
               {isOwner && <BreakEvenReadout from={from} to={to} netCash={monthKpis.netCashFlow} />}
-              <p className="basis-full text-xs text-primary-foreground/80">{t('dashboard.cashNote')}</p>
             </section>
           )}
 

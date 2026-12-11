@@ -103,7 +103,7 @@ export function ServiceModal({
   const draftOwner = draftOrgId && draftUserId ? { orgId: draftOrgId, userId: draftUserId } : null;
   const t = useT();
   const allowedOutletIds = useSessionStore((s) => s.allowedOutletIds);
-  // Pengguna multi-cabang di "Semua Outlet" wajib memilih cabang. Dulu hanya
+  // Pengguna multi-cabang di "Semua Cabang" wajib memilih cabang. Dulu hanya
   // diberitahu SETELAH Simpan, dengan petunjuk ke sidebar yang tertutup jendela
   // ini — dan isiannya hilang saat jendela ditutup untuk mencarinya.
   const needOutlet = !editing && mustPickOutlet(outlets.length);

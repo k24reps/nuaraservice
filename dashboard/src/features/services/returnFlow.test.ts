@@ -39,7 +39,7 @@ describe('teks staf sesuai AFD (F-02)', () => {
     expect(idDict['services.returnFailed']).toBe('Gagal memperbarui tanda dikembalikan');
     expect(idDict['serviceDetail.unreturned']).toBe('Tanda dikembalikan dibatalkan');
     expect(idDict['services.awaitingReturn']).toBe('Belum dikembalikan');
-    expect(idDict['dashboard.alert.cancelledUnreturned']).toBe('unit dibatalkan, belum dikembalikan');
+    expect(idDict['dashboard.alert.cancelledUnreturned']).toBe('Unit dibatalkan, belum dikembalikan');
   });
 
   it('teks tiket Selesai dan Lunas tidak berubah', () => {
@@ -47,7 +47,7 @@ describe('teks staf sesuai AFD (F-02)', () => {
     expect(idDict['serviceDetail.pickedUp']).toBe('Sudah diambil');
     expect(idDict['services.notPickedUp']).toBe('Belum diambil');
     expect(idDict['services.awaiting']).toBe('Menunggu diambil');
-    expect(idDict['dashboard.alert.awaitingPickup']).toBe('unit menunggu diambil');
+    expect(idDict['dashboard.alert.awaitingPickup']).toBe('Unit menunggu diambil');
   });
 
   it('kamus Inggris punya semua kunci baru', () => {

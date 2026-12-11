@@ -222,6 +222,7 @@ Prioritas: P0 = wajib rilis, P1 = sebaiknya ada, P2 = jika sempat. Karena rilis 
 **F-14 Data pelanggan + riwayat**
 - F-14.1 Admin/Pemilik mencari pelanggan dari nama atau nomor WA; halaman pelanggan berisi nama, WA, dan riwayat semua tiket.
 - F-14.2 Dibatalkan (P18.29): fitur Samarkan tidak dibuat. Pemilik menghapus pelanggan dari daftar Pelanggan, sedangkan nama dan nomor WA yang sudah disalin ke tiket lama tetap tampil.
+- F-14.3 Daftar Pelanggan (L-96/P42): ringkasan di atas daftar bernama "Semua Pelanggan" dan "Servis Lebih dari Sekali" (pelanggan dengan lebih dari satu tiket); kartu "Ditampilkan" hanya muncul saat ada pencarian atau chip kategori aktif. Kartu dan baris tidak menampilkan kode ID; nomor HP menjadi pengenal. Nilai Rupiah per pelanggan berlabel "Nilai Tiket Lunas".
 
 **F-15 Klaim garansi**
 - F-15.1 Tombol "Klaim garansi" di tiket lama (Diambil) membuat tiket baru (nomor NS- berikutnya) yang terhubung ke tiket lama; pilih garansi jasa atau sparepart; biaya awal Rp0.

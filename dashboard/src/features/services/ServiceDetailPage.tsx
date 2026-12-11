@@ -947,7 +947,7 @@ export function ServiceDetailPage() {
                     <span className={cn('text-xs', current ? 'font-semibold text-foreground' : 'font-medium text-foreground/80')}>
                       {t(`status.${stage}`)}
                     </span>
-                    <span className={cn('font-mono text-xs text-muted-foreground', skipped && 'italic')}>
+                    <span className="font-mono text-xs text-muted-foreground">
                       {at ?? (skipped ? t('serviceDetail.skipped') : emptyValue)}
                     </span>
                   </span>

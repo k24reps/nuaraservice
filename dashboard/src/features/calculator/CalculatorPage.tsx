@@ -5,7 +5,6 @@ import { Button } from '@/components/dens/button';
 import { Field } from '@/components/dens/field';
 import { Input } from '@/components/dens/input';
 import { cn } from '@/lib/utils';
-import { EmptyValue } from '@/components/ui/EmptyValue';
 import { isManager, roleAllows } from '@/config/plans';
 import type { QuoteChip, QuoteField, QuoteRates } from '@/data/types';
 import { useT, type TranslationKey } from '@/i18n';
@@ -271,10 +270,16 @@ function Calculator({ rates, owner, manager }: { rates: QuoteRates; owner: boole
                 <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2 text-sm">
                   <dt className="text-muted-foreground">{t('quote.ownerProfit')}</dt>
                   <dd className={cn(OWNER_DD, result.profit > 0 && 'text-success-foreground')}>{fmtRp(result.profit)}</dd>
-                  <dt className="text-muted-foreground">{t('quote.ownerMarkup')}</dt>
-                  <dd className={cn(OWNER_DD, result.profit > 0 && 'text-success-foreground')}>
-                    {result.markup === null ? <EmptyValue /> : fmtPercent(result.markup, 1)}
-                  </dd>
+                  {/* Markup = laba dibagi modal; tanpa modal tak ada yang dibagi, jadi
+                      barisnya tidak tampil alih-alih berisi tanda kosong. */}
+                  {result.markup !== null && (
+                    <>
+                      <dt className="text-muted-foreground">{t('quote.ownerMarkup')}</dt>
+                      <dd className={cn(OWNER_DD, result.profit > 0 && 'text-success-foreground')}>
+                        {fmtPercent(result.markup, 1)}
+                      </dd>
+                    </>
+                  )}
                 </dl>
                 <p className="mt-3 text-xs leading-normal text-muted-foreground">{t('quote.ownerNote')}</p>
               </div>

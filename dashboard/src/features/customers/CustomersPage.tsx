@@ -237,13 +237,15 @@ export function CustomersPage() {
       <SummaryStrip
         label={t('customers.summaryAria')}
         items={[
-          { label: t('customers.statTotal'), short: t('customers.statTotalShort'), value: customers.length },
+          { label: t('customers.statTotal'), value: customers.length },
           {
             label: t('customers.statRepeat'),
-            short: t('customers.statRepeatShort'),
+            hint: t('customers.statRepeatHint'),
             value: servicesPending ? EMPTY_VALUE : repeatCount,
           },
-          { label: t('customers.statShown'), short: t('customers.statShownShort'), value: rows.length },
+          // Kartu ketiga hanya berarti saat ada pencarian atau chip aktif; tanpa
+          // saringan ia mengulang kartu pertama persis.
+          ...(filtered ? [{ label: t('customers.statShown'), value: rows.length }] : []),
         ]}
       />
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -362,7 +364,6 @@ export function CustomersPage() {
                   <span className={cn(plate, 'size-11 text-lg')}>{c.name.charAt(0).toUpperCase()}</span>
                   <div className="min-w-0">
                     <div className="truncate font-semibold">{c.name}</div>
-                    <div className="font-mono text-xs text-muted-foreground uppercase">ID-{c.id.slice(0, 6).toUpperCase()}</div>
                   </div>
                 </div>
                 <div className="flex items-center gap-2 font-mono text-xs text-muted-foreground [grid-area:contacts] @max-[808px]/cust:hidden [&>svg]:size-3.5 [&>svg]:shrink-0">
@@ -402,7 +403,6 @@ export function CustomersPage() {
                   <span className={cn(plate, 'size-11 text-lg')}>{c.name.charAt(0).toUpperCase()}</span>
                   <div className="min-w-0 flex-1">
                     <div className="truncate font-semibold">{c.name}</div>
-                    <div className="font-mono text-xs text-muted-foreground uppercase">ID-{c.id.slice(0, 6).toUpperCase()}</div>
                   </div>
                 </div>
 
