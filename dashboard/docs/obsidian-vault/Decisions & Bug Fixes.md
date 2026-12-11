@@ -36,6 +36,17 @@ Tinjauan teks seluruh dashboard (permintaan Pemilik: "banyak teks gak jelas sepe
 
 #teks #servis #kasir #laporan #decision
 
+### Sisa merek FixMaster di cetak Laporan (L-98, 11 Des 2026)
+
+Keputusan bunyi di wawancara P44; tanpa perubahan data, migrasi, atau aturan hitung.
+- **Kaki Laporan memakai `tr('receipt.by')`**, kunci yang sama dengan atribusi nota dan struk ("NUARA DASHBOARD"). Dulu string literal "DICETAK DENGAN FIXMASTER" di `printReport.ts`, satu-satunya sisa merek FixMaster yang tampil di kertas. Satu kunci untuk semua kertas yang keluar dari toko: dua dokumen tak bisa beda kata. Kata "Dicetak" tak diulang di kaki karena kepala laporan sudah memuat "Dicetak <tanggal>".
+- **Tes yang lolos karena alasan salah**: tes nota "jendela cetak nota memuat bilah" membandingkan letak bilah cetak dengan `page.indexOf('DICETAK DENGAN FIXMASTER')`, teks yang sudah tak ada pada nota sejak atribusinya diganti. `indexOf` mengembalikan -1, jadi `toBeGreaterThan(-1)` lolos apa pun letak bilahnya. Kini dibandingkan dengan `class="by"` dan keberadaannya ditegaskan dulu (`> -1`). Kontrol negatif: membalik arah asersi menggagalkan tes, jadi nilainya nyata. Pelajaran umum: asersi urutan berbasis `indexOf` wajib menegaskan kedua indeks bukan -1, dan teks penanda yang diganti di kode harus ikut dicari di tes (cari string lama di `src/` sesudah mengganti teks).
+- **Sengaja tidak diubah**: teks `demo.*` dan `receipt.demo.*` ("FixMaster versi penuh. Daftar gratis"): mode demo (`useDemoStore.enter()`) hanya dipanggil dari `DevSandbox.tsx` dan `TrackingPreview.tsx`, jadi tak pernah tampil di produksi. Kunci penyimpanan `fixmaster-*` dan `app: 'fixmaster'` (K-07) dan komentar kode juga tidak ikut.
+- **Temuan, belum diubah**: CSS `.foot` Laporan (`position: fixed; bottom: -11mm`) di PDF Chromium headless: baris kaki tidak muncul di halaman 1 dan di halaman 2 tercetak di y 58pt dari atas, menimpa baris pertama tabel (`pdftotext -bbox -f 2 -l 2`). Belum dibuktikan di Ctrl+P browser sungguhan. Cara memeriksa tanpa dev server: tes sementara yang menulis `reportDocHtml(...)` ke berkas, `page.emulateMedia({ media: 'print' })` lalu `page.pdf()` dan `pdftoppm`.
+- **Tes**: `printReport.test.ts` +1 (kaki memuat nilai `receipt.by`, tanpa /fixmaster/i di seluruh HTML), `printReceipt.test.ts` asersi urutan dibetulkan. Dua kontrol negatif di Catatan L-98 IPD. Jumlah terkini di [[Testing & Security]].
+
+#cetak #laporan #dashboard #decision
+
 ### Penanda baris Servis dan istilah beban operasional (L-97, 11 Des 2026)
 
 Dua sisa yang sengaja ditunda di L-95 dan L-96, keputusan di wawancara P43; tak ada perubahan data, migrasi, atau aturan hitung.

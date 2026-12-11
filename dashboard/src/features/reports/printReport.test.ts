@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { reportDocHtml, type ReportDocData } from './printReport';
 import { profitLoss, computeBreakEven } from '@/lib/business/overhead';
 import { serviceQuality, salesBreakdown, customerStats, stockValue } from '@/lib/business/reports';
+import { id } from '@/i18n/id';
 import type { Organization } from '@/data/types';
 
 const org: Organization = {
@@ -147,6 +148,15 @@ describe('reportDocHtml', () => {
     expect(html).toContain('Beban operasional');
     expect(html).toContain('Laba kotor vs beban operasional periode ini');
     expect(html).not.toMatch(/overhead/i);
+  });
+
+  it('kaki memuat nama produk yang sama dengan nota dan struk, tanpa merek FixMaster (L-98)', () => {
+    const html = doc();
+    const foot = html.slice(html.indexOf('<div class="foot">'));
+    expect(id['receipt.by']).toBe('NUARA DASHBOARD');
+    expect(foot).toContain(`<span>${id['receipt.by']}</span>`);
+    expect(foot).toContain('Konter Uji');
+    expect(html).not.toMatch(/fixmaster/i);
   });
 });
 
