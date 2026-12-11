@@ -130,7 +130,7 @@ flowchart TD
 
 **Teks tambahan L-95 (permintaan Pemilik 2026-12-10, P41):** tinjauan teks dashboard menemukan label yang tidak menjelaskan dirinya; bunyi berikut menggantikan teks lama di daftar Servis S-04.
 - Ringkasan di atas daftar, satu nama di semua lebar layar (tidak ada lagi versi pendek ponsel): "Semua Tiket" (semua tiket sepanjang waktu, bukan hanya bulan ini), "Dikerjakan" (sudah diterima dan belum selesai dikerjakan), "Siap Diambil" (Selesai atau Lunas, unit belum diambil pelanggan), "Selesai" (selesai dikerjakan, termasuk yang sudah dibayar lunas), dan "Nilai Tiket Lunas" (tidak berubah). Tiap kartu membawa penjelasan sebagai tooltip; tooltip hanya tambahan, nama harus terbaca sendiri. Dulu: Total Servis, Dalam Proses, Menunggu Diambil, Selesai / Lunas; di ponsel Total, Proses, Siap ambil, Selesai.
-- Sakelar lingkup di atas chip status: "Semua", "Belum beres" (semua tiket kecuali arsip; dulu "Belum tuntas"), "Perlu ditindak" (dulu "Tertahan"; tooltip: "Menunggu terlalu lama: konfirmasi biaya ≥ 2 hari, dikerjakan ≥ 3 hari, atau siap diambil ≥ 7 hari tanpa aktivitas"), lalu tombol "Filter" (dulu "Filter lainnya"). Penanda per baris tetap "Tertahan 3 hari" dan "Perlu ditindaklanjuti" (label estimasi, F-03): kedua kata itu berdekatan dengan "Perlu ditindak" dan dirapikan di L-96, bukan di sini.
+- Sakelar lingkup di atas chip status: "Semua", "Belum beres" (semua tiket kecuali arsip; dulu "Belum tuntas"), "Perlu ditindak" (dulu "Tertahan"; tooltip: "Menunggu terlalu lama: konfirmasi biaya ≥ 2 hari, dikerjakan ≥ 3 hari, atau siap diambil ≥ 7 hari tanpa aktivitas"), lalu tombol "Filter" (dulu "Filter lainnya"). Penanda per baris "Tertahan 3 hari" dan "Perlu ditindaklanjuti" (label estimasi, F-03) tidak diubah di sini; kedua kata itu berdekatan dengan "Perlu ditindak" dan dirapikan di L-97.
 - Modal dan profit (hanya Pemilik): di bawah biaya tiket yang punya modal tampil dua label, mis. FM-0001 biaya "Rp 1.500.000", lalu "Modal 850.000" dan "Profit +650.000". Profit hijau, rugi kuning. Di lajur biaya yang sempit kedua label boleh turun ke baris sendiri, tak pernah terpotong. Dulu angkanya tampil tanpa tulisan ("-850.000 +650.000").
 - Tombol sparepart di baris tiket yang masih dikerjakan bertulis "+ Part" (dulu ikon chip tanpa tulisan); nama lengkapnya "Tambah sparepart" tetap untuk tooltip dan pembaca layar.
 
@@ -146,6 +146,11 @@ flowchart TD
 - Detail tiket (S-06): tahap yang dilewati bertulis "Dilewati", tegak (dulu "dilewati" miring).
 - Daftar Servis (S-04): estimasi "Est. Rp 500.000" memakai warna teks biasa dan berat normal (dulu abu pudar); awalan "Est." tetap, dan tetap tak setebal biaya final.
 
+**Teks tambahan L-97 (permintaan Pemilik 2026-12-11, P43):** penanda per baris di daftar Servis (S-04) disamakan dengan chip "Perlu ditindak", dan satu istilah akuntansi diganti kata biasa.
+- Penanda tiket tanpa aktivitas (aturan tiga ambang sama dengan chip "Perlu ditindak"): "3 hari tanpa aktivitas", "9 hari tanpa aktivitas" (dulu "Tertahan 3 hari"). Hanya fakta; tindakannya disebut chip. Tooltip lama "Tidak ada aktivitas pada tiket ini" dihapus karena bunyinya sudah menjelaskan diri.
+- Penanda estimasi (F-03.6) menyebut alasannya, tidak lagi satu kalimat untuk dua sebab: "Estimasi menunggu keputusan" (belum diputuskan lebih dari 2 hari) dan "Estimasi ditolak, belum dibatalkan" (ditolak tetapi tiket belum dibatalkan); sama dengan dua kartu "Perlu Tindakan" di Dashboard. Dulu "Perlu ditindaklanjuti" untuk keduanya. Tiket Konfirmasi Biaya yang kena dua aturan menampilkan dua baris: "3 hari tanpa aktivitas" lalu alasan estimasinya.
+- "Overhead" menjadi "beban operasional" di semua teks layar dan cetak Laporan (Dashboard, Laporan, Keuangan, Kalkulator, wizard): mis. "Kas naik, laba kotor belum menutup beban operasional", kelompok Keuangan "Beban Operasional" (dulu "Beban Operasional · overhead"), "Rincian beban operasional". Kamus Istilah: judul "Beban Operasional", dan satu kalimat di definisinya menyebut "juga disebut overhead" supaya pencari kata lama tetap menemukannya.
+
 ### F-03 Estimasi + persetujuan
 **Layar:** S-06, S-04, S-03
 **Pemicu:** Teknisi yang ditugaskan menekan "Isi estimasi".
@@ -159,14 +164,14 @@ flowchart TD
 - Panel Biaya di S-06 menampilkan baris "Estimasi" dengan keterangan: "Menunggu keputusan pelanggan" (tiket di Konfirmasi biaya tanpa keputusan), "Disetujui oleh <nama>, <tanggal jam>", "Ditolak oleh <nama>, <tanggal jam>", "Persetujuan lisan pelanggan (Express), dicatat oleh <nama>", "Klaim garansi, disetujui otomatis", atau "Disetujui (tiket sebelum pencatatan keputusan)" untuk tiket yang sudah melewati Konfirmasi biaya sebelum fitur ini ada. Keterangan ini hanya teks bacaan; tombol "Disetujui" dan "Ditolak" di panel Biaya dihapus di L-85 (P32.2). Keputusan dibuat di "Ubah Status" (alur utama langkah 3 dan 4) dan boleh diganti selama masih di Konfirmasi biaya (Teknisi lewat "Catat ditolak", Admin/Pemilik dengan memindahkan tahap).
 - Riwayat internal: "Estimasi disetujui pelanggan" dan "Estimasi ditolak pelanggan" (tidak tampil di S-07).
 - Ditolak oleh Admin/Pemilik -> memilih Dibatalkan di StatusModal, catatan terisi "Estimasi ditolak pelanggan" (L-85; tidak ada lagi keputusan Ditolak tercatat terpisah untuk jalur ini, karena tiketnya langsung batal). Ditolak oleh Teknisi -> tiket tetap di Konfirmasi biaya dengan keputusan Ditolak.
-- Label di S-04 dan kartu di S-03 (teks): "Perlu ditindaklanjuti"; kartu Beranda Admin dan Pemilik: "estimasi menunggu keputusan lebih dari 2 hari" dan "estimasi ditolak, tiket belum dibatalkan".
+- Label di S-04 (L-97): "Estimasi menunggu keputusan" atau "Estimasi ditolak, belum dibatalkan" (dulu satu label "Perlu ditindaklanjuti" untuk keduanya); kartu Beranda Admin dan Pemilik: "estimasi menunggu keputusan lebih dari 2 hari" dan "estimasi ditolak, tiket belum dibatalkan".
 - Unit di konter (L-73, P22.2, P22.3): kartu S-03 "unit menunggu diambil" hanya menghitung tiket Selesai atau Lunas yang belum diambil; kartu baru "unit dibatalkan, belum dikembalikan" menghitung tiket Dibatalkan yang belum ditandai dikembalikan dan membuka S-04 dengan saringan "Belum dikembalikan" (chip yang bisa dilepas, seperti "Menunggu diambil"). Strip S-04 "Menunggu Diambil" juga hanya menghitung tiket Selesai atau Lunas; strip tetap empat hitungan di ponsel. Daftar "Unit Menunggu Diambil" di Laporan tidak diubah sampai L-80.
 - Badge "Express" di samping nomor tiket (S-04, S-06).
 
 **Alur alternatif / gagal:**
 - Pengerjaan sebelum disetujui -> "Estimasi belum disetujui pelanggan. Tandai persetujuan dulu." (pesan server untuk permintaan paksa; di layar, pilihan Tunggu part dan Pengerjaan dari Konfirmasi biaya tidak terkunci, melainkan meminta centang persetujuan).
 - Mengubah estimasi yang sudah Disetujui -> "Estimasi sudah disetujui. Selisih biaya diisi di biaya final saat Selesai."
-- > 2 hari di Konfirmasi biaya tanpa keputusan, atau Ditolak tetapi belum dibatalkan -> label "Perlu ditindaklanjuti" di S-04 dan S-03.
+- > 2 hari di Konfirmasi biaya tanpa keputusan, atau Ditolak tetapi belum dibatalkan -> label alasan estimasinya di S-04 (L-97) dan kartu di S-03.
 - Koneksi putus / sesi habis -> sama dengan F-02.
 
 ### F-04 Halaman tracking pelanggan

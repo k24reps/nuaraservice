@@ -801,32 +801,35 @@ export function ServicesPage() {
     );
   };
 
-  // Tiket tuntas tidak pernah ditandai tertahan: tak ada lagi yang ditunggu.
+  // Tiket tuntas tidak pernah ditandai tanpa aktivitas: tak ada lagi yang ditunggu.
+  // Teksnya hanya fakta ("3 hari tanpa aktivitas"); tindakannya disebut chip
+  // "Perlu ditindak" yang menyaring tiket yang sama, jadi tanpa tooltip.
   const renderStall = (s: Service) => {
     const days = isClosedOut(s) ? null : stalledDays(s, today);
     if (days === null) return null;
     return (
-      <span
-        className="mt-1 flex items-center gap-1.5 whitespace-nowrap text-xs font-semibold leading-snug text-warning-foreground"
-        title={t('services.stallHint')}
-      >
+      <span className="mt-1 flex items-center gap-1.5 whitespace-nowrap text-xs font-semibold leading-snug text-warning-foreground">
         <span aria-hidden className="size-2 shrink-0 rounded-full bg-warning-foreground" />
         {interpolate(t('services.stalledDays'), { n: String(days) })}
       </span>
     );
   };
 
-  // "Perlu ditindaklanjuti" (F-03.6): estimasi menunggu keputusan > 2 hari, atau Ditolak tetapi belum dibatalkan.
+  // Tindak lanjut estimasi (F-03.6): menunggu keputusan > 2 hari, atau Ditolak tetapi
+  // belum dibatalkan. Dua sebab, dua kalimat: satu label untuk keduanya tak memberi
+  // tahu apa yang harus dilakukan. Kalimatnya sampai 34 karakter dan kolom status di
+  // 1366px hanya 176px, jadi boleh turun baris (titiknya menempel di baris pertama);
+  // yang dikunci satu baris hanya penanda tanpa aktivitas, yang pendek.
   const renderFollowUp = (s: Service) => {
     const reason = followUpReason(s);
     if (!reason) return null;
     return (
       <span
-        className="mt-1 flex items-center gap-1.5 whitespace-nowrap text-xs font-semibold leading-snug text-warning-foreground"
+        className="mt-1 flex items-start gap-1.5 text-xs font-semibold leading-snug text-warning-foreground"
         data-follow-up={reason}
       >
-        <span aria-hidden className="size-2 shrink-0 rounded-full bg-warning-foreground" />
-        {t('serviceFlow.followUp')}
+        <span aria-hidden className="mt-1 size-2 shrink-0 rounded-full bg-warning-foreground" />
+        {t(reason === 'rejected' ? 'serviceFlow.followUpRejected' : 'serviceFlow.followUpUndecided')}
       </span>
     );
   };

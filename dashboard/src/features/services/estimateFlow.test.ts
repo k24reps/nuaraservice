@@ -144,7 +144,7 @@ describe('Form tiket', () => {
 });
 
 describe('Daftar Servis', () => {
-  it('label "Perlu ditindaklanjuti" dan badge Express ada di Daftar dan Kartu', () => {
+  it('penanda tindak lanjut estimasi dan badge Express ada di Daftar dan Kartu', () => {
     expect(list).toContain('const reason = followUpReason(s);');
     expect(list.match(/\{renderFollowUp\(s\)\}/g)).toHaveLength(2);
     expect(list.match(/\{s\.isExpress &&/g)).toHaveLength(2);

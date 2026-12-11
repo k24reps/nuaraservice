@@ -127,5 +127,26 @@ describe('reportDocHtml', () => {
     expect(html).not.toContain('Rugi usaha');
     expect(doc({ breakEven, running: false })).toContain('Rugi usaha');
   });
+
+  it('struk Laba Rugi menulis "Beban operasional", bukan "Overhead" (L-97)', () => {
+    const breakEven = computeBreakEven(
+      {
+        expenses: [{ date: '2026-11-01', category: 'Sewa', amount: 2_000_000, outletId: null }],
+        from: '2026-11-01',
+        to: '2026-11-30',
+        today: '2026-11-30',
+        rent: {},
+        outletIds: ['o1'],
+        startMonth: '2026-01',
+      },
+      800_000,
+      [sale],
+      [],
+    );
+    const html = doc({ breakEven, running: false });
+    expect(html).toContain('Beban operasional');
+    expect(html).toContain('Laba kotor vs beban operasional periode ini');
+    expect(html).not.toMatch(/overhead/i);
+  });
 });
 

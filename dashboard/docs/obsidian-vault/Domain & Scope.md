@@ -45,6 +45,8 @@ Aplikasi web untuk mengelola **toko/usaha reparasi gadget & elektronik** — mis
 | Pembelian Luar | Part/jasa yang dibeli di luar stok untuk satu tiket, dibayar dari wallet (dulu "Modal Dadakan"; nama kode tetap `modalDadakan*`) |
 | Arsip (tiket) | Tiket Lunas/Batal yang unitnya sudah diambil (`isClosedOut`). Tampil di posisi Semua pada sakelar lingkup Daftar Servis |
 | Belum beres | Semua tiket kecuali arsip: masih dikerjakan, ditagih, atau menunggu diambil. Posisi tengah sakelar lingkup (dulu "Belum tuntas", diganti di L-95); "Perlu ditindak" (dulu "Tertahan") adalah bagian darinya |
+| Tanpa aktivitas | Penanda per baris di daftar Servis: "3 hari tanpa aktivitas" bila tiket belum tuntas tak berubah melewati batas tahapnya (`STALL_DAYS`: 2 hari di Konfirmasi Biaya, 3 hari saat dikerjakan, 7 hari menunggu diambil); dulu "Tertahan 3 hari", diganti di L-97. Chip "Perlu ditindak" menyaring tiket yang sama |
+| Beban operasional | Gaji, sewa, listrik, dan biaya tetap lain yang harus tertutup laba kotor. Kata yang tampil di semua teks layar dan cetak (dulu "overhead", diganti di L-97; Kamus Istilah masih menyebut sinonim itu sekali). Nama kode tetap `overhead` (`finance.groupOverhead`, `reports.plOverhead`, ...) |
 | Anda | Sapaan baku di semua teks layar dan pesan; jangan "kamu/-mu" |
 | S&K | Syarat & Ketentuan servis untuk pelanggan: template bawaan enam pasal, disalin ke tiket saat unit diterima |
 | Ubah / Diperbarui | Tombol & judul aksi = "Ubah" (bukan "Edit"); entri riwayat atas perubahan itu = "Diperbarui" |
