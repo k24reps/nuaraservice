@@ -87,7 +87,7 @@ describe('tata letak Kasir', () => {
     expect(catalogTsx).toContain('[&:disabled>*]:opacity-55');
   });
 
-  it('Semua Outlet: katalog boleh dijelajah, cabang dipilih saat barang pertama', () => {
+  it('Semua Cabang: katalog boleh dijelajah, cabang dipilih saat barang pertama', () => {
     expect(pageTsx).toContain('onAdd={requestAdd}');
     expect(pageTsx).toContain('setCartOutlet(id)');
     // Pilihan cabang = tombol berstatus, bukan radio tanpa label.

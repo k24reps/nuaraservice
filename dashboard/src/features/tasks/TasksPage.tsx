@@ -318,7 +318,7 @@ export function TasksPage() {
       return employees.find((e) => e.id === t.assigneeEmployeeId)?.name ?? 'Karyawan';
     }
     if (t.assigneeType === 'outlet') {
-      return outlets.find((o) => o.id === t.assigneeOutletId)?.name ?? 'Outlet';
+      return outlets.find((o) => o.id === t.assigneeOutletId)?.name ?? 'Cabang';
     }
     return ROLE_LABEL[t.assigneeRole ?? 'karyawan'];
   };

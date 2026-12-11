@@ -349,7 +349,6 @@ export function SuppliersPage() {
                   </span>
                   <div className="min-w-0 flex-1">
                     <div className="truncate font-semibold">{s.name}</div>
-                    <div className="font-mono text-xs text-muted-foreground uppercase">VND-{s.id.slice(0, 6).toUpperCase()}</div>
                   </div>
                 </div>
                 <div className="grid gap-1.5 border-y border-dashed border-border py-3 font-mono text-xs text-muted-foreground">

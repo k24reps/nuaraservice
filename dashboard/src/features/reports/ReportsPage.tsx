@@ -639,13 +639,17 @@ export function ReportsPage() {
                 {t('glossary.open')}
               </Link>
             </Button>
-            <span
-              className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-secondary px-2.5 py-1 text-xs font-medium text-secondary-foreground [&>svg]:size-3.5 [&>svg]:shrink-0"
-              title={t('reports.cakupanLaporan')}
-            >
-              {activeOutletId ? <Store aria-hidden /> : <Boxes aria-hidden />}
-              {scopeLabel}
-            </span>
+            {/* Satu cabang aktif: chip cakupan selalu bertulis "Semua Cabang" dan tak
+                memilah apa pun, jadi hanya tampil bila ada cabang untuk dibedakan. */}
+            {outlets.length > 1 && (
+              <span
+                className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-secondary px-2.5 py-1 text-xs font-medium text-secondary-foreground [&>svg]:size-3.5 [&>svg]:shrink-0"
+                title={t('reports.cakupanLaporan')}
+              >
+                {activeOutletId ? <Store aria-hidden /> : <Boxes aria-hidden />}
+                {scopeLabel}
+              </span>
+            )}
             {/* Kedua tombol ekspor berpindah baris bersama; sebagai saudara lepas,
                 PDF tertinggal di baris filter dan CSV turun sendirian. Di wadah
                 sempit grup ini selebar baris dan tombolnya mengisi; keduanya butuh

@@ -85,7 +85,7 @@ export function PosPage() {
   const reachableOutlets = allowedOutletIds.length
     ? outlets.filter((o) => allowedOutletIds.includes(o.id))
     : outlets;
-  // Mesin kasir milik satu meja: di "Semua Outlet" katalognya campuran stok
+  // Mesin kasir milik satu meja: di "Semua Cabang" katalognya campuran stok
   // beberapa cabang. Katalog boleh dijelajah (owner memeriksa stok semua
   // cabang di sini), tapi cabang dipilih SEBELUM barang pertama masuk
   // keranjang — bukan ditolak setelah keranjang dan pembayaran terisi
@@ -109,7 +109,7 @@ export function PosPage() {
   // struk tersedia tepat saat pelanggan masih di depan meja.
   const [done, setDone] = useState<{ sale: Sale; change: number; phone: string } | null>(null);
   const [outletModal, setOutletModal] = useState(false);
-  // Barang yang diketuk di "Semua Outlet": masuk keranjang setelah cabang dipilih.
+  // Barang yang diketuk di "Semua Cabang": masuk keranjang setelah cabang dipilih.
   const [pendingItem, setPendingItem] = useState<InventoryItem | null>(null);
   // Isi keranjang terakhir yang dikosongkan — "Kosongkan" dulu tanpa jalan kembali.
   const [cleared, setCleared] = useState<{

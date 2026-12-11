@@ -30,7 +30,7 @@ describe('teks sesuai AFD (F-05)', () => {
     expect(idDict['notify.messageCopied']).toBe('Pesan disalin');
     expect(idDict['notify.messageCopyFailed']).toBe('Gagal menyalin pesan');
     expect(idDict['notify.reviewMissing']).toBe('Isi link ulasan Google di Pengaturan.');
-    expect(idDict['dashboard.alert.linkUnsent']).toBe('tiket, link tracking belum dikirim');
+    expect(idDict['dashboard.alert.linkUnsent']).toBe('Tiket, link tracking belum dikirim');
     expect(idDict['serviceDetail.linkUnsent']).toBe('Link belum dikirim');
     expect(idDict['services.awaitingLink']).toBe('Link belum dikirim');
   });

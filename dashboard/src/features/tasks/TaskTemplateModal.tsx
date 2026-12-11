@@ -410,7 +410,7 @@ export function TaskTemplateModal({
             options={[
               { value: 'role', label: 'Peran' },
               { value: 'employee', label: 'Karyawan Spesifik' },
-              ...(outlets.length ? [{ value: 'outlet', label: 'Outlet' }] : []),
+              ...(outlets.length ? [{ value: 'outlet', label: 'Cabang' }] : []),
             ]}
           />
         </Field>
@@ -438,12 +438,12 @@ export function TaskTemplateModal({
           </Field>
         )}
         {assigneeType === 'outlet' && (
-          <Field label="Outlet">
+          <Field label="Cabang">
             <SelectBox
               value={assigneeOutletId}
               onValueChange={setAssigneeOutletId}
               options={outlets.map((o) => ({ value: o.id, label: o.name }))}
-              placeholder="Pilih outlet…"
+              placeholder="Pilih cabang…"
             />
           </Field>
         )}

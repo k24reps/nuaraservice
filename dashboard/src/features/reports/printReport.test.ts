@@ -34,7 +34,7 @@ function doc(over: Partial<ReportDocData> = {}): string {
     org,
     from: '2026-11-01',
     to: '2026-11-30',
-    scopeLabel: 'Semua Outlet',
+    scopeLabel: 'Semua Cabang',
     verdict: { headline: 'Arus kas bersih Rp 1.', source: 'sumber' },
     summary: { income: 2_000_000, expense: 500_000, net: 1_500_000 },
     comparison: {

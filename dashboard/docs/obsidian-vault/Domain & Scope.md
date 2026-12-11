@@ -41,7 +41,7 @@ Aplikasi web untuk mengelola **toko/usaha reparasi gadget & elektronik** — mis
 | Sparepart | Komponen pengganti elektronik (LCD, baterai, IC, dst) |
 | Teknisi | Orang yang mengerjakan reparasi |
 | POS / Kasir | Penjualan langsung (sparepart/aksesori) |
-| Outlet | Cabang/lokasi toko |
+| Cabang | Lokasi toko. Kata di layar selalu "Cabang" (L-96); nama kode dan koleksi tetap `outlets`. Dengan satu cabang aktif, penanda cabang di Dashboard dan Laporan disembunyikan |
 | Pembelian Luar | Part/jasa yang dibeli di luar stok untuk satu tiket, dibayar dari wallet (dulu "Modal Dadakan"; nama kode tetap `modalDadakan*`) |
 | Arsip (tiket) | Tiket Lunas/Batal yang unitnya sudah diambil (`isClosedOut`). Tampil di posisi Semua pada sakelar lingkup Daftar Servis |
 | Belum beres | Semua tiket kecuali arsip: masih dikerjakan, ditagih, atau menunggu diambil. Posisi tengah sakelar lingkup (dulu "Belum tuntas", diganti di L-95); "Perlu ditindak" (dulu "Tertahan") adalah bagian darinya |

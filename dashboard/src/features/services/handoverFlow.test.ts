@@ -31,7 +31,7 @@ describe('teks sesuai AFD (F-07)', () => {
     expect(idDict['handover.reasonRequired']).toBe('Isi alasan serah dengan sisa tagihan.');
     expect(idDict['handover.confirm']).toBe('Serahkan');
     expect(idDict['handover.historyNote']).toBe('Diserahkan dengan sisa tagihan {amount}: {reason}');
-    expect(idDict['dashboard.alert.handedUnpaid']).toBe('unit diserahkan, belum lunas');
+    expect(idDict['dashboard.alert.handedUnpaid']).toBe('Unit diserahkan, belum lunas');
     expect(idDict['services.awaitingHanded']).toBe('Diserahkan, belum lunas');
   });
 
