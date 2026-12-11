@@ -70,8 +70,12 @@ describe('bilah "Cetak lagi / Tutup"', () => {
     const page = write.mock.calls[0][0] as string;
     expect(page).toContain('class="fm-printbar"');
     expect(page).toContain('document.body.getBoundingClientRect()');
-    // Bilah ada di luar `.brand` dan isi nota: bukan bagian kertas.
-    expect(page.indexOf('class="fm-printbar"')).toBeGreaterThan(page.indexOf('DICETAK DENGAN FIXMASTER'));
+    // Bilah ada di luar `.brand` dan isi nota: bukan bagian kertas, jadi tertulis
+    // sesudah baris atribusi di kaki. Penanda harus ada (indexOf -1 meloloskan
+    // asersi urutan apa pun; teks FixMaster yang dulu dicari sudah tak ada).
+    const by = page.indexOf('class="by"');
+    expect(by).toBeGreaterThan(-1);
+    expect(page.indexOf('class="fm-printbar"')).toBeGreaterThan(by);
     vi.restoreAllMocks();
   });
 });

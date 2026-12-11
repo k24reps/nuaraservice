@@ -790,9 +790,11 @@ function buildBody(d: ReportDocData): string {
     { count: `${d.txnRows.length} baris`, flow: true },
   );
 
+  // Atribusi memakai kunci yang sama dengan nota dan struk: satu nama produk di
+  // semua kertas yang keluar dari toko, tak bisa beda kata.
   const foot = `<div class="foot">
     <span>${esc(d.org.name)} · ${esc(period)} · ${esc(d.scopeLabel)}</span>
-    <span>DICETAK DENGAN FIXMASTER</span>
+    <span>${esc(tr('receipt.by'))}</span>
   </div>`;
 
   return `${head}${verdict}${kpis}
