@@ -127,7 +127,7 @@ Prioritas: P0 = wajib rilis, P1 = sebaiknya ada, P2 = jika sempat. Karena rilis 
 - F-03.3 Tahap Pengerjaan terkunci sampai estimasi Disetujui, kecuali tiket Express.
 - F-03.4 Estimasi Ditolak tidak membatalkan tiket otomatis: tiket tetap di Konfirmasi biaya sampai Admin/Pemilik membatalkannya (F-02.6; alasan terisi otomatis, biaya cek diisi, boleh Rp0; teks di AFD F-03). Estimasi Ditolak tampil di kartu "perlu tindakan" di Beranda Admin dan Pemilik, tanpa layar Notifikasi (P18.22); jika yang menandai Ditolak adalah Admin/Pemilik, dialog Batalkan langsung terbuka.
 - F-03.5 Biaya final diisi saat Selesai, nilai awal = estimasi, bisa diubah; kenaikan dari estimasi cukup dicatat tanpa persetujuan ulang.
-- F-03.6 Tiket ditandai "Perlu ditindaklanjuti" di daftar tiket dan beranda jika sudah > 2 hari di Konfirmasi biaya tanpa keputusan, atau estimasinya Ditolak tetapi tiket belum dibatalkan.
+- F-03.6 Tiket ditandai di daftar tiket ("Estimasi menunggu keputusan" atau "Estimasi ditolak, belum dibatalkan", L-97) dan di beranda jika sudah > 2 hari di Konfirmasi biaya tanpa keputusan, atau estimasinya Ditolak tetapi tiket belum dibatalkan.
 - F-03.7 Kasus gagal: menekan Pengerjaan sebelum estimasi disetujui ditolak dengan pesan yang menyebut syaratnya (teks di AFD F-03).
 
 **F-04 Halaman tracking pelanggan**

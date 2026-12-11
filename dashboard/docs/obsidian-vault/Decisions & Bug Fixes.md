@@ -36,6 +36,18 @@ Tinjauan teks seluruh dashboard (permintaan Pemilik: "banyak teks gak jelas sepe
 
 #teks #servis #kasir #laporan #decision
 
+### Penanda baris Servis dan istilah beban operasional (L-97, 11 Des 2026)
+
+Dua sisa yang sengaja ditunda di L-95 dan L-96, keputusan di wawancara P43; tak ada perubahan data, migrasi, atau aturan hitung.
+- **"3 hari tanpa aktivitas"** menggantikan "Tertahan 3 hari" (`services.stalledDays`). Bunyi lama menyiratkan tiketnya macet karena sesuatu; yang diukur `stalledDays` cuma `updatedAt` terakhir (komentar fungsinya sudah menyebut label itu "tanpa aktivitas", bukan klaim durasi). Tooltip `services.stallHint` dihapus: tindakannya sudah disebut chip "Perlu ditindak", yang menyaring tiket yang sama. Ambangnya tak berubah dan beda per tahap (`STALL_DAYS`: 2 / 3 / 7 hari).
+- **Penanda estimasi menyebut alasan**: `followUpReason(s)` sudah membedakan `'undecided'` dan `'rejected'`, tetapi satu kunci `serviceFlow.followUp` ("Perlu ditindaklanjuti") menutupi keduanya. Kini `serviceFlow.followUpUndecided` ("Estimasi menunggu keputusan") dan `serviceFlow.followUpRejected` ("Estimasi ditolak, belum dibatalkan"); atribut `data-follow-up` tetap.
+- **Kalimat estimasi boleh turun baris**: terukur di `/demo` 1366px, kolom status hanya 176px sedangkan "Estimasi menunggu keputusan" 180px dan "Estimasi ditolak, belum dibatalkan" 198px; dengan `whitespace-nowrap` teksnya melewati wadahnya (`scrollWidth` 180 dan 198 di atas `clientWidth` 176). Span penanda estimasi kini `items-start` tanpa `whitespace-nowrap`, titiknya `mt-1` menempel di baris pertama. Penanda "tanpa aktivitas" (127px) tetap satu baris. Di 320 sampai 1100px keduanya muat. Simulasi "ditolak": `repository.patch('services', id, { estimateDecision: 'ditolak' })` dari Playwright; hati-hati, `patch` menyegarkan `updatedAt`, jadi penanda tanpa aktivitas tiket itu ikut hilang (bukan regresi).
+- **"Beban operasional", bukan "overhead"** di semua NILAI kamus id dan en (en: "operating expenses"): grup Keuangan, baris Laba Rugi, vonis Dashboard, rincian titik impas Laporan, petunjuk Gaji/Lainnya/Kas Kurang/Asset, catatan Kalkulator, wizard. Nama kunci dan komentar tidak diubah (`finance.groupOverhead` dst.). Kamus Istilah: entri `overhead` berjudul "Beban Operasional" dan dibuka "Juga disebut overhead."; itu satu-satunya penyebutan kata lama yang tersisa di teks layar dan dijaga tes. Cetak Laporan (struk Laba Rugi) ikut lewat kamus.
+- **Sengaja tidak dikerjakan**: "Barang" lawan "Kasir & Stok" (tombol "+ Barang" di Kasir dinilai sudah jelas); footer cetak Laporan `DICETAK DENGAN FIXMASTER` (`printReport.ts`, sisa merek FixMaster) ditemukan di sela pekerjaan ini dan dilaporkan ke Pemilik, bukan diubah.
+- **Tes**: `i18n/teksPenanda.test.ts` (6: penanda tanpa tooltip, penanda estimasi per alasan, kalimat estimasi boleh turun baris, tak ada "overhead" di nilai kamus id/en, bunyi Dashboard/Keuangan/Laporan/Kalkulator, sinonim Kamus Istilah sekali), `printReport.test.ts` +1 (struk Laba Rugi). Sembilan kontrol negatif di Catatan L-97 IPD. Jumlah terkini di [[Testing & Security]].
+
+#teks #servis #dashboard #decision
+
 ### Teks sisa dirapikan: Cabang, Dashboard, Pelanggan, Kalkulator (L-96, 10 Des 2026)
 
 Sepuluh temuan sisa tinjauan teks dashboard (temuan 9 sampai 18 dari L-95), keputusan di wawancara P42; tak ada perubahan data, migrasi, atau aturan hitung.

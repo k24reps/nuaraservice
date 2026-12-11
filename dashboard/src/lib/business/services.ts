@@ -188,15 +188,16 @@ export function estimateReadout(
   return null;
 }
 
-/** Konfirmasi biaya tanpa keputusan lebih dari ini = "Perlu ditindaklanjuti" (F-03.6). */
+/** Konfirmasi biaya tanpa keputusan lebih dari ini = perlu tindak lanjut (F-03.6). */
 export const ESTIMATE_FOLLOW_UP_DAYS = 2;
 
 export type FollowUpReason = 'undecided' | 'rejected';
 
 /**
- * "Perlu ditindaklanjuti" (F-03.6): lebih dari 2 hari di Konfirmasi biaya tanpa
- * keputusan, atau estimasi Ditolak tetapi tiket belum dibatalkan. Umur memakai
- * `updatedAt` (daftar tidak memuat riwayat), sama dengan peringatan Beranda.
+ * Tindak lanjut estimasi (F-03.6; teks di daftar Servis menyebut alasannya):
+ * lebih dari 2 hari di Konfirmasi biaya tanpa keputusan, atau estimasi Ditolak
+ * tetapi tiket belum dibatalkan. Umur memakai `updatedAt` (daftar tidak memuat
+ * riwayat), sama dengan peringatan Beranda.
  */
 export function followUpReason(
   ticket: FlowTicket & Pick<Service, 'updatedAt'>,

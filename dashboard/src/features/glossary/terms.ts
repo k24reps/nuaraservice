@@ -70,7 +70,7 @@ export const GLOSSARY: GlossaryTerm[] = [
     term: 'Laba Servis',
     short: 'Biaya final tiket servis dikurangi harga modal part yang dipakai.',
     body:
-      'Dihitung dari tiket yang SELESAI dalam periode, bukan saat dibayar. DP yang ditahan dan biaya pengecekan dari tiket batal ikut dihitung sebagai pendapatan. Refund DP, kembalian kelebihan bayar, dan koreksi biaya turun dicatat "Refund Servis" dan sudah diperhitungkan di sini, jadi tidak masuk overhead.',
+      'Dihitung dari tiket yang SELESAI dalam periode, bukan saat dibayar. DP yang ditahan dan biaya pengecekan dari tiket batal ikut dihitung sebagai pendapatan. Refund DP, kembalian kelebihan bayar, dan koreksi biaya turun dicatat "Refund Servis" dan sudah diperhitungkan di sini, jadi tidak masuk beban operasional.',
     formula: 'Biaya final − HPP part tiket',
     example: 'Ganti LCD dibayar Rp 1,95 jt, modal LCD Rp 1,35 jt → laba servis Rp 600 rb.',
     seenIn: [
@@ -81,21 +81,21 @@ export const GLOSSARY: GlossaryTerm[] = [
   {
     id: 'laba-kotor',
     term: 'Laba Kotor',
-    short: 'Untung dari pekerjaan dan penjualan, sebelum dikurangi overhead.',
+    short: 'Untung dari pekerjaan dan penjualan, sebelum dikurangi beban operasional.',
     body:
-      'Gabungan laba servis dan laba penjualan Kasir, dikurangi beban langsung (garansi, refund, ongkos kirim). Inilah yang harus cukup besar untuk menutup overhead.',
+      'Gabungan laba servis dan laba penjualan Kasir, dikurangi beban langsung (garansi, refund, ongkos kirim). Inilah yang harus cukup besar untuk menutup beban operasional.',
     formula: 'Laba servis + (Penjualan − HPP barang) − Beban langsung',
     example: 'Laba servis Rp 2,4 jt + laba jualan Rp 1,6 jt − garansi Rp 65 rb = laba kotor Rp 3,93 jt.',
     seenIn: [{ label: 'Laporan', to: '/reports' }],
   },
   {
     id: 'overhead',
-    term: 'Overhead (Beban Operasional)',
+    term: 'Beban Operasional',
     short: 'Biaya rutin untuk membuat toko tetap buka, ada atau tidak ada servis.',
     body:
-      'Gaji, sewa, listrik & air, internet & pulsa, transportasi, perlengkapan, perawatan, pemasaran, pajak & retribusi, admin bank, konsumsi, operasional lain-lain. Diambil otomatis dari catatan Keuangan. Bulan berjalan diestimasi per kategori dari rata-rata bulan sebelumnya (gaji yang belum dibayar tetap terhitung); sewa tahunan dibagi rata 12 bulan.',
+      'Juga disebut overhead. Gaji, sewa, listrik & air, internet & pulsa, transportasi, perlengkapan, perawatan, pemasaran, pajak & retribusi, admin bank, konsumsi, operasional lain-lain. Diambil otomatis dari catatan Keuangan. Bulan berjalan diestimasi per kategori dari rata-rata bulan sebelumnya (gaji yang belum dibayar tetap terhitung); sewa tahunan dibagi rata 12 bulan.',
     formula: 'Jumlah beban operasional periode ini (bulan berjalan: estimasi)',
-    example: 'Gaji Rp 8,5 jt + sewa Rp 5 jt + listrik Rp 1,2 jt + internet Rp 400 rb = overhead Rp 15,1 jt/bulan.',
+    example: 'Gaji Rp 8,5 jt + sewa Rp 5 jt + listrik Rp 1,2 jt + internet Rp 400 rb = beban operasional Rp 15,1 jt/bulan.',
     seenIn: [
       { label: 'Laporan', to: '/reports' },
       { label: 'Keuangan', to: '/finance' },
@@ -106,7 +106,7 @@ export const GLOSSARY: GlossaryTerm[] = [
     term: 'Beban Langsung',
     short: 'Biaya yang muncul karena transaksi tertentu, bukan untuk membuka toko.',
     body:
-      'Garansi yang ditanggung toko, refund penjualan, dan ongkos kirim yang tidak bisa ditempelkan ke barang. Mengurangi laba kotor, bukan menambah overhead. Hasil akhir break-even tetap sama.',
+      'Garansi yang ditanggung toko, refund penjualan, dan ongkos kirim yang tidak bisa ditempelkan ke barang. Mengurangi laba kotor, bukan menambah beban operasional. Hasil akhir break-even tetap sama.',
     formula: 'Garansi + Refund Penjualan + Ongkos Kirim',
     example: 'Klaim garansi LCD Rp 450 rb → laba kotor bulan itu turun Rp 450 rb.',
     seenIn: [
@@ -117,11 +117,11 @@ export const GLOSSARY: GlossaryTerm[] = [
   {
     id: 'break-even',
     term: 'Break-Even (Titik Impas)',
-    short: 'Titik ketika laba kotor persis menutup overhead.',
+    short: 'Titik ketika laba kotor persis menutup beban operasional.',
     body:
       'Di atas 100% berarti toko untung setelah semua biaya tetap dibayar (surplus); di bawah 100% berarti belum. Dibaca bersama arus kas: kas bisa naik padahal belum impas (gaji belum dibayar), atau turun padahal sudah untung (uang tertahan di stok).',
-    formula: 'Laba kotor ÷ Overhead × 100%',
-    example: 'Laba kotor Rp 21 jt, overhead Rp 10,5 jt → 200%, surplus Rp 10,5 jt.',
+    formula: 'Laba kotor ÷ Beban operasional × 100%',
+    example: 'Laba kotor Rp 21 jt, beban operasional Rp 10,5 jt → 200%, surplus Rp 10,5 jt.',
     seenIn: [
       { label: 'Dashboard', to: '/' },
       { label: 'Laporan', to: '/reports' },
@@ -130,11 +130,11 @@ export const GLOSSARY: GlossaryTerm[] = [
   {
     id: 'laba-usaha',
     term: 'Laba Usaha (Laba Rugi)',
-    short: 'Untung toko setelah semua biaya, termasuk overhead.',
+    short: 'Untung toko setelah semua biaya, termasuk beban operasional.',
     body:
-      'Laba kotor dikurangi overhead. Inilah jawaban "bulan ini untung berapa". Berbeda dari arus kas: pembelian stok, kasbon, dan prive mengubah kas tapi bukan biaya, sedangkan servis yang selesai tapi belum dibayar sudah dihitung sebagai pendapatan. Selama periode masih berjalan, angka ini dibaca sebagai sisa yang perlu dikejar sampai impas.',
-    formula: 'Laba kotor − Overhead',
-    example: 'Laba kotor Rp 18 jt − overhead Rp 15,1 jt = laba usaha Rp 2,9 jt (margin usaha 9% dari pendapatan Rp 32 jt).',
+      'Laba kotor dikurangi beban operasional. Inilah jawaban "bulan ini untung berapa". Berbeda dari arus kas: pembelian stok, kasbon, dan prive mengubah kas tapi bukan biaya, sedangkan servis yang selesai tapi belum dibayar sudah dihitung sebagai pendapatan. Selama periode masih berjalan, angka ini dibaca sebagai sisa yang perlu dikejar sampai impas.',
+    formula: 'Laba kotor − Beban operasional',
+    example: 'Laba kotor Rp 18 jt − beban operasional Rp 15,1 jt = laba usaha Rp 2,9 jt (margin usaha 9% dari pendapatan Rp 32 jt).',
     seenIn: [{ label: 'Laporan', to: '/reports' }],
   },
   {
@@ -167,8 +167,8 @@ export const GLOSSARY: GlossaryTerm[] = [
     term: 'Aset Tetap',
     short: 'Alat kerja yang dipakai bertahun-tahun: laptop kerja, solder station, mikroskop, etalase.',
     body:
-      'Pembeliannya mengurangi saldo, tapi bukan beban bulan itu, jadi tidak masuk overhead dan tidak dihitung sebagai pengeluaran usaha. Nuara Dashboard tidak menghitung penyusutan.',
-    example: 'Beli solder station Rp 2,5 jt: saldo −Rp 2,5 jt, overhead bulan ini tidak berubah.',
+      'Pembeliannya mengurangi saldo, tapi bukan beban bulan itu, jadi tidak masuk beban operasional dan tidak dihitung sebagai pengeluaran usaha. Nuara Dashboard tidak menghitung penyusutan.',
+    example: 'Beli solder station Rp 2,5 jt: saldo −Rp 2,5 jt, beban operasional bulan ini tidak berubah.',
     seenIn: [{ label: 'Keuangan', to: '/finance' }],
   },
   {
@@ -197,7 +197,7 @@ export const GLOSSARY: GlossaryTerm[] = [
     id: 'prive',
     term: 'Prive',
     short: 'Uang usaha yang diambil pemilik untuk keperluan pribadi.',
-    body: 'Saldo wallet berkurang, tapi bukan beban usaha, jadi tidak mengurangi laba maupun masuk overhead.',
+    body: 'Saldo wallet berkurang, tapi bukan beban usaha, jadi tidak mengurangi laba maupun masuk beban operasional.',
     example: 'Pemilik mengambil Rp 2 jt untuk kebutuhan rumah: saldo −Rp 2 jt, laba tetap.',
     seenIn: [{ label: 'Keuangan', to: '/finance' }],
   },
@@ -206,7 +206,7 @@ export const GLOSSARY: GlossaryTerm[] = [
     term: 'Selisih Kas',
     short: 'Beda antara saldo di aplikasi dan uang yang benar-benar ada.',
     body:
-      'Dicatat lewat Hitung saldo (Keuangan, atau Pengaturan › Wallet), sehingga saldo dikalibrasi tanpa menimpa angka diam-diam. Prinsip kehati-hatian: kas KURANG diakui sebagai beban (overhead) karena kerugiannya nyata; kas LEBIH menambah saldo tapi bukan omzet, karena biasanya penjualan yang lupa dicatat. Selisih yang sering dan besar tanda ada pencatatan yang terlewat.',
+      'Dicatat lewat Hitung saldo (Keuangan, atau Pengaturan › Wallet), sehingga saldo dikalibrasi tanpa menimpa angka diam-diam. Prinsip kehati-hatian: kas KURANG diakui sebagai beban operasional karena kerugiannya nyata; kas LEBIH menambah saldo tapi bukan omzet, karena biasanya penjualan yang lupa dicatat. Selisih yang sering dan besar tanda ada pencatatan yang terlewat.',
     formula: 'Uang dihitung − Saldo aplikasi',
     example: 'Aplikasi Rp 2.500.000, laci Rp 2.430.000 → Selisih Kas Kurang Rp 70.000 (beban hari ini).',
     seenIn: [
