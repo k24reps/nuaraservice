@@ -58,6 +58,8 @@ export default defineConfig({
     include: [
       'src/**/*.{test,spec}.{ts,tsx}',
       'supabase/functions/**/*.{test,spec}.ts',
+      // Alat penyesuaian data lama (L-104): Node murni, tanpa dependensi, diuji dengan data tiruan.
+      'scripts/data-lama/**/*.test.mjs',
     ],
     exclude: ['tests/integration/**', 'node_modules/**'],
     coverage: {

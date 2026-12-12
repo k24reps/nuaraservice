@@ -64,6 +64,7 @@ Baca sebelum bekerja. Jangan menebak jika dokumen tidak menjelaskan; tanyakan le
 | Probe UI | `BASE_URL=http://localhost:5173 node scripts/audit-mobile.mjs` dan `scripts/audit-zoom.mjs` (dev server jalan; di container cloud tambah `PW_CHROMIUM=/opt/pw-browsers/chromium`) |
 | Uji migrasi lokal | `bash scripts/simulasi/jalankan.sh <migrasi.sql> <uji.sql>` (PostgreSQL 16 sementara dengan tiruan Supabase; pengganti staging sampai L-44, contoh: `0106_teknisi_role_hardening.sql scripts/simulasi/uji-0106.sql`) |
 | Uji keadaan akhir | `bash scripts/simulasi/jalankan-akhir.sh` (semua migrasi dipasang, lalu setiap `uji-*.sql` dijalankan; menangkap migrasi baru yang merusak jaminan migrasi lama; keluar bukan 0 bila ada yang gagal) |
+| Uji alat data lama | `bash scripts/simulasi/jalankan-data-lama.sh` (alur penuh L-104 di PostgreSQL sementara: Backup tiruan dan ekspor tabel baca-saja, usulan lewat kedua jalur, SQL, dua kali terapan, penjaga uang dan stok; panduan Pemilik di `dashboard/scripts/data-lama/README.md`) |
 | Katalog komponen | `npm run dev`, buka `/dev/komponen` |
 | Ikon | `npm run brand:render` (butuh ImageMagick) |
 
