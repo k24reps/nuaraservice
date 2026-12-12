@@ -41,6 +41,7 @@ import { useCollectionRange, rangeForTimestamp } from '@/hooks/useCollectionRang
 import { fmtRp, fmtPercent } from '@/lib/format';
 import { localDateStr, localDateOf, fmtDate, isInRange } from '@/lib/time';
 import { isCapitalFlow, summarize } from '@/lib/business/finance';
+import { netProfitPair } from '@/lib/business/netProfit';
 import {
   trendSeries,
   transactionRows,
@@ -362,6 +363,7 @@ export function ReportsPage() {
   const finalLabel = running
     ? t(operating >= 0 ? 'reports.plRunningSurplus' : 'reports.plRunningShort')
     : t(operating >= 0 ? 'reports.plOperating' : 'reports.plOperatingLoss');
+  const netPair = netProfitPair({ operating, hasOverhead, running, expenses: fExpenses });
   // "Lainnya" gampang jadi tempat membuang catatan; porsi besar = biaya bulanan membengkak.
   const otherShare =
     breakEven && breakEven.overhead.total > 0 ? (breakEven.overhead.byCategory.Lainnya ?? 0) / breakEven.overhead.total : 0;
@@ -843,6 +845,37 @@ export function ReportsPage() {
                             }
                             amount={running ? fmtRp(Math.abs(operating)) : signedPlain(operating)}
                           />
+                        )}
+                        {netPair && (
+                          // Laba bersih = laba usaha; Prive di sampingnya supaya tak dikurangkan sendiri.
+                          // Flex-wrap, bukan dua kolom tetap: nominal 8 digit turun ke baris sendiri
+                          // di wadah sempit, tanpa breakpoint dan tanpa luberan.
+                          <li className="border-t border-dashed border-border pt-3">
+                            <dl aria-label={t('reports.plNetPair')} className="flex flex-wrap gap-x-6 gap-y-3">
+                              <div className="min-w-[9rem] flex-1">
+                                <dt className="text-xs font-medium text-muted-foreground">
+                                  <Term id="laba-usaha">{t(netPair.loss ? 'reports.plNetLoss' : 'reports.plNet')}</Term>
+                                </dt>
+                                <dd
+                                  className={cn(
+                                    'mt-0.5 font-mono text-base font-semibold whitespace-nowrap tabular-nums',
+                                    PL_TONE_TEXT[finalTone],
+                                  )}
+                                >
+                                  {signedPlain(netPair.net)}
+                                </dd>
+                              </div>
+                              <div className="min-w-[9rem] flex-1">
+                                <dt className="text-xs font-medium text-muted-foreground">
+                                  <Term id="prive">{t('reports.plOwnerDraw')}</Term>
+                                </dt>
+                                <dd className="mt-0.5 font-mono text-base font-semibold whitespace-nowrap tabular-nums text-foreground">
+                                  {fmtRp(netPair.ownerDraw)}
+                                </dd>
+                              </div>
+                            </dl>
+                            <p className="mt-2 text-xs text-muted-foreground">{t('reports.plNetNote')}</p>
+                          </li>
                         )}
                       </ul>
 

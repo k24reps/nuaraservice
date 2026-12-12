@@ -2,6 +2,7 @@ import { openPrintWindow, escapeHtml } from '@/lib/print';
 import { fmtRp, fmtRpCompact, fmtPercent, EMPTY_VALUE } from '@/lib/format';
 import { fmtDate } from '@/lib/time';
 import { trendGeometry } from '@/lib/business/reports';
+import { netProfitPair } from '@/lib/business/netProfit';
 import {
   overheadBreakdown,
   categoryLabel,
@@ -408,6 +409,13 @@ function buildBody(d: ReportDocData): string {
   const finalLabel = d.running
     ? tr(operating >= 0 ? 'reports.plRunningSurplus' : 'reports.plRunningShort')
     : tr(operating >= 0 ? 'reports.plOperating' : 'reports.plOperatingLoss');
+  // Aturan tampil dan angkanya sama dengan layar: lihat netProfitPair.
+  const net = netProfitPair({
+    operating,
+    hasOverhead,
+    running: d.running,
+    expenses: d.expenseByCategory.map(([category, amount]) => ({ category, amount })),
+  });
   const plTable = `<table class="pl"><tbody>
       ${plRow(tr('reports.plServiceRevenue'), fmtRp(pl.serviceRevenue), { sub: interpolate(tr('reports.plUnits'), { n: String(d.unitsDone) }) })}
       ${plRow(tr('reports.plServiceCost'), minus(pl.serviceCost))}
@@ -433,7 +441,14 @@ function buildBody(d: ReportDocData): string {
             })
           : ''
       }
-    </tbody></table>`;
+      ${
+        net
+          ? plRow(tr(net.loss ? 'reports.plNetLoss' : 'reports.plNet'), plain(net.net), { cls: net.loss ? 'crit' : 'up' }) +
+            plRow(tr('reports.plOwnerDraw'), fmtRp(net.ownerDraw))
+          : ''
+      }
+    </tbody></table>
+    ${net ? `<p class="note">${esc(tr('reports.plNetNote'))}</p>` : ''}`;
   const breakEven = be
     ? section(
         tr('reports.plTitle'),

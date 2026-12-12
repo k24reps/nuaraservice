@@ -795,7 +795,9 @@ di dalam rentang) = "Kurang untuk impas"/"Surplus setelah overhead", nada warn/o
 kotor baru sampai hari ini sedangkan overhead bulan berjalan dihitung sebulan penuh; periode
 yang sudah tutup = "Laba usaha"/"Rugi usaha" + margin usaha, nada ok/crit. Tanpa overhead
 tercatat: baris Overhead "belum dicatat", tanpa baris akhir, dan petunjuk `beEmpty` tetap
-muncul. Judul memakai `Term` baru `laba-usaha`. Kanal indeks pertama kini "Laba rugi ·
+muncul. Sejak L-100 (12 Des 2026) baris akhir periode tutup diikuti pasangan sel "Laba bersih"
+(= laba usaha, "Rugi bersih" bila rugi) dan "Prive" dengan satu catatan; aturan tampilnya satu fungsi,
+`netProfitPair` di [`lib/business/netProfit.ts`](src/lib/business/netProfit.ts), dipakai layar dan PDF. Judul memakai `Term` baru `laba-usaha`. Kanal indeks pertama kini "Laba rugi ·
 margin 58%" (LED ok/warn hanya bila overhead tercatat). PDF memuat struk yang sama di bagian
 yang sama, sebelum grafik tren.
 
