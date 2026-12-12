@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   filterCatalog,
   matchesCatalogQuery,
+  matchesStockFilter,
+  needsCost,
   parseStockFilter,
   sortCatalog,
   stockState,
@@ -46,7 +48,17 @@ describe('stockSummary', () => {
       item('b', 1, 2, { costPrice: 50 }),
       item('c', 5, 2, { costPrice: 10 }),
     ]);
-    expect(s).toEqual({ total: 3, out: 1, low: 1, value: 50 + 50 });
+    expect(s).toEqual({ total: 3, out: 1, low: 1, value: 50 + 50, noCost: 0 });
+  });
+
+  it('menghitung barang bermodal Rp 0, termasuk yang habis (L-103)', () => {
+    const s = stockSummary([
+      item('LCD iPhone 12', 2, 1, { costPrice: 0 }),
+      item('Baterai A1964', 0, 1, { costPrice: 0 }),
+      item('Kabel flexi', 5, 1, { costPrice: 20_000 }),
+    ]);
+    expect(s.noCost).toBe(2);
+    expect(s.total).toBe(3);
   });
 
   it('stok minus tidak mengurangi nilai stok', () => {
@@ -104,5 +116,42 @@ describe('filterCatalog', () => {
       'LCD iPhone 12',
     ]);
     expect(filterCatalog(list, { stock: 'out', query: '' }).map((i) => i.name)).toEqual(['Baterai A1964']);
+  });
+});
+
+describe('needsCost dan saringan "Modal belum diisi" (L-103, P50)', () => {
+  it('needsCost: hanya modal yang ada dan <= 0; modal yang tak dimuat bukan "belum diisi"', () => {
+    expect(needsCost({ costPrice: 0 })).toBe(true);
+    expect(needsCost({ costPrice: -1 })).toBe(true);
+    expect(needsCost({ costPrice: 850_000 })).toBe(false);
+    expect(needsCost({})).toBe(false);
+  });
+
+  it('matchesStockFilter: nocost menyaring modal Rp 0, saringan lain tetap keadaan stok', () => {
+    const lcd = item('LCD iPhone 12', 2, 1, { costPrice: 0 });
+    const habis = item('Baterai A1964', 0, 1, { costPrice: 100_000 });
+    expect(matchesStockFilter(lcd, 'nocost')).toBe(true);
+    expect(matchesStockFilter(habis, 'nocost')).toBe(false);
+    expect(matchesStockFilter(habis, 'out')).toBe(true);
+    expect(matchesStockFilter(lcd, 'out')).toBe(false);
+    expect(matchesStockFilter(lcd, 'all')).toBe(true);
+  });
+
+  it('filterCatalog nocost: hanya barang bermodal Rp 0 (14 barang, 6 kosong -> 6 kartu)', () => {
+    const rows = [
+      ...['LCD iPhone 12', 'Baterai A1964', 'Kabel flexi power Oppo', 'Konektor charger', 'Speaker A52', 'Kamera depan'].map((n) =>
+        item(n, 3, 1, { costPrice: 0 }),
+      ),
+      ...Array.from({ length: 8 }, (_, i) => item(`Barang ${i + 1}`, 3, 1, { costPrice: 50_000 })),
+    ];
+    const out = filterCatalog(rows, { stock: 'nocost', query: '' });
+    expect(out).toHaveLength(6);
+    expect(out.every((r) => r.costPrice === 0)).toBe(true);
+    // Saringan dan kata kunci bersama: modal kosong yang namanya memuat "lcd".
+    expect(filterCatalog(rows, { stock: 'nocost', query: 'lcd' }).map((r) => r.name)).toEqual(['LCD iPhone 12']);
+  });
+
+  it('nocost bukan nilai ?stock= (alamat Dashboard dan nav_counts tak mengenalnya)', () => {
+    expect(parseStockFilter('nocost')).toBe('all');
   });
 });

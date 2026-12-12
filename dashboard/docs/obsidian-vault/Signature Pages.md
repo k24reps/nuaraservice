@@ -427,6 +427,9 @@ ikut, sehingga markah lama dan `?stock=low|out` dari peringatan Dashboard tetap 
   `lib/business/stock.ts` (`stockState`, `stockSummary`, `filterCatalog`), dipakai juga badge
   sidebar dan Dashboard.
 - **Karyawan** melihat kartu yang sama tanpa tuts, tanpa Nilai Stok, tanpa "+ Barang".
+- **Modal belum diisi (L-103, 12 Des 2026).** Hanya manajer: sel keempat di strip (di antara Habis dan Nilai Stok, ada hanya bila ada barang bermodal Rp 0, jumlahnya
+  `stockSummary.noCost`) dan chip netral `Badge variant="secondary"` "Modal belum diisi" di kartu, di bawah nama. Sel itu nilai `StockFilter` `'nocost'`: bukan keadaan
+  stok, tak ada di `nav_counts` maupun `?stock=`. Saringan kembali ke Semua sendiri saat barang terakhirnya terisi. Karyawan tak melihat apa pun soal modal.
 - **Semua Outlet boleh dijelajah.** Panel "Pilih cabang kasir" yang menggantikan katalog dihapus.
   Cabang baru ditanya saat barang pertama masuk keranjang; barang itu langsung ditambahkan
   setelah cabangnya dipilih (bila memang milik cabang itu).

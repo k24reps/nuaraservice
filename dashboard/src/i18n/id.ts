@@ -1356,6 +1356,8 @@ export const id = {
   // ---------- i18n 5b — sisa manual ----------
   'inventory.statLow': 'Menipis',
   'inventory.statOut': 'Habis',
+  'inventory.statNoCost': 'Modal belum diisi',
+  'inventory.costMissingHint': 'Modal belum diisi: laba barang ini terhitung penuh',
   'inventory.statValue': 'Nilai Stok',
   'customers.statTotal': 'Semua Pelanggan',
   'customers.statRepeat': 'Servis Lebih dari Sekali',

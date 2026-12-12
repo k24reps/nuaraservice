@@ -96,6 +96,9 @@ export function InventoryModal({ open, onClose, editing, categories, restock = f
   const defaultWallet = (wallets.find((w) => w.isCash) ?? wallets[0])?.id ?? '';
   const walletPick = payWalletId === '' ? defaultWallet : payWalletId === 'none' ? '' : payWalletId;
   const previewCost = averageCost(editing?.stock ?? 0, editing?.costPrice ?? 0, added, unit);
+  // Modal Rp 0 (L-103, P50.2): hanya peringatan, barang tetap bisa disimpan (stok titipan, retur).
+  // Saat stok masuk dibeli, modalnya dihitung dari pembelian, jadi petunjuk ini tak berlaku.
+  const costMissing = !buying && parseRpInput(costPrice) <= 0;
 
   const save = async () => {
     if (!name.trim()) return fail('name', t('inventory.namaBarangWajibDiisi'));
@@ -413,7 +416,10 @@ export function InventoryModal({ open, onClose, editing, categories, restock = f
           </Field>
         )}
         <div className={row}>
-          <Field label={t('inventory.hargaModalHpp')} hint={buying ? t('inventory.costFromPurchase') : undefined}>
+          <Field
+            label={t('inventory.hargaModalHpp')}
+            hint={buying ? t('inventory.costFromPurchase') : costMissing ? t('inventory.costMissingHint') : undefined}
+          >
             <TextInput
               capitalize="none"
               className={money}
