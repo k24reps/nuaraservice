@@ -1341,6 +1341,8 @@ export const en: Dictionary = {
   // ---------- i18n 5b — sisa manual ----------
   'inventory.statLow': 'Low',
   'inventory.statOut': 'Out',
+  'inventory.statNoCost': 'Cost not set',
+  'inventory.costMissingHint': 'Cost not set: profit on this item counts in full',
   'inventory.statValue': 'Stock Value',
   'customers.statTotal': 'All Customers',
   'customers.statRepeat': 'More than One Service',

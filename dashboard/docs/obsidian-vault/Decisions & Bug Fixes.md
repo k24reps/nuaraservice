@@ -13,6 +13,27 @@ Catatan keputusan desain penting + bug nyata yang ditemukan saat verifikasi.
 
 ## Keputusan desain
 
+### Rapikan inventaris: "Modal belum diisi" (L-103, 12 Des 2026)
+
+Keputusan di wawancara P50; tanpa migrasi, tanpa kolom, tanpa mengubah laba lama (baris tiket dan penjualan menyimpan salinan modal saat dipakai).
+- **Modal Rp 0 = belum diisi** (`needsCost` di `lib/business/stock.ts`): `costPrice` ada dan <= 0. Modal yang tak dimuat (undefined) bukan "belum diisi", jadi data yang tak
+  membawa modal tak ikut tertandai. Barang yang habis tetap dihitung.
+- **Saringan = nilai baru `StockFilter` `'nocost'`**, bukan boolean terpisah: strip ringkasan adalah kelompok pilihan tunggal (Semua, Menipis, Habis), jadi sel baru ikut
+  pola "ketuk lagi = kembali ke Semua". `matchesStockFilter` jadi satu aturan untuk daftar kartu dan hitungan chip kategori. `parseStockFilter` tetap hanya `low`/`out`:
+  `'nocost'` bukan keadaan stok dan tak ada di `nav_counts` (0081) maupun tautan Dashboard.
+- **Hanya manajer** (`isMgr`: Pemilik dan Admin; F-09.8): chip kartu, sel strip, dan petunjuk form. Karyawan tak melihat modal sama sekali.
+- **Kembali ke Semua sendiri.** Saat `noCost` jadi 0 sementara saringan `'nocost'` aktif, `PosCatalog` mengembalikan saringan ke Semua di tengah render (pola
+  `seenRequest` yang sudah ada). Tanpa ini sel hilang tetapi daftar tetap kosong, dan barang baru bermodal Rp 0 nanti diam-diam menyaring daftar.
+- **Chip netral** (`Badge variant="secondary"`): komentar kartu menyatakan hanya keadaan yang menuntut tindakan yang berwarna (menipis, habis); chip amber akan bersaing
+  dengan cincin Menipis.
+- **Form: peringatan saja** (`costMissing = !buying && parseRpInput(costPrice) <= 0` di `InventoryModal`): barang titipan atau retur tak boleh tertahan karena modalnya
+  belum diketahui. Saat stok masuk dibeli, modal dihitung dari pembelian dan kolomnya terkunci, jadi petunjuk tak berlaku. Petunjuk tampil juga di form barang baru yang
+  masih kosong (Rp 0 sebelum diketik); dibiarkan karena nadanya pengingat, bukan galat.
+- **Stok minimum**: tidak berubah. Form tak punya nilai bawaan (kosong menjadi 0); angka 2 di semua barang menurut analisis Pemilik berasal dari pengisian manual atau
+  impor, dan pembenarannya pekerjaan data (L-104).
+- **Tes**: `lib/business/stock.test.ts` (+5), `features/inventory/costMissingFlow.test.tsx` (11: chip dan sel untuk Admin, karyawan tak melihat, saringan, kembali ke Semua,
+  petunjuk form, simpan dengan modal kosong tetap jalan, teks id/en, cermin sumber). Jumlah terkini di [[Testing & Security]].
+
 ### Jenis part di pembelian luar (L-102, 12 Des 2026)
 
 Keputusan di wawancara P49; kunci dan migrasi di [[Data Layer]] (migration `0124`), tanpa kolom tabel baru.

@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { Boxes, Pencil, Plus, Search } from 'lucide-react';
 import { LoadState, loadPending, countCategories, categoryOf } from '@/components/ui';
 import { Button } from '@/components/dens/button';
+import { Badge } from '@/components/dens/badge';
 import { EmptyState } from '@/components/dens/empty-state';
 import { FilterChips } from '@/components/dens/filter-chips';
 import { SummaryStrip } from '@/components/dens/summary-strip';
@@ -13,6 +14,8 @@ import { fmtRp } from '@/lib/format';
 import { pickOnEnter } from '@/lib/business/pos';
 import {
   filterCatalog,
+  matchesStockFilter,
+  needsCost,
   parseStockFilter,
   stockState,
   stockSummary,
@@ -86,6 +89,10 @@ export function PosCatalog({
   };
 
   const summary = useMemo(() => stockSummary(inventory), [inventory]);
+  // Saringan "Modal belum diisi" (L-103) kembali ke Semua sendiri saat barang terakhirnya
+  // sudah terisi: sel strip-nya ikut hilang, dan barang baru bermodal Rp 0 nanti tak
+  // menyaring daftar diam-diam.
+  if (stockFilter === 'nocost' && (!isMgr || summary.noCost === 0)) setStockFilter('all');
   const categories = useMemo(
     () => [...new Set(inventory.map((i) => i.category).filter(Boolean))].sort(),
     [inventory],
@@ -95,7 +102,7 @@ export function PosCatalog({
   const categoryCounts = useMemo(
     () =>
       countCategories(
-        stockFilter === 'all' ? inventory : inventory.filter((i) => stockState(i) === stockFilter),
+        stockFilter === 'all' ? inventory : inventory.filter((i) => matchesStockFilter(i, stockFilter)),
       ),
     [inventory, stockFilter],
   );
@@ -161,6 +168,17 @@ export function PosCatalog({
             onSelect: pickStock('out'),
             pressed: stockFilter === 'out',
           },
+          // Modal Rp 0 membuat laba barang terhitung penuh; hanya Pemilik dan Admin melihat modal (F-09.8).
+          ...(isMgr && summary.noCost > 0
+            ? [
+                {
+                  label: t('inventory.statNoCost'),
+                  value: summary.noCost,
+                  onSelect: pickStock('nocost'),
+                  pressed: stockFilter === 'nocost',
+                },
+              ]
+            : []),
           ...(isMgr ? [{ label: t('inventory.statValue'), value: fmtRp(summary.value), wide: true }] : []),
         ]}
       />
@@ -260,6 +278,12 @@ export function PosCatalog({
                   >
                     <span className="text-sm font-semibold leading-snug [overflow-wrap:anywhere]">{item.name}</span>
                     {branch && <span className="text-xs text-muted-foreground">{branch}</span>}
+                    {isMgr && needsCost(item) && (
+                      // Netral, bukan warna peringatan: warna kartu hanya untuk menipis dan habis.
+                      <Badge variant="secondary" className="font-medium">
+                        {t('inventory.statNoCost')}
+                      </Badge>
+                    )}
                     <span className="mt-auto flex flex-wrap items-end justify-between gap-x-2 gap-y-1">
                       <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
                         <span

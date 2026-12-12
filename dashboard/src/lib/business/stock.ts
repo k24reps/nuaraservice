@@ -11,8 +11,27 @@ interface Stocked {
 }
 
 export type StockState = 'out' | 'low' | 'ok';
-/** Saringan di strip ringkasan: Semua, Menipis, Habis. */
-export type StockFilter = 'all' | 'low' | 'out';
+/**
+ * Saringan di strip ringkasan: Semua, Menipis, Habis, dan Modal belum diisi (L-103, P50.3).
+ * Yang terakhir bukan keadaan stok dan tak ada di nav_counts maupun `?stock=`; ia hanya
+ * menyaring barang bermodal Rp 0 untuk Pemilik dan Admin.
+ */
+export type StockFilter = 'all' | 'low' | 'out' | 'nocost';
+
+/**
+ * Modal (HPP) Rp 0 = belum diisi: laba barang itu terhitung penuh. `costPrice` yang tak ada
+ * (data yang tak memuat modal) bukan "belum diisi", jadi tak ikut tertandai.
+ */
+export function needsCost(item: { costPrice?: number }): boolean {
+  return item.costPrice !== undefined && item.costPrice <= 0;
+}
+
+/** Satu aturan untuk saringan strip: dipakai daftar kartu dan hitungan chip kategori. */
+export function matchesStockFilter(item: Stocked & { costPrice?: number }, filter: StockFilter): boolean {
+  if (filter === 'all') return true;
+  if (filter === 'nocost') return needsCost(item);
+  return stockState(item) === filter;
+}
 
 export function stockState(item: Stocked): StockState {
   if (item.stock <= 0) return 'out';
@@ -31,25 +50,30 @@ export interface StockSummary {
   out: number;
   /** Modal tertanam di stok (HPP × stok). Hanya untuk owner/admin. */
   value: number;
+  /** Barang bermodal Rp 0 (L-103). Hanya untuk owner/admin. */
+  noCost: number;
 }
 
 export function stockSummary(items: (Stocked & { costPrice: number })[]): StockSummary {
   let low = 0;
   let out = 0;
   let value = 0;
+  let noCost = 0;
   for (const item of items) {
     const state = stockState(item);
     if (state === 'out') out++;
     else if (state === 'low') low++;
+    if (needsCost(item)) noCost++;
     value += item.costPrice * Math.max(0, item.stock);
   }
-  return { total: items.length, low, out, value };
+  return { total: items.length, low, out, value, noCost };
 }
 
 interface CatalogItem extends Stocked {
   name: string;
   category: string;
   sku?: string | null;
+  costPrice?: number;
 }
 
 /** Cocok bila kata kunci ada di nama, kategori, atau SKU (huruf besar/kecil sama). */
@@ -83,7 +107,7 @@ export function filterCatalog<T extends CatalogItem>(
   return sortCatalog(
     items.filter(
       (i) =>
-        (stock === 'all' || stockState(i) === stock) &&
+        matchesStockFilter(i, stock) &&
         (!inCategory || inCategory(i)) &&
         matchesCatalogQuery(i, query),
     ),
