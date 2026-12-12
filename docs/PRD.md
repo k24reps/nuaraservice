@@ -1,6 +1,6 @@
 # PRD (Product Requirements Document) - Nuara Dashboard
 
-> Versi: 0.8 | Diperbarui: 2026-12-10 | Status: Draft
+> Versi: 0.9 | Diperbarui: 2026-12-12 | Status: Draft
 
 > [!note] Sejak 2026-11-21 (wawancara P13)
 > Dasar kode Nuara Dashboard adalah salinan FixMaster (TRD 1). Dokumen ini tetap acuan fitur dan istilah. Perilaku aplikasi yang berbeda dari PRD dicatat di IPD bagian "Daftar Selisih" dan diputuskan Pemilik per butir; sampai diputuskan, aplikasi berperilaku seperti FixMaster.
@@ -106,6 +106,7 @@ Prioritas: P0 = wajib rilis, P1 = sebaiknya ada, P2 = jika sempat. Karena rilis 
 - F-01.10 Daftar keluhan bawaan diambil dari nota landing page (index.html) per jenis perangkat.
 - F-01.11 Kasus gagal: koneksi putus saat simpan -> pesan koneksi dengan tombol Coba lagi (teks di AFD F-01); isian tidak hilang; tidak terbentuk tiket ganda saat Coba lagi (satu penanda per form; server menolak penanda kembar, migrasi 0112).
 - F-01.12 Isian form buat tiket tidak hilang saat sesi habis: draf tersimpan sementara di browser (kecuali password/pola unit) dan dipulihkan setelah muat ulang atau masuk kembali; draf bertahan paling lama 24 jam, lalu hilang sendiri (P25.1), dan dihapus setelah tiket tersimpan.
+- F-01.13 Merek dicatat di isian sendiri, terpisah dari model atau tipe (L-99, P45); "merek + tipe" di F-01.1 menjadi dua isian. Merek wajib untuk jenis perangkat Laptop/PC dan HP/Tablet dan opsional untuk Printer dan Elektronik; yang wajib ditandai per jenis perangkat di Pengaturan, bukan dikunci pada nama jenisnya. Jenis kerusakan dipilih dari daftar per jenis perangkat saat unit diterima, supaya servis bisa dikelompokkan; keluhan teks bebas (F-01.1) tetap ada. Aturan wajib hanya untuk tiket baru; tiket lama boleh kosong sampai penyesuaian data lama (L-104). Bentuk pilihan jenis kerusakan, daftar awal, dan apakah jenis kerusakan wajib ditetapkan Pemilik di awal L-99; teksnya di AFD F-01.
 
 **F-02 Tahap + tugaskan teknisi**
 - F-02.1 Tahap: Diterima -> Diagnosa (boleh dilewati) -> Konfirmasi biaya -> Tunggu part (boleh dilewati) -> Pengerjaan -> Selesai -> Diambil. Dibatalkan bisa dari tahap Diterima sampai Selesai, lalu dilanjutkan ke Dikembalikan (F-02.10). Transisi lengkap di BSD bagian 4. Di aplikasi, Lunas adalah status sendiri (dari pelunasan) dan Diambil adalah penanda terpisah, bukan tahap; Dikembalikan adalah nama penanda untuk tiket Dibatalkan yang unitnya sudah diserahkan (P18.4).
@@ -167,6 +168,7 @@ Prioritas: P0 = wajib rilis, P1 = sebaiknya ada, P2 = jika sempat. Karena rilis 
 - F-07.7 Kelebihan bayar (dibayar > tagihan, mis. biaya final lebih kecil dari DP, atau DP lebih besar dari biaya cek) dikembalikan lewat tombol "Kembalikan kelebihan": nominal maksimal sebesar kelebihan, dari akun kas yang dipilih, dicatat sebagai uang keluar (jenis `refund`); ditolak jika saldo akun kurang (F-11.2). Di aplikasi (P18.2), kelebihan DP dikembalikan otomatis saat Selesai, tanpa tombol terpisah.
 - F-07.8 Nota pelunasan bisa dicetak (58/80 mm) atau ringkasannya dikirim lewat WA (wa.me). Isi: logo, nama, alamat, WA workshop, nomor tiket, tanggal, nama pelanggan, perangkat, biaya final, diskon, total dibayar, sisa, garansi jasa dan sparepart. Rincian pembayaran per tanggal dan akun kas tidak dicetak (P18.10).
 - F-07.9 Kasus gagal: total split tidak sama dengan nominal ditolak dengan pesan yang menyebut kedua angka (teks di AFD F-07).
+- F-07.10 Tiket yang dilunasi dengan biaya final Rp 0 wajib beralasan (L-101, P45): Admin atau Pemilik mengisi alasan tertulis yang tercatat dan terlihat di detail tiket bersama siapa dan kapan. Tiket klaim garansi dikecualikan (Rp 0 memang wajar). Tiket lama yang sudah Rp 0 tanpa alasan tidak diubah otomatis; alasannya diisi manual (L-104). Titik wajibnya (saat Selesai, saat Lunas, atau keduanya), cara menyimpan alasan, dan teksnya ditetapkan di awal L-101; teks di AFD F-07.
 
 **F-08 Kelola akun staf**
 - F-08.1 Hanya Pemilik: undang staf lewat email (nama, email, peran), ubah peran, ubah jadwal kerja. Staf mendaftar sendiri lewat undangan dan masuk dengan email dan password; password minimal 8 karakter (P18.6).
@@ -187,6 +189,8 @@ Prioritas: P0 = wajib rilis, P1 = sebaiknya ada, P2 = jika sempat. Karena rilis 
 - F-09.7 Barang di bawah stok minimum ditandai "stok menipis".
 - F-09.8 Modal dan profit per tiket hanya terlihat Pemilik. Harga modal barang di daftar stok (S-12, S-13) terlihat Pemilik dan Admin, karena Admin mengisi harga beli saat barang masuk.
 - F-09.9 Sparepart bisa ditambahkan ke tiket langsung dari daftar tiket (S-04) dan dari daftar tiket Teknisi di beranda (S-03) lewat dialog cepat, tanpa membuka detail tiket; aturan F-09.3 dan F-09.4 tetap berlaku.
+- F-09.10 Pembelian luar (beli dadakan, F-09.4) punya jenis part (L-102, P45), dipilih dari daftar jenis part, sehingga "Beli LCD" dan "LCD" dihitung sebagai part yang sama. Laporan "Part terpakai di servis" ikut menghitung pembelian luar per jenis part sebagai baris terpisah bertanda pembelian luar (keputusan Pemilik 2026-12-12; sebelumnya baris pembelian luar dikecualikan). Baris lama tanpa jenis tampil sebagai "Belum digolongkan" sampai penyesuaian data lama (L-104). Daftar jenis part dan teksnya ditetapkan di awal L-102; teks di AFD F-09.
+- F-09.11 Rapikan inventaris (L-103, P45): barang berharga modal Rp 0 ditandai "Modal belum diisi" di daftar stok dan form barang (hanya Pemilik dan Admin, F-09.8) supaya laba servis dan penjualan tidak terhitung terlalu tinggi; stok minimum diisi per barang, tanpa nilai bawaan. Mengisi modal tidak mengubah laba tiket atau penjualan yang sudah tercatat, karena barisnya menyimpan salinan harga modal saat dipakai. Harga modal dan stok minimum yang benar berasal dari Pemilik; daftar barang yang perlu diisi dibuat di L-104.
 
 **F-10 Absensi staf**
 - F-10.1 Staf menekan Masuk/Pulang; waktu diambil dari server (WIB), juga bila staf menulis absen tanpa lewat tombol (L-83).
@@ -212,6 +216,7 @@ Prioritas: P0 = wajib rilis, P1 = sebaiknya ada, P2 = jika sempat. Karena rilis 
 - F-12.3 Jumlah tiket per status (masuk, selesai, diambil, dibatalkan, dikembalikan; masing-masing menurut tanggal masuk tahap itu), jumlah tiket masuk per jenis perangkat, kinerja per teknisi (tiket diambil + nilai servis).
 - F-12.4 Setiap angka dibandingkan dengan bulan sebelumnya (selisih Rupiah/jumlah dan persen).
 - F-12.5 Kasus gagal: bulan tanpa data menampilkan pesan bulan kosong (teks di AFD F-12).
+- F-12.6 Laba bersih bulanan (L-100, P45): kartu Laba Rugi menampilkan "Laba bersih" berdampingan dengan "Prive" periode yang sama (keputusan Pemilik 2026-12-12). Laba bersih sama dengan Laba usaha, yaitu laba kotor dikurangi beban operasional; rumusnya tidak berubah dan tak ada angka "Sisa setelah prive". Prive tidak mengurangi laba karena bukan beban usaha. Diberi catatan bahwa laba dihitung dari unit yang diambil, sedangkan prive dari uang yang keluar. Hanya Pemilik; teks di AFD F-12.
 
 **F-13 Beranda ringkasan**
 - F-13.1 Pemilik: perlu tindakan (Konfirmasi biaya > 2 hari, estimasi Ditolak belum dibatalkan, siap diambil, Dibatalkan belum Dikembalikan, link belum dikirim, belum lunas, diserahkan dengan sisa tagihan), tiket aktif per tahap, kas hari ini per akun, stok menipis, absensi hari ini.
