@@ -46,6 +46,8 @@ import {
   trendSeries,
   transactionRows,
   sparepartUsage,
+  partUsageKey,
+  partUsageLabel,
   restockSuggestions,
   stageFunnel,
   serviceQuality,
@@ -1551,10 +1553,10 @@ export function ReportsPage() {
                 <ul>
                   {partUsage.slice(0, 8).map((p) => (
                     <Channel
-                      key={p.name}
+                      key={partUsageKey(p)}
                       name={
                         <>
-                          {p.name} · {fmtRp(p.cost)}
+                          {partUsageLabel(p, t('reports.partPembelianLuar'), t('reports.partBelumDigolongkan'))} · {fmtRp(p.cost)}
                         </>
                       }
                       value={`${p.qty}x`}

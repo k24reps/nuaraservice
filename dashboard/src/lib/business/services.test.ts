@@ -505,11 +505,13 @@ describe('aksi cepat sparepart di Daftar Servis', () => {
 });
 
 describe('modal dadakan: part yang dibeli di luar stok', () => {
-  const ok = { name: 'LCD Oppo A5 beli di toko sebelah', amount: 250000, walletId: 'kas' };
+  const ok = { name: 'LCD Oppo A5 beli di toko sebelah', partType: 'LCD', amount: 250000, walletId: 'kas' };
 
-  it('memeriksa keterangan, nominal, lalu wallet', () => {
+  it('memeriksa keterangan, jenis part, nominal, lalu wallet', () => {
     expect(modalDadakanIssue(ok)).toBeNull();
     expect(modalDadakanIssue({ ...ok, name: '   ' })).toBe('serviceDetail.modalNameRequired');
+    expect(modalDadakanIssue({ ...ok, partType: '' })).toBe('serviceDetail.modalPartTypeRequired');
+    expect(modalDadakanIssue({ ...ok, partType: '   ' })).toBe('serviceDetail.modalPartTypeRequired');
     expect(modalDadakanIssue({ ...ok, amount: 0 })).toBe('serviceDetail.modalAmountRequired');
     expect(modalDadakanIssue({ ...ok, amount: Number.NaN })).toBe('serviceDetail.modalAmountRequired');
     expect(modalDadakanIssue({ ...ok, walletId: '' })).toBe('serviceDetail.modalWalletRequired');
@@ -527,6 +529,7 @@ describe('modal dadakan: part yang dibeli di luar stok', () => {
       kind: 'manual',
       expenseId: 'exp-1',
       walletId: 'kas',
+      partType: 'LCD',
     });
     expect(withPartAdded([], line)[0].deducted).toBe(false);
     expect(serviceModalTotal([line])).toBe(250000);

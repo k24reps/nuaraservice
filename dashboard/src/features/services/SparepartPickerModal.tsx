@@ -13,6 +13,8 @@ import { isManager } from '@/config/plans';
 import { EMPTY_VALUE, fmtRp, fmtRpInput, parseRpInput } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { modalDadakanIssue, STATUS_BADGE, type ModalDadakanInput } from '@/lib/business/services';
+import { PartTypeField } from './PartTypeField';
+import { usePartTypes } from './usePartTypes';
 import { toast } from '@/stores/toast';
 import type { Service, ServiceSparepart, Wallet } from '@/data/types';
 import { useT } from '@/i18n';
@@ -65,10 +67,12 @@ export function SparepartPickerModal({
   const [qtyById, setQtyById] = useState<Record<string, string>>({});
   const [source, setSource] = useState<Source>('inventory');
   const [modalName, setModalName] = useState('');
+  const [modalPartType, setModalPartType] = useState('');
   const [modalAmount, setModalAmount] = useState('');
   const [walletId, setWalletId] = useState('');
   const [saving, setSaving] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
+  const partTypes = usePartTypes(open && !!modalDadakan && source === 'modal', modalPartType);
   // Wallet bisa baru termuat setelah jendela terbuka; tanpa ini pilihan yang
   // tampil (opsi pertama) berbeda dari nilai yang disimpan (kosong).
   const wallet = modalDadakan?.wallets.some((w) => w.id === walletId)
@@ -122,7 +126,12 @@ export function SparepartPickerModal({
   const saveModal = async (e: FormEvent) => {
     e.preventDefault();
     if (!modalDadakan || saving) return;
-    const input = { name: modalName, amount: parseRpInput(modalAmount), walletId: wallet };
+    const input = {
+      name: modalName,
+      partType: partTypes.canonical(modalPartType),
+      amount: parseRpInput(modalAmount),
+      walletId: wallet,
+    };
     const issue = modalDadakanIssue(input);
     if (issue) {
       toast.warning(t(issue));
@@ -134,6 +143,7 @@ export function SparepartPickerModal({
         // Tetap terbuka seperti tab inventori: satu unit bisa butuh dua part
         // dari toko sebelah. Wallet dibiarkan, biasanya sama.
         setModalName('');
+        setModalPartType('');
         setModalAmount('');
         nameRef.current?.focus();
       }
@@ -210,6 +220,7 @@ export function SparepartPickerModal({
                 autoFocus
               />
             </Field>
+            <PartTypeField value={modalPartType} onChange={setModalPartType} chips={partTypes.chips} />
             <div className="grid gap-3 @min-[26rem]/pk:grid-cols-2">
               <Field label={t('serviceDetail.modalAmount')}>
                 <TextInput

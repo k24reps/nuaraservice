@@ -1,7 +1,7 @@
 import { openPrintWindow, escapeHtml } from '@/lib/print';
 import { fmtRp, fmtRpCompact, fmtPercent, EMPTY_VALUE } from '@/lib/format';
 import { fmtDate } from '@/lib/time';
-import { trendGeometry } from '@/lib/business/reports';
+import { partUsageLabel, trendGeometry } from '@/lib/business/reports';
 import { netProfitPair } from '@/lib/business/netProfit';
 import {
   overheadBreakdown,
@@ -540,7 +540,7 @@ function buildBody(d: ReportDocData): string {
           <tbody>${d.partUsage
             .map(
               (p) => `<tr>
-                <td>${esc(p.name)}
+                <td>${esc(partUsageLabel(p, 'pembelian luar', 'Belum digolongkan'))}
                   <div class="bar-track"><div class="bar-fill" style="width:${pct(p.qty, maxPartQty)}%"></div></div>
                 </td>
                 <td class="r num">${p.qty}</td>
@@ -549,7 +549,7 @@ function buildBody(d: ReportDocData): string {
             )
             .join('')}</tbody>
         </table>
-        <p class="note">Hanya sparepart yang stoknya sudah dipotong.</p>`,
+        <p class="note">Sparepart dari stok yang sudah dipotong, ditambah pembelian luar per jenis part.</p>`,
   );
 
   const funnel = section(

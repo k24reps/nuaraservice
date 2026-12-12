@@ -13,6 +13,30 @@ Catatan keputusan desain penting + bug nyata yang ditemukan saat verifikasi.
 
 ## Keputusan desain
 
+### Jenis part di pembelian luar (L-102, 12 Des 2026)
+
+Keputusan di wawancara P49; kunci dan migrasi di [[Data Layer]] (migration `0124`), tanpa kolom tabel baru.
+- **Jenis part = kunci JSONB opsional `partType`** di baris `kind: 'manual'` pada `services.spareparts` (`ServiceSparepart.partType?`). Baris lama tanpa kunci tetap utuh
+  dan tampil "Belum digolongkan" di Laporan sampai L-104 menggolongkannya. Alasan tanpa kolom: baris sparepart sudah JSONB, `update_service_parts` menyimpan array klien
+  apa adanya, dan `restore_org_data` membawa JSONB apa adanya, jadi tak ada jalur lain yang perlu diubah.
+- **Ketik bebas dengan saran** (P49.1), bukan daftar tetap: `lib/business/partType.ts` (`canonicalPartType`, `partTypeSuggestions`, `knownPartTypes`). Saran = kategori barang
+  di Stok + jenis yang pernah dipakai di pembelian luar, paling sering dulu, lalu yang bertahan di Stok, lalu abjad. Ejaan disamakan dengan yang sudah ada tanpa melihat
+  huruf besar-kecil dan spasi ("lcd" dan "LCD " menjadi "LCD"); bila ejaannya beragam, yang terbanyak menang. Pola sama dengan merek (L-99, P46.2).
+- **Wajib di form, tidak di server** (P49.2): `modalDadakanIssue` menolak jenis kosong dengan `serviceDetail.modalPartTypeRequired` ("Isi jenis part.") untuk tambah DAN ubah.
+  Server sengaja tidak menolak jenis kosong: bundel lama dan pemulihan cadangan tetap bisa mencatat. Akibatnya, mengubah baris pembelian luar lama tanpa jenis di form
+  kini memaksa jenis diisi; dianggap wajar karena itu saat paling murah untuk menggolongkannya.
+- **Laporan per jenis** (P49.3, P49.4): `sparepartUsage` menghitung baris `kind: 'manual'` per jenis (kunci huruf kecil, ejaan terbanyak menang) sebagai baris `outside: true`,
+  terpisah dari part stok walau namanya sama (`partUsageKey` memberi `luar:<jenis>`). Baris stok tetap hanya bila `deducted`; pembelian luar tak mengenal `deducted` dan
+  **tiket Dibatalkan ikut dihitung** (uang sudah keluar, part tidak kembali ke stok). Bunyi lewat `partUsageLabel`: "LCD · pembelian luar", "Belum digolongkan · pembelian luar".
+  Kartu di `ReportsPage.tsx` dan cetak (`printReport.ts`) memakai fungsi yang sama.
+- **Form berbagi satu komponen**: `PartTypeField` (kolom "Jenis part" + chip saran `SuggestChips`) dipakai form Pembelian Luar di detail tiket (inline di panel Sparepart,
+  bukan dialog) dan tab "Pembelian Luar" di pemilih sparepart; `usePartTypes` membaca koleksi `services` dan `inventory`.
+- **Huruf pertama dikapitalkan** karena `TextInput` dens (`capitalize="first"`): jenis pertama yang diketik "lcd" tersimpan "Lcd" bila belum ada ejaan lain; yang diketik "LCD"
+  tetap. Sama dengan kolom alasan di L-101; tidak diubah.
+- **Tes**: `lib/business/partType.test.ts`, `features/services/partTypeFlow.test.tsx` (tab pemilih, `addServiceModalLine`, cermin klien-server pada migrasi 0124),
+  `lib/business/reports.test.ts` (5 tes pembelian luar per jenis), `lib/business/services.test.ts`, `features/reports/printReport.test.ts`, `scripts/simulasi/uji-0124.sql`.
+  Jumlah terkini di [[Testing & Security]].
+
 ### Alasan wajib untuk lunas dengan biaya Rp 0 (L-101, 12 Des 2026)
 
 Keputusan di wawancara P48; pemicu server di [[Data Layer]] (migration `0123`), tanpa kolom baru.

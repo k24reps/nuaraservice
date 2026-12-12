@@ -581,6 +581,8 @@ export function finalCostLocked(service: Pick<Service, 'finalCost' | 'status'>):
 
 export interface ModalDadakanInput {
   name: string;
+  /** Jenis part (L-102): wajib di form; baris lama tanpa jenis tetap sah di server. */
+  partType: string;
   amount: number;
   walletId: string;
 }
@@ -588,6 +590,7 @@ export interface ModalDadakanInput {
 /** Alasan modal dadakan belum bisa disimpan, atau null bila lengkap. */
 export function modalDadakanIssue(input: ModalDadakanInput): TranslationKey | null {
   if (!input.name.trim()) return 'serviceDetail.modalNameRequired';
+  if (!input.partType.trim()) return 'serviceDetail.modalPartTypeRequired';
   if (!(input.amount > 0)) return 'serviceDetail.modalAmountRequired';
   if (!input.walletId) return 'serviceDetail.modalWalletRequired';
   return null;
@@ -614,6 +617,7 @@ export function modalDadakanLine(input: ModalDadakanInput, expenseId: string): S
     kind: 'manual',
     expenseId,
     walletId: input.walletId,
+    partType: input.partType.trim(),
   };
 }
 

@@ -406,6 +406,25 @@ Matriks final tiga lapis (diperketat lebih lanjut oleh `0017`, lihat di bawah):
 
 **Cerminan UI** ada di `config/plans.ts`: `roleAllows` (kini `finance.view` untuk owner/admin saja), helper `isManager`/`isOwner`. Sidebar menyembunyikan **Keuangan** & **Laporan** dari karyawan (`navigation.managerOnly`), `ManagerRoute` mengalihkan akses-URL langsung, Dashboard menyembunyikan hero laba + metrik Pemasukan/Pengeluaran/Saldo + target pendapatan, InventoryPage menyembunyikan tombol tambah/edit/hapus item, dan tombol hapus (pelanggan, tugas-cepat) disembunyikan dari karyawan. Tab **Tim** & **Langganan** di Settings memang sudah `ownerOnly`. **Penegak sebenarnya tetap RLS server**; UI hanya mencegah kontrol yang pasti gagal. Detail: [[Decisions & Bug Fixes]] (role hardening 0016 & 0017).
 
+### Jenis part di pembelian luar (migration `0124`, Nuara L-102, 12 Des 2026)
+Keputusan P49. Dibuktikan di PostgreSQL 16 lokal (`scripts/simulasi/uji-0124.sql`, 38 pemeriksaan di keadaan akhir, plus kontrol negatif pada salinan: drop fungsi lama
+dilewati dan jenis tak dipertahankan saat ubah, masing-masing menggagalkan ujinya).
+
+- **Kunci JSONB opsional `partType`** di baris `kind: 'manual'` pada `services.spareparts`; tanpa kolom tabel. Hanya ditulis bila tak kosong, jadi baris lama dan baris tanpa
+  jenis tak berbeda bentuknya.
+- **`add_service_modal(p_org_id, p_service_id, p_name, p_amount, p_wallet_id, p_part_type default '')`**: jenis dirapikan (`btrim` + spasi ganda jadi satu + maksimal 60 huruf)
+  lalu ditulis bila tak kosong. Bundel lama yang memanggil 5 argumen tetap jalan (default `''`).
+- **`update_service_modal(..., p_wallet_id, p_part_type default null)`**: `null` mempertahankan jenis baris itu; `''` menghapus kunci; selain itu menimpanya. Bundel lama
+  (6 argumen) jadi mempertahankan jenis, bukan menghapusnya.
+- **Versi lama di-drop** (`drop function if exists add_service_modal(uuid,uuid,text,numeric,uuid)` dan `update_service_modal(uuid,uuid,uuid,text,numeric,uuid)`): dua
+  signature berdampingan membuat pemanggilan bernama PostgREST gagal "function is not unique". Hak akses (`revoke` dari public dan anon, `grant` ke authenticated) dipasang
+  ulang untuk signature baru; aturan 0117 (nominal bulat, keterangan wajib, Teknisi ditolak, saldo cukup) disalin utuh.
+- **Jalur lain tak berubah**: `update_service_parts` menyimpan array klien apa adanya (kunci baru ikut tersimpan), dan `restore_org_data` membawa JSONB apa adanya (diuji:
+  cadangan berisi jenis dipulihkan utuh).
+- **Server tidak menolak jenis kosong** (wajib hanya di form), supaya bundel lama dan pemulihan cadangan tetap jalan.
+- **Urutan rilis**: migrasi dulu, baru bundel baru. Bundel baru memanggil dengan `p_part_type`; tanpa migrasi, PostgREST menolak argumen yang tak dikenal. Bundel lama tetap
+  jalan sesudah migrasi. Belum diuji lewat PostgREST sungguhan (tak ada staging).
+
 ### Alasan wajib untuk lunas dengan biaya Rp 0 (migration `0123`, Nuara L-101, 12 Des 2026)
 Keputusan P48. Dibuktikan di PostgreSQL 16 lokal (`scripts/simulasi/uji-0123.sql`, 25 pemeriksaan di keadaan akhir, plus kontrol negatif pada salinan: pemicu
 dilumpuhkan, pemeriksaan pertama gagal).
@@ -892,7 +911,7 @@ Helper murni di `lib/business/services.ts`: `warrantyEndDate(service)` (tanggal 
 `Service.spareparts` (array JSONB, tipe `ServiceSparepart`) kini menampung **dua jenis baris cost** dalam satu array — **tanpa migrasi DB** (field JSONB sudah ada):
 
 - **`kind: 'inventory'`** (default; baris lama tanpa `kind` terbaca sebagai ini) — sparepart dari stok. Punya `itemId` valid. **Stok dipotong SEKETIKA saat baris ditambahkan** (`addSparepartLine`), bukan ditunda ke Pengerjaan. Pengaman: pemanggil **re-read item** sebagai guard otoritatif & **menolak** bila `stock < qty` (toast), lalu menyimpan baris `deducted:true`. **TIDAK** membuat Expense — modalnya sudah keluar saat beli stok (anti dobel-hitung kas). Saat tiket **batal**, `computeStockRestore()` mengembalikan stok semua baris inventory ber-`deducted` & membalik flag-nya (anti dobel-restore). `computeStockDeduction()` (pemicu `pengerjaan`) kini jadi **fallback legacy** — hanya menyentuh baris `deducted:false` lama; baris baru sudah `deducted:true` sehingga tak ada dobel-potong. Lihat [[Decisions & Bug Fixes]].
-- **`kind: 'manual'`** (modal dadakan: part beli di luar / jasa outsource) — `itemId: null`. **Membuat Expense** kategori `Sparepart` (kas benar-benar keluar) + memotong saldo wallet terpilih. `expenseId` & `walletId` disimpan di baris agar bisa **dibalik** saat baris dihapus (hapus Expense + refund wallet, atomik). Di-skip oleh `computeStockDeduction` (tak punya stok). Baris manual juga bisa **diedit** (tombol pensil): menyinkronkan Expense terkait (nominal/wallet/keterangan, `expenseId` dipertahankan agar jejak audit kontinu) lalu **men-net saldo wallet** via `walletDeltasForModalEdit` (refund debit lama, terapkan debit baru). Dicatat di Activity Log sebagai verb baru **`expense.update`**.
+- **`kind: 'manual'`** (modal dadakan: part beli di luar / jasa outsource) — `itemId: null`. **Membuat Expense** kategori `Sparepart` (kas benar-benar keluar) + memotong saldo wallet terpilih. `expenseId` & `walletId` disimpan di baris agar bisa **dibalik** saat baris dihapus (hapus Expense + refund wallet, atomik). Di-skip oleh `computeStockDeduction` (tak punya stok). Baris manual juga bisa **diedit** (tombol pensil): menyinkronkan Expense terkait (nominal/wallet/keterangan, `expenseId` dipertahankan agar jejak audit kontinu) lalu **men-net saldo wallet** via `walletDeltasForModalEdit` (refund debit lama, terapkan debit baru). Dicatat di Activity Log sebagai verb baru **`expense.update`**. Sejak L-102 baris ini membawa `partType` opsional (jenis part; lihat bagian migration `0124`).
 
 Wallet sumber memakai pola **A1 + ingat terakhir**: dropdown di form modal dadakan default ke `getLastExpenseWallet()` (localStorage per-org), fallback wallet pertama; pilihan disimpan via `setLastExpenseWallet()` setiap simpan. Tidak ada setting global (hindari caveat per-perangkat).
 

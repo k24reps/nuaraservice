@@ -579,6 +579,8 @@ export async function addServiceModal(args: {
   name: string;
   amount: number;
   walletId: string;
+  /** Jenis part (0124). Kosong = "Belum digolongkan". */
+  partType?: string;
 }): Promise<string> {
   const c = getSupabase();
   if (!c) throw new Error('Supabase tidak terkonfigurasi');
@@ -588,6 +590,7 @@ export async function addServiceModal(args: {
     p_name: args.name,
     p_amount: args.amount,
     p_wallet_id: args.walletId,
+    p_part_type: args.partType ?? '',
   });
   if (error) throw new Error(neutralServerMessage(error.message));
   return data as string;
@@ -600,6 +603,8 @@ export async function updateServiceModal(args: {
   name: string;
   amount: number;
   walletId: string;
+  /** Jenis part (0124). Tidak dikirim = jenis lama dipertahankan. */
+  partType?: string;
 }): Promise<void> {
   const c = getSupabase();
   if (!c) throw new Error('Supabase tidak terkonfigurasi');
@@ -610,6 +615,7 @@ export async function updateServiceModal(args: {
     p_name: args.name,
     p_amount: args.amount,
     p_wallet_id: args.walletId,
+    ...(args.partType !== undefined ? { p_part_type: args.partType } : {}),
   });
   if (error) throw new Error(neutralServerMessage(error.message));
 }

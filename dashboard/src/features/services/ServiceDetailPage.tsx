@@ -99,6 +99,8 @@ import { PartWarrantyModal } from './PartWarrantyModal';
 import type { ServiceHistoryEntry, ServiceStatus, ServiceSparepart } from '@/data/types';
 import { interpolate, type WaTemplateKey } from '@/lib/business/notify';
 import { PICKUP_NOTE, UNPICK_NOTE, serviceDeleteBlocker } from '@/lib/business/services';
+import { PartTypeField } from './PartTypeField';
+import { usePartTypes } from './usePartTypes';
 import { historyKindForStaff, STATUS_BADGE } from '@/lib/business/services';
 import { qrSvg } from '@/lib/qr';
 
@@ -184,8 +186,10 @@ export function ServiceDetailPage() {
   // Index of the manual line being edited; null = adding a new line.
   const [editIndex, setEditIndex] = useState<number | null>(null);
   const [modalName, setModalName] = useState('');
+  const [modalPartType, setModalPartType] = useState('');
   const [modalAmount, setModalAmount] = useState('');
   const [modalWalletId, setModalWalletId] = useState('');
+  const partTypes = usePartTypes(modalFormOpen, modalPartType);
   const [savingCost, setSavingCost] = useState(false);
 
   const listed = useMemo(() => services.find((s) => s.id === id) ?? null, [services, id]);
@@ -322,6 +326,7 @@ export function ServiceDetailPage() {
     setEditIndex(null);
     setModalWalletId(wallets.some((w) => w.id === last) ? last : fallback);
     setModalName('');
+    setModalPartType('');
     setModalAmount('');
     setModalFormOpen(true);
   };
@@ -334,6 +339,7 @@ export function ServiceDetailPage() {
     const fallback = wallets[0]?.id ?? '';
     setEditIndex(index);
     setModalName(line.name);
+    setModalPartType(line.partType ?? '');
     setModalAmount(fmtRpInput(String(line.costPrice)));
     setModalWalletId(wallets.some((w) => w.id === wid) ? wid : fallback);
     setModalFormOpen(true);
@@ -351,7 +357,12 @@ export function ServiceDetailPage() {
    * on the line so it can be reversed if the line is later removed.
    */
   const addManualModal = async () => {
-    const input = { name: modalName, amount: parseRpInput(modalAmount), walletId: modalWalletId };
+    const input = {
+      name: modalName,
+      partType: partTypes.canonical(modalPartType),
+      amount: parseRpInput(modalAmount),
+      walletId: modalWalletId,
+    };
     const issue = modalDadakanIssue(input);
     if (issue) return toast.warning(t(issue));
     setSavingCost(true);
@@ -380,7 +391,8 @@ export function ServiceDetailPage() {
     const line = service.spareparts[editIndex];
     if (!line || line.kind !== 'manual') return;
     const amount = parseRpInput(modalAmount);
-    const issue = modalDadakanIssue({ name: modalName, amount, walletId: modalWalletId });
+    const partType = partTypes.canonical(modalPartType);
+    const issue = modalDadakanIssue({ name: modalName, partType, amount, walletId: modalWalletId });
     if (issue) return toast.warning(t(issue));
 
     setSavingCost(true);
@@ -397,6 +409,7 @@ export function ServiceDetailPage() {
           name: modalName.trim(),
           amount,
           walletId: modalWalletId,
+          partType,
         });
         setLastExpenseWallet(modalWalletId);
         logActivity({
@@ -442,6 +455,7 @@ export function ServiceDetailPage() {
         costPrice: amount,
         expenseId,
         walletId: modalWalletId,
+        partType,
       };
       await putServiceSpareparts((list) =>
         list.map((sp, i) => (i === editIndex ? updatedLine : sp)),
@@ -1059,6 +1073,7 @@ export function ServiceDetailPage() {
                   autoFocus
                 />
               </Field>
+              <PartTypeField value={modalPartType} onChange={setModalPartType} chips={partTypes.chips} />
               <div className="grid gap-3 @min-[30rem]/mform:grid-cols-2">
                 <Field label={t('serviceDetail.modalAmount')}>
                   <TextInput

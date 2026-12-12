@@ -286,13 +286,15 @@ flowchart TD
 **Alur utama:**
 1. Barang masuk: jumlah, harga beli, akun kas -> stok bertambah, harga modal dihitung ulang, uang keluar tercatat.
 2. Pakai sparepart di tiket (dari S-06, atau dialog cepat di S-04/S-03 tanpa membuka detail): cari barang, isi jumlah -> stok berkurang, modal tiket bertambah (terlihat Pemilik); dialog tertutup dan baris tiket tetap di tempatnya.
-3. Tidak ada di stok -> "Catat beli dadakan": nama part, harga, akun kas.
+3. Tidak ada di stok -> "Pembelian Luar" (tombol di panel Sparepart detail tiket, dan tab "Pembelian Luar" di pemilih sparepart; hanya Pemilik dan Admin): isi keterangan pembelian, **jenis part**, harga beli, akun kas (L-102, P49). Jenis part diketik bebas dengan saran: kolom "Jenis part" (petunjuk "mis. LCD, baterai, kabel flexi") ada di bawah keterangan, dengan baris saran "Jenis part sebelumnya:" berisi kategori barang di Stok dan jenis yang pernah dipakai di pembelian luar, paling sering dulu. Ejaan disamakan dengan yang sudah ada ("lcd" dan "LCD " menjadi "LCD", sama seperti merek, P46.2); jenis baru ditulis apa adanya, dirapikan spasinya, maksimal 60 huruf.
 4. Batal dipasang -> "Kembalikan" (selama tiket belum Diambil atau Dikembalikan).
+5. Laporan, kartu "Part Terpakai di Servis" (L-102, P49): pembelian luar dihitung per jenis part sebagai baris sendiri, terpisah dari part stok walau namanya sama. Bunyi baris: "LCD · pembelian luar · Rp 1.350.000" dengan jumlah "3x" di kanan; baris lama tanpa jenis: "Belum digolongkan · pembelian luar · Rp 35.000" dengan "1x". Tiket Dibatalkan ikut dihitung karena uangnya sudah keluar dan part tidak kembali ke stok (P49.4). Cetak Laporan memakai bunyi yang sama.
 
 **Alur alternatif / gagal:**
 - Jumlah > stok -> "Stok <nama> tinggal <n>." di pemilih sparepart dan Kasir; server menolak dengan "Stok <nama> tinggal <n>, diminta <m>." dan koreksi stok yang membuatnya negatif dengan "Stok <nama> tinggal <n>, perubahan <d> membuatnya negatif." (L-81, P18.25).
 - Saldo akun kurang (barang masuk, beli dadakan, ubah modal tiket, bayar gaji, pembelian PO) -> "Saldo <akun> tidak cukup (tersisa Rp<x>)." ditolak di layar dan di server (L-81, P18.26).
 - Koreksi stok tanpa alasan -> "Tulis alasan koreksi (rusak, hilang, salah hitung)."
+- Pembelian luar tanpa jenis part, baru atau diubah -> "Isi jenis part." di form (L-102, P49.2). Server tidak menolak jenis kosong supaya bundel aplikasi lama dan pemulihan cadangan tetap bisa mencatat; baris lama tanpa jenis tampil "Belum digolongkan" di Laporan sampai penyesuaian data lama (L-104).
 - Koneksi putus / sesi habis -> sama dengan F-02.
 
 ### F-10 Absensi staf

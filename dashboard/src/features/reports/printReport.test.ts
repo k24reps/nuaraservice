@@ -187,6 +187,21 @@ describe('reportDocHtml', () => {
     });
   });
 
+  it('Part Terpakai: pembelian luar tertulis per jenis, terpisah dari part stok (L-102)', () => {
+    const html = doc({
+      partUsage: [
+        { name: 'LCD', qty: 3, cost: 1_350_000, outside: true },
+        { name: 'LCD', qty: 2, cost: 400_000 },
+        { name: '', qty: 1, cost: 35_000, outside: true },
+      ],
+    });
+    expect(html).toContain('LCD · pembelian luar');
+    expect(html).toContain('Belum digolongkan · pembelian luar');
+    // Part stok bernama sama tetap baris sendiri, tanpa penanda pembelian luar.
+    expect(html).toMatch(/<td>LCD\s*<div class="bar-track">/);
+    expect(html).toContain('Sparepart dari stok yang sudah dipotong, ditambah pembelian luar per jenis part.');
+  });
+
   it('kaki memuat nama produk yang sama dengan nota dan struk, tanpa merek FixMaster (L-98)', () => {
     const html = doc();
     const foot = html.slice(html.indexOf('<div class="foot">'));

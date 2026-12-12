@@ -75,6 +75,7 @@ export async function addServiceModalLine(
       name,
       amount: input.amount,
       walletId: input.walletId,
+      partType: input.partType.trim(),
     });
   } else {
     const now = new Date().toISOString();

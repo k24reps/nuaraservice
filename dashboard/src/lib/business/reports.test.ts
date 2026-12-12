@@ -6,6 +6,8 @@ import {
   transactionRows,
   profitByDeviceCategory,
   sparepartUsage,
+  partUsageKey,
+  partUsageLabel,
   restockSuggestions,
   stageCounts,
   stageFunnel,
@@ -78,6 +80,7 @@ const part = (over: Partial<ServiceSparepart>): ServiceSparepart => ({
   sellPrice: over.sellPrice ?? 80000,
   deducted: over.deducted ?? true,
   kind: over.kind ?? 'inventory',
+  ...(over.partType !== undefined ? { partType: over.partType } : {}),
 });
 
 const svc = (over: Partial<Service>): Service => ({
@@ -688,18 +691,80 @@ describe('capital flows are excluded from every reporting aggregate', () => {
 });
 
 describe('sparepartUsage — hanya yang benar-benar terpakai', () => {
-  it('mengabaikan baris yang belum dipotong stok dan baris biaya dadakan', () => {
+  it('mengabaikan baris stok yang belum dipotong; baris stok yang terpakai tetap dihitung', () => {
     const result = sparepartUsage([
       svc({
         spareparts: [
           part({ name: 'LCD', qty: 2, costPrice: 50000 }),
           part({ name: 'Baterai', qty: 5, costPrice: 30000, deducted: false }),
-          part({ name: 'Ongkos kirim', qty: 3, costPrice: 10000, kind: 'manual' }),
         ],
       }),
     ]);
     expect(result).toHaveLength(1);
     expect(result[0]).toMatchObject({ name: 'LCD', qty: 2, cost: 100000 });
+    expect(result[0].outside).toBeUndefined();
+  });
+});
+
+describe('sparepartUsage: pembelian luar per jenis part (L-102)', () => {
+  const luar = (over: Record<string, unknown>) =>
+    part({ itemId: null, kind: 'manual', deducted: false, qty: 1, ...over } as Parameters<typeof part>[0]);
+
+  it('contoh Pemilik: LCD stok 2x, pembelian luar jenis LCD 3x, pembelian luar tanpa jenis 1x', () => {
+    const result = sparepartUsage([
+      svc({ spareparts: [part({ name: 'LCD Samsung A52', qty: 2, costPrice: 300000 })] }),
+      svc({ id: 'a', spareparts: [luar({ name: 'Beli LCD di toko sebelah', partType: 'LCD', costPrice: 450000 })] }),
+      svc({ id: 'b', spareparts: [luar({ name: 'LCD', partType: 'LCD', costPrice: 450000 })] }),
+      svc({ id: 'c', spareparts: [luar({ name: 'Beli LCD lagi', partType: 'LCD', costPrice: 450000 })] }),
+      svc({ id: 'd', spareparts: [luar({ name: 'Beli kabel flexi', costPrice: 35000 })] }),
+    ]);
+    expect(result).toHaveLength(3);
+    expect(result.find((r) => r.name === 'LCD Samsung A52')).toMatchObject({ qty: 2, cost: 600000 });
+    expect(result.find((r) => r.outside && r.name === 'LCD')).toMatchObject({ qty: 3, cost: 1350000 });
+    expect(result.find((r) => r.outside && r.name === '')).toMatchObject({ qty: 1, cost: 35000 });
+  });
+
+  it('"Beli LCD" dan "LCD" dengan jenis sama menjadi satu baris, ejaan terbanyak menang', () => {
+    const result = sparepartUsage([
+      svc({
+        spareparts: [
+          luar({ name: 'Beli LCD', partType: 'lcd', costPrice: 100 }),
+          luar({ name: 'LCD', partType: 'LCD', costPrice: 100 }),
+          luar({ name: 'LCD lagi', partType: ' LCD ', costPrice: 100 }),
+        ],
+      }),
+    ]);
+    expect(result).toHaveLength(1);
+    expect(result[0]).toMatchObject({ name: 'LCD', qty: 3, cost: 300, outside: true });
+  });
+
+  it('pembelian luar tidak bergabung dengan part stok bernama sama', () => {
+    const result = sparepartUsage([
+      svc({ spareparts: [part({ name: 'LCD', qty: 1, costPrice: 200 }), luar({ name: 'Beli LCD', partType: 'LCD', costPrice: 100 })] }),
+    ]);
+    expect(result).toHaveLength(2);
+    expect(result.find((r) => !r.outside)).toMatchObject({ name: 'LCD', qty: 1, cost: 200 });
+    expect(result.find((r) => r.outside)).toMatchObject({ name: 'LCD', qty: 1, cost: 100 });
+  });
+
+  it('tiket Dibatalkan ikut dihitung (P49.4): uangnya sudah keluar', () => {
+    const result = sparepartUsage([
+      svc({ status: 'batal', spareparts: [luar({ name: 'Beli LCD', partType: 'LCD', costPrice: 450000 })] }),
+    ]);
+    expect(result).toEqual([{ name: 'LCD', qty: 1, cost: 450000, outside: true }]);
+  });
+
+  it('label baris: "LCD · pembelian luar" dan "Belum digolongkan · pembelian luar"', () => {
+    expect(partUsageLabel({ name: 'LCD', qty: 3, cost: 1, outside: true }, 'pembelian luar', 'Belum digolongkan')).toBe(
+      'LCD · pembelian luar',
+    );
+    expect(partUsageLabel({ name: '', qty: 1, cost: 1, outside: true }, 'pembelian luar', 'Belum digolongkan')).toBe(
+      'Belum digolongkan · pembelian luar',
+    );
+    expect(partUsageLabel({ name: 'LCD Samsung A52', qty: 2, cost: 1 }, 'pembelian luar', 'Belum digolongkan')).toBe(
+      'LCD Samsung A52',
+    );
+    expect(partUsageKey({ name: 'LCD', outside: true })).not.toBe(partUsageKey({ name: 'LCD' }));
   });
 });
 
