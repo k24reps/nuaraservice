@@ -317,29 +317,63 @@ export function profitByDeviceCategory(services: Service[]): CategoryProfit[] {
 
 // ---------- 4. Sparepart usage + restock ----------
 export interface PartUsage {
+  /** Part stok: nama barang. Pembelian luar (`outside`): jenis part, '' = belum digolongkan. */
   name: string;
   qty: number;
   cost: number;
+  /** Pembelian luar (L-102): dihitung per jenis part, terpisah dari part stok. */
+  outside?: boolean;
+}
+
+/** Kunci baris: part stok dan pembelian luar tak pernah bergabung walau namanya sama. */
+export function partUsageKey(p: Pick<PartUsage, 'name' | 'outside'>): string {
+  return p.outside ? `luar:${p.name}` : p.name;
+}
+
+/** Tulisan baris di layar dan kertas: "LCD · pembelian luar", "Belum digolongkan · pembelian luar". */
+export function partUsageLabel(p: PartUsage, outsideLabel: string, unclassifiedLabel: string): string {
+  return p.outside ? `${p.name || unclassifiedLabel} · ${outsideLabel}` : p.name;
 }
 
 /**
- * Sparepart yang benar-benar TERPAKAI: hanya baris inventori yang stoknya
- * sudah dipotong. Dulu setiap baris dihitung — termasuk yang baru direncanakan
- * dan baris biaya dadakan (manual) yang bukan barang stok — sehingga laporan
- * pemakaian selalu lebih besar dari kenyataan, dan dipakai untuk memutuskan
- * pembelian.
+ * Sparepart yang benar-benar TERPAKAI: baris inventori yang stoknya sudah dipotong. Dulu setiap baris
+ * dihitung — termasuk yang baru direncanakan — sehingga laporan pemakaian selalu lebih besar dari
+ * kenyataan, dan dipakai untuk memutuskan pembelian.
+ *
+ * Pembelian luar (baris `manual`, bukan barang stok) ikut dihitung sejak L-102 (P45.5, P49): per JENIS
+ * part sebagai baris terpisah bertanda `outside`, jadi "Beli LCD" dan "LCD" terhitung satu. Uangnya sudah
+ * keluar saat dicatat, jadi baris di tiket Dibatalkan ikut (P49.4) dan `deducted` tak berlaku. Baris tanpa
+ * jenis (lama) menjadi satu baris `outside` bernama ''.
  */
 export function sparepartUsage(services: Service[]): PartUsage[] {
   const map = new Map<string, PartUsage>();
+  const spellings = new Map<string, Map<string, number>>();
   for (const s of services) {
     for (const p of s.spareparts) {
-      if (!p.deducted || p.kind === 'manual') continue;
+      if (p.kind === 'manual') {
+        const type = (p.partType ?? '').replace(/\s+/g, ' ').trim();
+        const k = partUsageKey({ name: type.toLowerCase(), outside: true });
+        const cur = map.get(k) ?? { name: type, qty: 0, cost: 0, outside: true };
+        cur.qty += p.qty;
+        cur.cost += p.qty * p.costPrice;
+        map.set(k, cur);
+        const votes = spellings.get(k) ?? new Map<string, number>();
+        votes.set(type, (votes.get(type) ?? 0) + 1);
+        spellings.set(k, votes);
+        continue;
+      }
+      if (!p.deducted) continue;
       const key = p.name;
       const cur = map.get(key) ?? { name: key, qty: 0, cost: 0 };
       cur.qty += p.qty;
       cur.cost += p.qty * p.costPrice;
       map.set(key, cur);
     }
+  }
+  // Satu jenis, satu ejaan: yang paling sering dipakai menang ("LCD" mengalahkan "lcd").
+  for (const [k, votes] of spellings) {
+    const row = map.get(k);
+    if (row) row.name = [...votes.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0][0];
   }
   return [...map.values()].sort((a, b) => b.qty - a.qty);
 }

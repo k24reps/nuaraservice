@@ -447,6 +447,12 @@ export interface ServiceSparepart {
   /** For 'manual' lines: wallet the cash came out of (for the linked Expense). */
   walletId?: ID | null;
   /**
+   * Hanya baris 'manual' (L-102): jenis part yang dibeli ("LCD", "Baterai"), bahan pengelompokan
+   * Laporan supaya "Beli LCD" dan "LCD" terhitung satu. Tetap di JSONB `spareparts`, tanpa kolom
+   * tabel. Baris lama tidak punya kunci ini dan tampil "Belum digolongkan".
+   */
+  partType?: string;
+  /**
    * Garansi part ini (hari), ditetapkan saat tiket masuk Selesai. `undefined` =
    * belum diatur (tiket lama, atau part ditambahkan setelah Selesai); 0 = tanpa
    * garansi. Tetap di JSONB `spareparts`, jadi tanpa migrasi tabel.
