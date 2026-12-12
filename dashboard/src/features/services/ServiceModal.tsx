@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { LoaderCircle, Plus } from 'lucide-react';
 import { Button } from '@/components/dens/button';
 import { Field, FormMessage } from '@/components/dens/field';
@@ -14,7 +14,7 @@ import { canonicalIdPhone } from '@/lib/business/phone';
 import { isConnectionError, saveNewService } from '@/data/serviceCreate';
 import { clearStoredDraft, readStoredDraft, writeStoredDraft, type IntakeDraft } from './intakeDraft';
 import { logActivity } from '@/lib/activity';
-import { getCategories, getComplaintTemplatesFor, getAccessoryTemplates } from '@/config/orgConfig';
+import { getCategories, getComplaintTemplatesFor, getAccessoryTemplates, isBrandRequiredFor } from '@/config/orgConfig';
 import { toast } from '@/stores/toast';
 import { useSessionStore, resolveCreateOutlet, mustPickOutlet } from '@/stores/session';
 import { useCollection } from '@/hooks/useCollection';
@@ -29,6 +29,17 @@ import { currentTerms } from '@/lib/business/serviceTerms';
 import { canEditServiceIdentity } from '@/lib/business/staffAccess';
 import { isEstimateLocked } from '@/lib/business/services';
 import { useListNav } from '@/hooks/useListNav';
+import {
+  brandSuggestions,
+  canonicalBrand,
+  cleanDamageTypes,
+  composeDevice,
+  damageChoices,
+  knownBrands,
+  modelOf,
+  toggleDamageType,
+} from '@/lib/business/deviceBrand';
+import { SuggestChips, ToggleChips } from './IntakeChips';
 
 /** Pilihan cepat kondisi fisik; teksnya ikut tersimpan di tiket (data, bukan label UI). */
 const CONDITION_CHIPS: TranslationKey[] = [
@@ -79,10 +90,14 @@ export function ServiceModal({
   const [customerPhone, setCustomerPhone] = useState('');
   // Kosong, bukan kategori pertama: dulu "Redmi Note 12" diam-diam tersimpan sebagai Laptop.
   const [category, setCategory] = useState('');
+  // Isian Model (L-99). Tulisan perangkat yang tersimpan di tiket = Merek + Model (`composeDevice`).
   const [device, setDevice] = useState('');
+  const [brand, setBrand] = useState('');
+  const [damageTypes, setDamageTypes] = useState<string[]>([]);
   const [complaint, setComplaint] = useState('');
-  // Pilihan cepat keluhan menurut jenis perangkat yang dipilih (L-70, L-75).
+  // Jenis kerusakan yang ditawarkan = daftar keluhan menurut jenis perangkat yang dipilih (L-70, L-75, L-99).
   const complaintTemplates = getComplaintTemplatesFor(category);
+  const brandRequired = isBrandRequiredFor(category);
   const [accessories, setAccessories] = useState('');
   const [deviceSerial, setDeviceSerial] = useState('');
   const [deviceCondition, setDeviceCondition] = useState('');
@@ -91,7 +106,7 @@ export function ServiceModal({
   const [technicianId, setTechnicianId] = useState('');
   const [estimateCost, setEstimateCost] = useState('');
   const [outletId, setOutletId] = useState('');
-  const { error, setError, fail, invalid } = useFormFault<'name' | 'phone' | 'device' | 'category' | 'complaint' | 'outlet' | 'lock' | 'estimate'>();
+  const { error, setError, fail, invalid } = useFormFault<'name' | 'phone' | 'brand' | 'device' | 'category' | 'complaint' | 'outlet' | 'lock' | 'estimate'>();
   const [express, setExpress] = useState(false);
   const [busy, setBusy] = useState(false);
   // Penanda satu form tiket baru: dipakai ulang di setiap percobaan simpan, ikut draf (0112, L-75).
@@ -116,6 +131,8 @@ export function ServiceModal({
     customerPhone,
     category,
     device,
+    brand,
+    damageTypes,
     complaint,
     accessories,
     technicianId,
@@ -126,7 +143,7 @@ export function ServiceModal({
     lockKind,
     express,
   });
-  const hasContent = [customerName, customerPhone, device, complaint, accessories, estimateCost].some((v) =>
+  const hasContent = [customerName, customerPhone, device, brand, complaint, accessories, estimateCost].some((v) =>
     v.trim(),
   );
   const applyDraft = (d: IntakeDraft | null) => {
@@ -134,6 +151,8 @@ export function ServiceModal({
     setCustomerPhone(d?.customerPhone ?? '');
     setCategory(d?.category ?? '');
     setDevice(d?.device ?? '');
+    setBrand(d?.brand ?? '');
+    setDamageTypes(d?.damageTypes ?? []);
     setComplaint(d?.complaint ?? '');
     setAccessories(d?.accessories ?? '');
     setTechnicianId(d?.technicianId ?? '');
@@ -175,7 +194,10 @@ export function ServiceModal({
       customerName: editing.customerName,
       customerPhone: editing.customerPhone,
       category: editing.category,
-      device: editing.device,
+      // Tiket lama tanpa merek: Model berisi tulisan perangkat lama utuh.
+      device: modelOf(editing.device, editing.brand ?? ''),
+      brand: editing.brand ?? '',
+      damageTypes: editing.damageTypes ?? [],
       complaint: editing.complaint,
       accessories: editing.accessories,
       technicianId: editing.technicianId ?? '',
@@ -199,7 +221,7 @@ export function ServiceModal({
   useEffect(() => {
     if (!open || editing || !draftOrgId || !draftUserId) return;
     const timer = window.setTimeout(() => {
-      const filled = [customerName, customerPhone, device, complaint, accessories, estimateCost].some((v) => v.trim());
+      const filled = [customerName, customerPhone, device, brand, complaint, accessories, estimateCost].some((v) => v.trim());
       if (filled) {
         writeStoredDraft(
           draftOrgId,
@@ -209,6 +231,8 @@ export function ServiceModal({
             customerPhone,
             category,
             device,
+            brand,
+            damageTypes,
             complaint,
             accessories,
             technicianId,
@@ -236,6 +260,8 @@ export function ServiceModal({
     customerPhone,
     category,
     device,
+    brand,
+    damageTypes,
     complaint,
     accessories,
     technicianId,
@@ -246,6 +272,16 @@ export function ServiceModal({
     lockKind,
     express,
   ]);
+
+  // Merek dari tiket sebelumnya: saran yang menyempit mengikuti ketikan, dan pemegang ejaan baku.
+  const known = useMemo(() => knownBrands(services), [services]);
+  const brandChips = useMemo(() => brandSuggestions(services, category, brand), [services, category, brand]);
+
+  const toggleDamage = (type: string) => {
+    const next = toggleDamageType(damageTypes, complaint, type);
+    setDamageTypes(next.damageTypes);
+    setComplaint(next.complaint);
+  };
 
   const technicianOptions = [
     { value: '', label: t('serviceForm.techUnset') },
@@ -346,8 +382,10 @@ export function ServiceModal({
     // Nomor WA: 08xx, 628xx, atau +628xx, disimpan seragam 628 + 8-11 digit (F-01.3, L-75).
     const phone = identityLocked ? '' : (canonicalIdPhone(customerPhone) ?? '');
     if (!identityLocked && !phone) return fail('phone', t('serviceForm.phoneInvalid'));
-    if (!device.trim()) return fail('device', t('serviceForm.deviceRequired'));
     if (categories.length && !category) return fail('category', t('serviceForm.categoryRequired'));
+    // Merek wajib hanya untuk tiket baru dan jenis yang disaklar Pemilik (F-01.13); tiket lama tak terblokir.
+    if (!editing && brandRequired && !brand.trim()) return fail('brand', t('serviceForm.brandRequired'));
+    if (!device.trim()) return fail('device', t('serviceForm.deviceRequired'));
     // Tiket baru butuh minimal satu keluhan (F-01.1); tiket lama tanpa keluhan tetap bisa diubah.
     if (!editing && !complaint.trim()) return fail('complaint', t('serviceForm.complaintRequired'));
     // OQ-C (same guard as PosPage/EntryModal): a multi-outlet user must pick a
@@ -363,6 +401,10 @@ export function ServiceModal({
     setBusy(true);
     const now = new Date().toISOString();
     const orgId = org?.id ?? '';
+    // Satu merek, satu ejaan: "samsung" dipakai sebagai "Samsung" bila tiket lain sudah menulisnya begitu.
+    const savedBrand = canonicalBrand(brand, known);
+    const savedDevice = composeDevice(savedBrand, device);
+    const savedDamageTypes = cleanDamageTypes(damageTypes);
 
     let created: Service | null = null;
     try {
@@ -421,7 +463,9 @@ export function ServiceModal({
             ? { customerId: customer.id, customerName: customerName.trim(), customerPhone: phone }
             : {}),
           category,
-          device: device.trim(),
+          device: savedDevice,
+          brand: savedBrand,
+          damageTypes: savedDamageTypes,
           complaint: complaint.trim(),
           accessories: accessories.trim(),
           deviceSerial: deviceSerial.trim(),
@@ -463,7 +507,9 @@ export function ServiceModal({
           customerName: customerName.trim(),
           customerPhone: phone,
           category,
-          device: device.trim(),
+          device: savedDevice,
+          brand: savedBrand,
+          damageTypes: savedDamageTypes,
           complaint: complaint.trim(),
           accessories: accessories.trim(),
           deviceSerial: deviceSerial.trim(),
@@ -610,7 +656,7 @@ export function ServiceModal({
         }}
       >
         {/* Nomor WA dan keluhan menampilkan pesannya di bawah kolom (AFD F-01); galat lain di puncak form. */}
-        <FormMessage>{invalid('phone') || invalid('complaint') ? '' : error}</FormMessage>
+        <FormMessage>{invalid('phone') || invalid('complaint') || invalid('brand') || invalid('device') ? '' : error}</FormMessage>
         {needOutlet && (
           <Field label={t('serviceForm.outlet')} invalid={invalid('outlet')}>
             <SelectBox
@@ -660,16 +706,32 @@ export function ServiceModal({
             </div>
           </div>
         )}
+        <Field label={t('serviceForm.category')} invalid={invalid('category')}>
+          <SelectBox
+            value={category}
+            onValueChange={setCategory}
+            options={categories.map((c) => ({ value: c, label: c }))}
+            placeholder={t(categories.length ? 'serviceForm.categoryPh' : 'serviceForm.noCategory')}
+          />
+        </Field>
         <div className={row}>
-          <Field label={t('serviceForm.category')} invalid={invalid('category')}>
-            <SelectBox
-              value={category}
-              onValueChange={setCategory}
-              options={categories.map((c) => ({ value: c, label: c }))}
-              placeholder={t(categories.length ? 'serviceForm.categoryPh' : 'serviceForm.noCategory')}
-            />
-          </Field>
-          <Field label={t('serviceForm.device')} invalid={invalid('device')}>
+          <div>
+            <Field
+              label={t('serviceForm.brand')}
+              invalid={invalid('brand')}
+              error={invalid('brand') ? error : undefined}
+            >
+              <TextInput
+                capitalize="words"
+                placeholder={t('serviceForm.brandPh')}
+                value={brand}
+                maxLength={60}
+                onChange={(e) => setBrand(e.target.value)}
+              />
+            </Field>
+            <SuggestChips label={t('serviceForm.brandSuggest')} items={brandChips} onPick={setBrand} />
+          </div>
+          <Field label={t('serviceForm.device')} invalid={invalid('device')} error={invalid('device') ? error : undefined}>
             <TextInput
               capitalize="words"
               placeholder={t('serviceForm.devicePh')}
@@ -688,19 +750,20 @@ export function ServiceModal({
             onChange={(e) => setDeviceSerial(e.target.value)}
           />
         </Field>
-        <div>
-          <Field label={t('serviceForm.complaint')} invalid={invalid('complaint')} error={invalid('complaint') ? error : undefined}>
-            <TextInput
-              placeholder={t('serviceForm.complaintPh')}
-              value={complaint}
-              onChange={(e) => setComplaint(e.target.value)}
-            />
-          </Field>
-          {complaintTemplates.length > 0 &&
-            quickChips(t('serviceForm.complaintQuick'), complaintTemplates, (tpl) =>
-              appendToField(complaint, tpl, setComplaint),
-            )}
-        </div>
+        <ToggleChips
+          label={t('serviceForm.damageTypes')}
+          hint={t('serviceForm.damageTypesHint')}
+          items={damageChoices(complaintTemplates, damageTypes)}
+          selected={damageTypes}
+          onToggle={toggleDamage}
+        />
+        <Field label={t('serviceForm.complaint')} invalid={invalid('complaint')} error={invalid('complaint') ? error : undefined}>
+          <TextInput
+            placeholder={t('serviceForm.complaintPh')}
+            value={complaint}
+            onChange={(e) => setComplaint(e.target.value)}
+          />
+        </Field>
         <div>
           <Field label={t('serviceForm.accessories')}>
             <TextInput

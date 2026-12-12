@@ -1,4 +1,5 @@
 import type { ScreenLockKind } from '@/data/types';
+import { cleanDamageTypes } from '@/lib/business/deviceBrand';
 
 /**
  * Draf form tiket baru (PRD F-01.12, L-75, P18.18, P24 umur 24 jam). Isian bertahan setelah
@@ -10,7 +11,11 @@ export interface IntakeDraft {
   customerName: string;
   customerPhone: string;
   category: string;
+  /** Isian Model (L-99). Namanya tetap `device` agar draf yang sudah tersimpan sebelum L-99 tetap terbaca: tanpa merek, isinya tulisan perangkat utuh. */
   device: string;
+  brand: string;
+  /** Jenis kerusakan yang ditandai (L-99). */
+  damageTypes: string[];
   complaint: string;
   accessories: string;
   technicianId: string;
@@ -42,6 +47,7 @@ const STRING_FIELDS = [
   'customerPhone',
   'category',
   'device',
+  'brand',
   'complaint',
   'accessories',
   'technicianId',
@@ -57,6 +63,7 @@ const LOCK_KINDS = new Set(['pin', 'pola', 'sandi']);
 export function serializeDraft(draft: IntakeDraft, clientKey: string, now: number): string {
   const clean = {} as IntakeDraft;
   for (const f of STRING_FIELDS) clean[f] = String(draft[f] ?? '');
+  clean.damageTypes = cleanDamageTypes(draft.damageTypes);
   clean.lockKind = draft.lockKind;
   clean.express = !!draft.express;
   const stored: Stored = { v: VERSION, savedAt: now, clientKey, draft: clean };
@@ -84,6 +91,7 @@ export function parseDraft(raw: string | null, now: number): { draft: IntakeDraf
   const d = s.draft as unknown as Record<string, unknown>;
   const draft = {} as IntakeDraft;
   for (const f of STRING_FIELDS) draft[f] = typeof d[f] === 'string' ? (d[f] as string) : '';
+  draft.damageTypes = cleanDamageTypes(Array.isArray(d.damageTypes) ? (d.damageTypes as unknown[]).filter((v): v is string => typeof v === 'string') : []);
   draft.lockKind = typeof d.lockKind === 'string' && LOCK_KINDS.has(d.lockKind) ? (d.lockKind as ScreenLockKind) : '';
   draft.express = d.express === true;
   return { draft, clientKey: s.clientKey };

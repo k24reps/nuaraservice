@@ -13,6 +13,7 @@ import type {
 } from '@/data/types';
 import { readWorkSchedules } from '@/lib/business/attendance';
 import { DEFAULT_DEVICE_CATEGORIES, resolveComplaints } from '@/lib/business/complaints';
+import { isBrandRequired } from '@/lib/business/deviceBrand';
 import { sanitizeMobileNavPaths } from '@/lib/business/navigation';
 import { sanitizeQuoteRates } from '@/lib/business/quote';
 import {
@@ -249,6 +250,18 @@ export function getComplaintTemplatesFor(category?: string): string[] {
 export async function setComplaintTemplatesFor(category: string, list: string[]): Promise<void> {
   const byCategory = { ...(settings().complaintTemplatesByCategory ?? {}), [category]: list };
   await patchSettings({ complaintTemplatesByCategory: byCategory });
+}
+
+/**
+ * Apakah jenis perangkat ini mewajibkan merek saat tiket baru dibuat (L-99, F-01.13). Tanpa saklar tersimpan,
+ * nilai awal `DEFAULT_BRAND_REQUIRED` berlaku. Hanya Pemilik yang mengubahnya (pengaturan toko).
+ */
+export function isBrandRequiredFor(category: string): boolean {
+  return isBrandRequired(category, settings().brandRequiredCategories);
+}
+/** Simpan daftar jenis yang mewajibkan merek (daftar utuh, bukan selisih). */
+export async function setBrandRequired(next: string[]): Promise<void> {
+  await patchSettings({ brandRequiredCategories: [...new Set(next.map((c) => c.trim()).filter(Boolean))] });
 }
 
 /** Teks pemberitahuan privasi. Kosong sampai Pemilik mengisi; dibaca nota dan halaman lacak. */

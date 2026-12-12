@@ -67,7 +67,8 @@ describe('formulir tiket baru', () => {
   it('pesan nomor WA dan keluhan di bawah kolomnya; galat lain di puncak; gulir ke kolom yang salah', () => {
     expect(modal).toContain("error={invalid('phone') ? error : undefined}");
     expect(modal).toContain("error={invalid('complaint') ? error : undefined}");
-    expect(modal).toContain("{invalid('phone') || invalid('complaint') ? '' : error}");
+    // L-99: Merek dan Model juga menampilkan pesannya di bawah kolom sendiri.
+    expect(modal).toContain("{invalid('phone') || invalid('complaint') || invalid('brand') || invalid('device') ? '' : error}");
     expect(modal).toContain('#service-intake [aria-invalid="true"]');
     expect(modal).toContain("scrollIntoView({ block: 'center' })");
   });

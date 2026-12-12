@@ -120,6 +120,11 @@ export interface OrgSettings {
   /** Toleransi terlambat absensi (menit, 0 sampai 120). Tanpa nilai = 0. */
   lateToleranceMinutes?: number;
   /**
+   * Jenis perangkat yang mewajibkan merek saat tiket baru dibuat (L-99, F-01.13). Tanpa kunci ini, nilai
+   * awal di `DEFAULT_BRAND_REQUIRED` berlaku; daftar kosong = tidak ada jenis yang mewajibkan.
+   */
+  brandRequiredCategories?: string[];
+  /**
    * Jadwal kerja per staf (L-79, F-08.2): kunci id keanggotaan, lalu nomor hari ISO
    * ("1" Senin ... "7" Minggu); hari tanpa kunci = libur. Server membacanya untuk menghitung terlambat.
    */
@@ -556,6 +561,13 @@ export interface Service extends BaseEntity {
   deviceSerial?: string;
   /** Kondisi fisik saat diterima — lecet, retak, bekas air (0094). */
   deviceCondition?: string;
+  /**
+   * Merek perangkat di kolom sendiri (0122, L-99). `device` tetap satu tulisan lengkap ("Samsung Galaxy A52");
+   * merek hanya bahan pengelompokan Laporan. Kosong untuk tiket lama dan jenis yang tak mewajibkan merek.
+   */
+  brand?: string;
+  /** Jenis kerusakan yang dipilih saat unit diterima, dari daftar keluhan jenis perangkatnya (0122, L-99). */
+  damageTypes?: string[];
   /** Hanya JENIS kunci layar yang dititipkan; isinya di `service_secrets`. */
   secretKind?: ScreenLockKind | null;
   status: ServiceStatus;
@@ -625,7 +637,7 @@ export interface Service extends BaseEntity {
  */
 export const SERVICE_LIST_COLUMNS: string =
   'id,org_id,outlet_id,service_no,customer_id,customer_name,customer_phone,category,device,' +
-  'complaint,completion_note,cancel_reason,completed_at,accessories,device_serial,device_condition,secret_kind,' +
+  'complaint,completion_note,cancel_reason,completed_at,accessories,device_serial,device_condition,brand,damage_types,secret_kind,' +
   'status,technician_id,technician_name,' +
   'estimate_cost,final_cost,' +
   'down_payment,spareparts,warranty_until,warranty_service_until,warranty_parts_until,' +
