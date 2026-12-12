@@ -132,7 +132,7 @@ export const GLOSSARY: GlossaryTerm[] = [
     term: 'Laba Usaha (Laba Rugi)',
     short: 'Untung toko setelah semua biaya, termasuk beban operasional.',
     body:
-      'Laba kotor dikurangi beban operasional. Inilah jawaban "bulan ini untung berapa". Berbeda dari arus kas: pembelian stok, kasbon, dan prive mengubah kas tapi bukan biaya, sedangkan servis yang selesai tapi belum dibayar sudah dihitung sebagai pendapatan. Selama periode masih berjalan, angka ini dibaca sebagai sisa yang perlu dikejar sampai impas.',
+      'Juga disebut laba bersih. Laba kotor dikurangi beban operasional. Inilah jawaban "bulan ini untung berapa". Berbeda dari arus kas: pembelian stok, kasbon, dan prive mengubah kas tapi bukan biaya, sedangkan servis yang selesai tapi belum dibayar sudah dihitung sebagai pendapatan. Selama periode masih berjalan, angka ini dibaca sebagai sisa yang perlu dikejar sampai impas.',
     formula: 'Laba kotor − Beban operasional',
     example: 'Laba kotor Rp 18 jt − beban operasional Rp 15,1 jt = laba usaha Rp 2,9 jt (margin usaha 9% dari pendapatan Rp 32 jt).',
     seenIn: [{ label: 'Laporan', to: '/reports' }],

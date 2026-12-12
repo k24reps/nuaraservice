@@ -150,6 +150,43 @@ describe('reportDocHtml', () => {
     expect(html).not.toMatch(/overhead/i);
   });
 
+  describe('pasangan Laba bersih | Prive (L-100)', () => {
+    const range = { from: '2026-12-01', to: '2026-12-31', rent: {}, outletIds: ['o1'], startMonth: '2026-01' };
+    const sewa = { date: '2026-12-03', category: 'Sewa', amount: 3_000_000, outletId: null } as const;
+    const closed = (serviceProfit: number) =>
+      computeBreakEven({ ...range, today: '2027-01-05', expenses: [sewa] }, serviceProfit, [], []);
+    const prive = (n: number): [string, number][] => [['Sewa', 3_000_000], ['Prive', n]];
+
+    it('periode tutup: dua baris dan satu catatan setelah baris Laba usaha, angka contoh Pemilik', () => {
+      const html = doc({ breakEven: closed(4_600_000), running: false, expenseByCategory: prive(1_000_000) });
+      const rows = html.slice(html.indexOf('<table class="pl">'), html.indexOf('</table>'));
+      expect(rows).toMatch(/Laba usaha<small[^>]*>[^<]*<\/small><\/td><td class="r num up">Rp\s?1\.600\.000/);
+      expect(rows).toMatch(/Laba bersih<\/td><td class="r num up">Rp\s?1\.600\.000/);
+      expect(rows).toMatch(/Prive<\/td><td class="r num ">Rp\s?1\.000\.000/);
+      expect(rows.indexOf('Laba usaha')).toBeLessThan(rows.indexOf('Laba bersih'));
+      expect(rows.indexOf('Laba bersih')).toBeLessThan(rows.indexOf('>Prive<'));
+      expect(html).toContain(
+        '<p class="note">Laba bersih sama dengan laba usaha. Prive adalah uang yang diambil pemilik dan tidak mengurangi laba.</p>',
+      );
+    });
+
+    it('rugi: label berganti "Rugi bersih" dan nominalnya bertanda minus', () => {
+      const html = doc({ breakEven: closed(2_600_000), running: false, expenseByCategory: prive(500_000) });
+      expect(html).toMatch(/Rugi bersih<\/td><td class="r num crit">−Rp\s?400\.000/);
+      expect(html).not.toContain('Laba bersih</td>');
+    });
+
+    it('periode berjalan dan periode tanpa beban tercatat: tidak dicetak', () => {
+      expect(doc({ breakEven: closed(4_600_000), running: true, expenseByCategory: prive(1_000_000) })).not.toContain('Laba bersih');
+      expect(doc({ breakEven: null, running: false, expenseByCategory: prive(1_000_000) })).not.toContain('Laba bersih');
+    });
+
+    it('tanpa Prive tercatat, barisnya Rp 0', () => {
+      const html = doc({ breakEven: closed(4_600_000), running: false, expenseByCategory: [['Sewa', 3_000_000]] });
+      expect(html).toMatch(/Prive<\/td><td class="r num ">Rp\s?0/);
+    });
+  });
+
   it('kaki memuat nama produk yang sama dengan nota dan struk, tanpa merek FixMaster (L-98)', () => {
     const html = doc();
     const foot = html.slice(html.indexOf('<div class="foot">'));

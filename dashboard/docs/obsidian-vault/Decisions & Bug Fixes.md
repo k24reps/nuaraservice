@@ -13,6 +13,23 @@ Catatan keputusan desain penting + bug nyata yang ditemukan saat verifikasi.
 
 ## Keputusan desain
 
+### Laba bersih di samping Prive pada Laporan (L-100, 12 Des 2026)
+
+Keputusan di wawancara P47; tanpa migrasi dan tanpa kolom baru.
+- **Laba bersih = Laba usaha, bukan angka baru.** Kartu Laba Rugi menambah satu pasangan sel di bawah baris "Laba usaha": "Laba bersih" dan "Prive". Rumus laba tidak
+  berubah dan tak ada "sisa setelah prive". Prive memang bukan beban usaha (`isCapitalFlow` mengecualikannya dari `summarize` dan break-even), jadi pasangan ini hanya
+  menaruh dua angka itu berdampingan agar Prive tidak dikurangkan sendiri dari laba.
+- **Satu fungsi untuk layar dan kertas.** `lib/business/netProfit.ts` (`netProfitPair`) memutuskan kapan pasangan tampil dan menjumlah Prive; `ReportsPage.tsx` dan
+  `printReport.ts` hanya menggambarnya, sehingga aturan tak bisa berbeda di dua tempat. Kertas cetak memuat dua baris di tabel Laba Rugi dan catatan di bawah tabel.
+- **Kapan tampil**: hanya periode yang sudah tutup dan punya beban operasional tercatat (sama dengan baris "Laba usaha"). Periode berjalan membandingkan laba sampai hari
+  ini dengan beban SEBULAN penuh, jadi menyebutnya "laba bersih" menyesatkan; di sana Prive tetap terlihat di kartu Pengeluaran per Kategori. Bila rugi, label "Rugi bersih".
+- **Prive diambil dari `fExpenses`** (kategori `Prive`), angka yang sama dengan baris Prive di Pengeluaran per Kategori. Tanpa catatan Prive, selnya "Rp 0".
+- **Tata letak**: dua sel `flex-wrap` dengan `min-w-[9rem] flex-1`, bukan dua kolom tetap atau breakpoint: nominal 8 digit turun ke baris sendiri di wadah sempit
+  tanpa luberan (aturan `@container` AGENTS.md; tak perlu ambang karena tak ada pita rusak). Label tertaut ke Kamus Istilah (`laba-usaha`, `prive`); entri Laba Usaha
+  diawali "Juga disebut laba bersih." (pola yang sama dengan sinonim overhead, L-97).
+- **Tes**: `lib/business/netProfit.test.ts` (angka contoh Pemilik, kasus rugi, berjalan, tanpa beban, tanpa Prive, kategori lain tak ikut, bunyi teks, bentuk sumber layar),
+  `features/reports/printReport.test.ts` +4. Jumlah terkini di [[Testing & Security]].
+
 ### Merek dan jenis kerusakan saat unit diterima (L-99, 12 Des 2026)
 
 Keputusan di wawancara P46; skema dan pemulihan cadangan di [[Data Layer]] (migration `0122`).
