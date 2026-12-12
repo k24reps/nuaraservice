@@ -13,6 +13,30 @@ Catatan keputusan desain penting + bug nyata yang ditemukan saat verifikasi.
 
 ## Keputusan desain
 
+### Alasan wajib untuk lunas dengan biaya Rp 0 (L-101, 12 Des 2026)
+
+Keputusan di wawancara P48; pemicu server di [[Data Layer]] (migration `0123`), tanpa kolom baru.
+- **Titik wajib = saat tiket MENJADI Lunas**, bukan saat Selesai. Selesai Rp 0 belum membukukan uang, jadi dialog konfirmasi lama tetap ("Ya, gratis" tanpa alasan);
+  alasan diminta ketika "tidak ada pemasukan" benar-benar terjadi. `lib/business/zeroCost.ts`: `settlesAtZero` (`paying && cost === 0 && !warrantyClaimOf`) dan
+  `correctsToZero` (Koreksi Biaya: nominal baru 0, lama > 0). Klaim garansi dikecualikan karena Rp 0 memang wajar di sana.
+- **Alasan = entri riwayat internal TERAKHIR** (`status: 'edit'`, `internal: true`, `reason`), pola alasan serah kurang bayar (0108, 0111); tanpa kolom. Server membaca
+  `history -> -1 ->> 'reason'`, jadi urutannya penting: pelunasan biasa menaruh entri alasan sesudah entri tahap; Express menaruhnya sesudah entri Lunas di
+  `settleHistory` (entri "Barang diambil" ditulis SESUDAH RPC, jadi tak menggeser entri terakhir); Koreksi Biaya sesudah entri "Koreksi biaya final".
+- **Dua dialog, satu pemicu.** `ZeroCostReasonDialog` (dens `FormDialog`, kolom alasan di dalam dialog yang sama, bukan dialog kedua) hanya untuk pelunasan
+  (`open={confirmZeroCost && paying}`); `ConfirmDialog` lama untuk Selesai (`&& !paying`). Dialog menolak alasan kosong sendiri, jadi `applyStatus` tak perlu
+  memeriksa alasan lagi (klausa cadangan sempat ada, dihapus karena cabang mati yang tak bisa dijangkau tes; penjaga akhirnya server).
+- **Alasan berawal huruf kapital.** `TextInput` dens mengkapitalkan huruf pertama secara bawaan, sama dengan kolom alasan serah kurang bayar; yang diketik
+  "ganti kabel, ..." tersimpan "Ganti kabel, ...". Sengaja tidak diubah (`capitalize="none"`), supaya dua kolom alasan berperilaku sama.
+- **Server menolak tanpa alasan**, termasuk bundel lama yang melunasi Rp 0 tanpa entri alasan dan Koreksi Biaya ke Rp 0 tanpa alasan. Urutan rilis: bundel baru lebih
+  dulu, baru migrasi; bundel baru tetap jalan tanpa 0123 (entri alasan tambahan tak merusak apa pun), sedangkan bundel lama sesudah 0123 ditolak dengan pesan yang tak
+  punya kolom untuk diisi.
+- **Uji keadaan akhir menangkap fixture lama.** `uji-0119.sql` menandai tiket `lunas` lewat `update` sebagai superuser sambil klaim JWT masih terpasang, jadi pemicu
+  0123 ikut menolak biaya Rp 0; fixture diberi `final_cost = 100000` (jaminan 0119 tak bergantung pada biaya). Jalur tanpa JWT (migrasi, backoffice) tetap bebas.
+- **Temuan terbuka, sudah ada sebelum L-101 dan tak diubah:** "Lunas & serahkan" pada tiket Selesai (target Lunas + Express) menulis dua entri "Lunas" berurutan di
+  riwayat, karena `changes.history` sudah memuat entri tahap dan `settleHistory` menambah entri Lunas lagi. Tak memengaruhi uang; perlu keputusan sebelum dirapikan.
+- **Tes**: `lib/business/zeroCost.test.ts` (fungsi murni), `features/services/zeroCostFlow.test.tsx` (dialog, serah Lunas Rp 0, klaim garansi, Koreksi Biaya, cermin
+  klien-server), `scripts/simulasi/uji-0123.sql`. Jumlah terkini di [[Testing & Security]].
+
 ### Laba bersih di samping Prive pada Laporan (L-100, 12 Des 2026)
 
 Keputusan di wawancara P47; tanpa migrasi dan tanpa kolom baru.

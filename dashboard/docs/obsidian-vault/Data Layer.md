@@ -406,6 +406,25 @@ Matriks final tiga lapis (diperketat lebih lanjut oleh `0017`, lihat di bawah):
 
 **Cerminan UI** ada di `config/plans.ts`: `roleAllows` (kini `finance.view` untuk owner/admin saja), helper `isManager`/`isOwner`. Sidebar menyembunyikan **Keuangan** & **Laporan** dari karyawan (`navigation.managerOnly`), `ManagerRoute` mengalihkan akses-URL langsung, Dashboard menyembunyikan hero laba + metrik Pemasukan/Pengeluaran/Saldo + target pendapatan, InventoryPage menyembunyikan tombol tambah/edit/hapus item, dan tombol hapus (pelanggan, tugas-cepat) disembunyikan dari karyawan. Tab **Tim** & **Langganan** di Settings memang sudah `ownerOnly`. **Penegak sebenarnya tetap RLS server**; UI hanya mencegah kontrol yang pasti gagal. Detail: [[Decisions & Bug Fixes]] (role hardening 0016 & 0017).
 
+### Alasan wajib untuk lunas dengan biaya Rp 0 (migration `0123`, Nuara L-101, 12 Des 2026)
+Keputusan P48. Dibuktikan di PostgreSQL 16 lokal (`scripts/simulasi/uji-0123.sql`, 25 pemeriksaan di keadaan akhir, plus kontrol negatif pada salinan: pemicu
+dilumpuhkan, pemeriksaan pertama gagal).
+
+- **Satu pemicu, tanpa kolom dan tanpa mengubah RPC**: `services_validate_zero_cost` (BEFORE UPDATE di `services`; berawalan `services_validate_` seperti pemicu
+  penjaga lain, jadi jalan sesudah pengisi nilai awal). Menolak dengan "Isi alasan biaya Rp 0." bila baris MENJADI `lunas` dengan `final_cost` 0 (NULL dihitung 0),
+  bukan klaim garansi (`warranty_claim_of is null`), dan sebelumnya belum Lunas atau biayanya lebih dari 0 (Koreksi Biaya turun ke 0), kecuali riwayat bertambah
+  dan `btrim(history -> -1 ->> 'reason')` tidak kosong.
+- **"Menjadi", bukan "berada di"**: tiket lama yang sudah Lunas Rp 0 tanpa alasan tidak disentuh dan masih bisa diubah atau dikoreksi naik. Alasannya diisi manual
+  di L-104.
+- **Hanya pemanggil ber-JWT** (`auth.uid() is not null`); migrasi dan backoffice tanpa JWT bebas, sama dengan pemicu alasan 0108 dan 0111. Pemulihan cadangan
+  (`restore_org_data`: DELETE lalu INSERT ... ON CONFLICT DO NOTHING) tidak memicu BEFORE UPDATE, jadi cadangan berisi Lunas Rp 0 tanpa alasan tetap bisa dipulihkan
+  (diuji).
+- **Kenapa pemicu di tabel, bukan di RPC**: pemeriksaannya menutup semua jalur sekaligus (`settle_service`, `correct_service_cost`, dan UPDATE langsung yang
+  mengubah biaya tiket Lunas ke 0) tanpa mengganti tanda tangan RPC mana pun. Status `lunas` sendiri hanya bisa ditulis lewat `settle_service` (penjaga "Lunas dan
+  Batal hanya lewat tombol pelunasan/pembatalan"); kedua RPC menulis `history` dari klien, jadi pemicu membaca entri terakhirnya.
+- **Urutan rilis**: tanpa kolom, jadi bebas; yang aman bundel baru dulu. Bundel lama sesudah 0123 ditolak untuk Lunas Rp 0 dan Koreksi ke Rp 0 (tak punya kolom
+  alasan); pelunasan dan koreksi lain tak terpengaruh.
+
 ### Merek dan jenis kerusakan saat unit diterima (migration `0122`, Nuara L-99, 12 Des 2026)
 Keputusan P46. Dibuktikan di PostgreSQL 16 lokal (`scripts/simulasi/uji-0122.sql`, 21 pemeriksaan saat migrasi dan 17 di keadaan akhir, plus kontrol negatif).
 

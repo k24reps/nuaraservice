@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils';
 import { useT } from '@/i18n';
 import { walletsForOutlet } from '@/lib/business/finance';
 import { PartWarrantyFields, WarrantyPresets } from './PartWarrantyFields';
+import { ZeroCostReasonDialog } from './ZeroCostReasonDialog';
 import { repository } from '@/data';
 import { saveServiceParts } from '@/data/serviceParts';
 import { useCollection } from '@/hooks/useCollection';
@@ -60,6 +61,7 @@ import { interpolate } from '@/lib/business/notify';
 import type { TranslationKey } from '@/i18n';
 import { PICKUP_NOTE, approvalBlocker, approvalOnMove, canDecideEstimate } from '@/lib/business/services';
 import { canSeeCustomerPhone } from '@/lib/business/staffAccess';
+import { ZERO_REASON_MAX, cleanZeroReason, correctsToZero, settlesAtZero } from '@/lib/business/zeroCost';
 import { waOfferAfterStatus } from '@/lib/business/waLog';
 import type { WaTemplateKey } from '@/lib/business/notify';
 import { historyKindForStaff } from '@/lib/business/services';
@@ -146,6 +148,7 @@ export function StatusModal({
   const [consumedParts, setConsumedParts] = useState<ReadonlySet<number>>(new Set());
   // Koreksi sub-action
   const [correctAmount, setCorrectAmount] = useState('');
+  const [correctReason, setCorrectReason] = useState('');
   const [correctWalletId, setCorrectWalletId] = useState('');
 
   const [busy, setBusy] = useState(false);
@@ -196,6 +199,7 @@ export function StatusModal({
       setExpress(false);
       setPendingHandover(handover && service.status === 'selesai' && canSetStatus(role, 'lunas'));
       setCorrectAmount(service.finalCost ? fmtRpInput(String(service.finalCost)) : '');
+      setCorrectReason('');
       setCorrectWalletId(defaultWallet());
     }
   }
@@ -334,7 +338,7 @@ export function StatusModal({
   };
 
   // ---- Sub-action: change status ----
-  const applyStatus = async (opts?: { noWarrantyOk?: boolean; zeroCostOk?: boolean }) => {
+  const applyStatus = async (opts?: { noWarrantyOk?: boolean; zeroCostOk?: boolean; zeroReason?: string }) => {
     if (!target) return toast.warning(t('serviceStatus.targetRequired'));
     if (noteRequired && !note.trim()) {
       return toast.warning(interpolate(t('serviceStatus.noteRequired'), { status: t(`statusLabel.${target}`) }));
@@ -351,7 +355,12 @@ export function StatusModal({
       return;
     }
     const cost = needsCost ? parseRpInput(finalCost) : service.finalCost;
-    // Rp 0 boleh (mis. digratiskan), tapi harus disengaja — kecuali tiket klaim garansi.
+    // Rp 0 boleh (mis. digratiskan), tapi harus disengaja — kecuali tiket klaim garansi. Saat
+    // pelunasan, dialognya juga meminta alasan tertulis (L-101) dan tak bisa lanjut tanpa itu;
+    // server (0123) menolak pelunasan Rp 0 tanpa entri alasan.
+    const zeroReason = settlesAtZero({ cost, paying, warrantyClaimOf: service.warrantyClaimOf })
+      ? cleanZeroReason(opts?.zeroReason)
+      : '';
     if (needsCost && cost === 0 && !service.warrantyClaimOf && !opts?.zeroCostOk) {
       setConfirmZeroCost(true);
       return;
@@ -421,6 +430,19 @@ export function StatusModal({
             },
           ]
         : (service.history ?? []);
+      // Alasan biaya Rp 0 (L-101): entri internal TERAKHIR sesudah entri tahap, supaya server (0123)
+      // menemukannya di `history[-1]`. Express menaruhnya sesudah entri Lunas (`settleHistory`).
+      const zeroEntry = zeroReason
+        ? {
+            at: now,
+            status: 'edit' as const,
+            by: me?.id ?? '',
+            byName: me?.name ?? '',
+            note: interpolate(t('serviceStatus.zeroHistoryNote'), { reason: zeroReason }),
+            internal: true,
+            reason: zeroReason,
+          }
+        : null;
       const changes = {
         status: target,
         finalCost: cost,
@@ -455,6 +477,7 @@ export function StatusModal({
               ? { refund: service.downPayment > 0 ? Math.min(parseRpInput(refundAmount), service.downPayment) : 0 }
               : {}),
           },
+          ...(zeroEntry && !(express && paying) ? [zeroEntry] : []),
         ],
       } satisfies Partial<Service>;
       const updatedService: Service = { ...service, ...changes };
@@ -493,6 +516,7 @@ export function StatusModal({
         ? [
             ...changes.history,
             { at: now, status: 'lunas' as const, by: me?.id ?? '', byName: me?.name ?? '', note: STATUS_LABELS.lunas, internal: false },
+            ...(zeroEntry ? [zeroEntry] : []),
           ]
         : changes.history;
       if (paying && (settle > 0 || cloud)) {
@@ -746,6 +770,10 @@ export function StatusModal({
       onClose();
       return;
     }
+    // Koreksi ke Rp 0 menggratiskan tiket yang sudah dibayar: alasan wajib (L-101), server (0123) ikut menolak.
+    const toZero = correctsToZero({ oldFinal, newFinal, warrantyClaimOf: service.warrantyClaimOf });
+    const zeroReason = toZero ? cleanZeroReason(correctReason) : '';
+    if (toZero && !zeroReason) return toast.warning(t('serviceStatus.zeroReasonRequired'));
     const wallet = wallets.find((w) => w.id === correctWalletId);
     if (!wallet) return toast.warning(t('serviceStatus.walletRequired'));
     if (delta < 0 && wallet.balance < -delta) {
@@ -763,6 +791,20 @@ export function StatusModal({
         note: `Koreksi biaya final: ${fmtRp(oldFinal)} → ${fmtRp(newFinal)}`,
         internal: true,
       },
+      // Entri TERAKHIR membawa alasan, tempat server membacanya.
+      ...(zeroReason
+        ? [
+            {
+              at: now,
+              status: 'edit' as const,
+              by: me?.id ?? '',
+              byName: me?.name ?? '',
+              note: interpolate(t('serviceStatus.zeroHistoryNote'), { reason: zeroReason }),
+              internal: true,
+              reason: zeroReason,
+            },
+          ]
+        : []),
     ];
     try {
       if (isCloudMode()) {
@@ -1417,6 +1459,20 @@ export function StatusModal({
                 placeholder="0"
               />
             </Field>
+            {correctsToZero({
+              oldFinal: service.finalCost,
+              newFinal: correctAmount.trim() ? parseRpInput(correctAmount) : service.finalCost,
+              warrantyClaimOf: service.warrantyClaimOf,
+            }) && (
+              <Field label={t('serviceStatus.zeroReason')}>
+                <TextInput
+                  value={correctReason}
+                  maxLength={ZERO_REASON_MAX}
+                  placeholder={t('serviceStatus.zeroReasonPh')}
+                  onChange={(e) => setCorrectReason(e.target.value)}
+                />
+              </Field>
+            )}
             <Field label={t(correctDelta < 0 ? 'serviceStatus.correctOutWallet' : 'serviceStatus.correctInWallet')}>
               <SelectBox
                 value={correctWalletId}
@@ -1503,8 +1559,16 @@ export function StatusModal({
         void applyStatus({ noWarrantyOk: true });
       }}
     />
+    <ZeroCostReasonDialog
+      open={confirmZeroCost && paying}
+      onCancel={() => setConfirmZeroCost(false)}
+      onConfirm={(zeroReason) => {
+        setConfirmZeroCost(false);
+        void applyStatus({ noWarrantyOk: true, zeroCostOk: true, zeroReason });
+      }}
+    />
     <ConfirmDialog
-      open={confirmZeroCost}
+      open={confirmZeroCost && !paying}
       title={t('serviceStatus.zeroTitle')}
       message={t('serviceStatus.zeroMsg')}
       confirmLabel={t('serviceStatus.zeroOk')}
