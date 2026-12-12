@@ -154,6 +154,14 @@ bash scripts/simulasi/jalankan-akhir.sh
 
 Blok uji yang hanya berlaku saat migrasinya dipasang (pengisian data lama, atau perilaku yang sengaja diganti migrasi sesudahnya) dibungkus `-- [hanya-saat-migrasi] <alasan>` ... `-- [/hanya-saat-migrasi]`; jangan memakainya untuk menyembunyikan regresi. Helper uji yang membaca baris sebelum JWT dipasang (argumen fungsi dievaluasi lebih dulu) harus `security definer`, atau RLS menyembunyikan barisnya.
 
+Alat penyesuaian data lama (L-104, `scripts/data-lama/`, panduan di README folder itu) punya uji alur penuh sendiri; ia memasang semua migrasi, menyisipkan tiket lama tiruan, menjalankan kedua alat lewat jalur Backup dan jalur ekspor tabel (`ekspor-baca.sql`, `--tabel`; hasilnya harus sama), menerapkan SQL-nya dua kali, dan membuktikan bahwa perubahan uang atau stok yang disisipkan dibatalkan penjaganya:
+
+```bash
+bash scripts/simulasi/jalankan-data-lama.sh
+```
+
+CSV, SQL, dan ekspor tabel hasil alat itu memuat teks keluhan pelanggan: jangan di-commit (sudah di `.gitignore`).
+
 > [!warning] Tes integrasi membuat dan menghapus pengguna sungguhan
 > `.env.test.local` harus menunjuk proyek Supabase **staging milik Nuara**. Jangan pernah
 > memakai kredensial staging atau produksi FixMaster yang tercatat di vault.

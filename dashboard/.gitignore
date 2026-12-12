@@ -25,6 +25,13 @@ dist-ssr
 
 # Generated screenshots (rebuild with shoot-*.mjs scripts)
 scripts/shots/
+
+# Hasil alat penyesuaian data lama (L-104) memuat teks keluhan pelanggan: tidak boleh masuk repo.
+scripts/data-lama/hasil/
+scripts/data-lama/*.csv
+scripts/data-lama/*.json
+scripts/data-lama/*.sql
+!scripts/data-lama/ekspor-baca.sql
 docs/obsidian-vault/attachments/
 
 # Supabase CLI local state (link metadata, temp files)

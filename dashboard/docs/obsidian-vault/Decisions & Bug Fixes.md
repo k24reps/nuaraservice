@@ -13,6 +13,44 @@ Catatan keputusan desain penting + bug nyata yang ditemukan saat verifikasi.
 
 ## Keputusan desain
 
+### Penyesuaian data lama ke format baru (L-104, 12 Des 2026)
+
+Keputusan di wawancara P51 dan P52. Kode: `dashboard/scripts/data-lama/` (panduan Pemilik: `README.md` di folder itu); uji alur penuh: `scripts/simulasi/jalankan-data-lama.sh`.
+Sengaja BUKAN migrasi bernomor: isinya data, bukan skema, dan menjalankannya adalah keputusan Pemilik atas data produksi yang tak bisa dijangkau sesi dashboard (dijalankan Pemilik atau sesi laptop "hi" atas persetujuannya, P52.2).
+- **Dua langkah, tanpa koneksi database.** `usulan.mjs` membaca data dan menulis CSV; Pemilik memeriksa di Excel atau Sheets; `buat-sql.mjs` membaca CSV yang sama dan
+  menulis `data-lama.sql`, dijalankan di Supabase. Alat hanya membaca berkas, jadi bisa diuji tanpa akses produksi.
+- **Sumber data: ekspor tabel baca-saja, bukan Backup** (P52.1). Permintaan Pemilik sesudah alat selesai. `ekspor-baca.sql` (dijalankan sesi laptop dengan `psql`) menulis
+  `services.json`, `inventory_items.json`, `organizations.json`, dan `meta.json`; `tabel.mjs` mengubahnya menjadi objek berbentuk Backup, jadi `usulan.mjs` dan `sql.mjs` tak
+  tahu asalnya (hanya label di pesan dan kepala SQL). Nama pelanggan, nomor WA, dan sandi tak pernah ditarik; pembaca juga membuang kolom di luar daftar-izin dan riwayat selain
+  catatan "Biaya final Rp 0:", sehingga ekspor `select *` yang ceroboh pun tak membawa data pribadi ke CSV. `meta.json` memuat jumlah baris untuk mendeteksi ekspor yang
+  terpotong. Tes memastikan kolom di `ekspor-baca.sql` persis sama dengan daftar-izin pembaca dan skrip itu tak punya pernyataan tulis. Berkas Backup tetap didukung.
+  Jebakan: `.gitignore` folder alat mengabaikan `*.sql` (hasil produksi), jadi `ekspor-baca.sql` diberi pengecualian.
+- **Penulisan SQL oleh sesi laptop** (P52.2, bukan opsi rekomendasi; mengubah P45.3 dan P51.5): sesi "hi" menempel `data-lama.sql` hasil alat dan menekan Run setelah Pemilik menyetujui
+  CSV dan Backup baru diunduh. Pengaman tetap di skrip (hanya mengisi yang kosong, penjaga ringkasan uang dan stok, satu transaksi), bukan pada pelakunya. Aturan README: tempel
+  dari clipboard, jangan ubah SQL, berhenti dan lapor pada galat apa pun, jangan jalankan ulang tanpa Pemilik.
+- **Yang ragu dikosongkan, bukan ditebak** (P51.2). Tiap usulan bernilai `yakin` (nilai terisi di kolom "disetujui"), `ragu` (kolom itu KOSONG, dugaan hanya di kolom kandidat),
+  atau `kosong`. Aturan kamus dibagi "kuat" dan "lemah": hanya yang kuat mengisi. Potongan keluhan yang sama dengan teks chip selalu kuat, karena keluhan lama ditulis "a, b, c"
+  seperti `hasSegment` di aplikasi. Dua merek berbeda dalam satu tulisan, kategori kustom, dan nomor seri tanpa nama merek adalah ragu.
+- **"HP" bukan merek di kategori ponsel.** Di Laptop/PC dan Printer "HP" adalah Hewlett-Packard; di HP/Tablet "HP Samsung J2" berarti handphone merek Samsung. Dijaga lewat
+  `famili` per merek di `kamus.mjs`, bukan lewat daftar pengecualian.
+- **SQL hanya mengisi yang masih kosong.** Setiap `UPDATE` memuat `case when` terhadap isi sekarang (`btrim(brand) = ''`, `damage_types = '[]'`, baris tanpa `partType`,
+  tiket Lunas Rp 0 tanpa entri "Biaya final Rp 0:") sehingga jalan dua kali tak mengubah apa pun dan isian staf sejak Backup diunduh tak ditimpa. Baris pembelian luar dicocokkan
+  menurut posisi, nama, dan `kind`; bila tiketnya disunting sejak Backup, barisnya tak cocok dan dilewati.
+- **Penjaga ringkasan uang dan stok sebelum `commit`** (`kueriRingkasan` di `sql.mjs`): jumlah dan total tiket, biaya final, DP, sidik jari tiket dan suku cadang (tanpa `partType`),
+  jumlah riwayat selain catatan baru, pengeluaran, pemasukan, penjualan, saldo, stok, stok minimum, modal, dan harga jual dibandingkan dengan keadaan sebelum skrip. Beda
+  sedikit pun = `raise exception` dan seluruh transaksi batal. Bukan pengganti uji, tetapi jaring pengaman bila data produksi punya bentuk yang tak terduga.
+- **Lunas Rp 0 lama = satu catatan yang sama** (P51.3, bukan opsi rekomendasi): entri riwayat internal `{status:'edit', internal:true, note:'Biaya final Rp 0: alasan tidak
+  tercatat (data lama)', reason:..., byName:'Penyesuaian data lama'}`, bentuk yang sama dengan entri L-101. Pemicu 0123 hanya bereaksi pada perpindahan MENUJU Lunas Rp 0
+  dengan JWT, jadi skrip dari SQL Editor tak terblokir; terbukti di simulasi. Tiket klaim garansi dan yang sudah beralasan tak disentuh; Pemilik bisa menghapus baris dari
+  `lunas-rp0.csv` untuk mengecualikan tiket.
+- **Modal Rp 0 dan stok minimum hanya didaftar** (P51.4): angkanya tak bisa ditebak dari data dan salah isi mengubah laba, jadi diisi lewat saringan "Modal belum diisi" (L-103).
+- **Ejaan satu merek satu tulisan**: "asus" yang diketik Pemilik mengikuti "Asus" yang sudah dipakai (pola `canonicalBrand`). Pada seri, ejaan berhuruf kapital menang.
+- **Salinan, bukan impor.** Skrip Node tak bisa mengimpor TypeScript, jadi `KELUHAN_BAWAAN` dan batas panjang adalah salinan; `data-lama.test.mjs` mengujinya terhadap
+  `DEFAULT_COMPLAINTS_BY_CATEGORY`, `resolveComplaints`, dan konstanta batas di aplikasi, dan mewajibkan tiap chip bawaan punya aturan.
+- **Temuan saat menguji**: pemicu riwayat tiket menolak penyusutan `history` bahkan tanpa JWT (menulis `'[]'` ke tiket beriwayat membuat panjangnya tetap). Kontrol negatif riwayat
+  karenanya memakai penambahan entri. Hasil usulan memuat teks keluhan pelanggan: folder hasil dan `*.csv`, `*.json`, `*.sql` di folder alat di-gitignore.
+- **Belum terbukti**: hasil pada data produksi, `ekspor-baca.sql` di database produksi (hak baca dan `psql` di WSL), sesi laptop menjalankan SQL di SQL Editor lewat computer use, Backup ekspor aplikasi sungguhan, SQL Editor Supabase dan PostgREST, Excel dan Sheets sungguhan (rincian di IPD, Catatan L-104).
+
 ### Rapikan inventaris: "Modal belum diisi" (L-103, 12 Des 2026)
 
 Keputusan di wawancara P50; tanpa migrasi, tanpa kolom, tanpa mengubah laba lama (baris tiket dan penjualan menyimpan salinan modal saat dipakai).
