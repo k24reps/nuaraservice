@@ -406,6 +406,23 @@ Matriks final tiga lapis (diperketat lebih lanjut oleh `0017`, lihat di bawah):
 
 **Cerminan UI** ada di `config/plans.ts`: `roleAllows` (kini `finance.view` untuk owner/admin saja), helper `isManager`/`isOwner`. Sidebar menyembunyikan **Keuangan** & **Laporan** dari karyawan (`navigation.managerOnly`), `ManagerRoute` mengalihkan akses-URL langsung, Dashboard menyembunyikan hero laba + metrik Pemasukan/Pengeluaran/Saldo + target pendapatan, InventoryPage menyembunyikan tombol tambah/edit/hapus item, dan tombol hapus (pelanggan, tugas-cepat) disembunyikan dari karyawan. Tab **Tim** & **Langganan** di Settings memang sudah `ownerOnly`. **Penegak sebenarnya tetap RLS server**; UI hanya mencegah kontrol yang pasti gagal. Detail: [[Decisions & Bug Fixes]] (role hardening 0016 & 0017).
 
+### Merek dan jenis kerusakan saat unit diterima (migration `0122`, Nuara L-99, 12 Des 2026)
+Keputusan P46. Dibuktikan di PostgreSQL 16 lokal (`scripts/simulasi/uji-0122.sql`, 21 pemeriksaan saat migrasi dan 17 di keadaan akhir, plus kontrol negatif).
+
+- **Dua kolom di `services`**: `brand text not null default ''` (`services_brand_len`: paling banyak 60 huruf) dan `damage_types jsonb not null default '[]'`
+  (`services_damage_types_shape`: array, paling banyak 12 isi; pola `jsonb` yang sama dengan `spareparts`, bukan `text[]`). Tiket lama otomatis `''` dan `[]`;
+  tak ada kolom lama yang berubah. Keduanya masuk `SERVICE_LIST_COLUMNS` (tes integrasi tier3e menjaganya sama dengan semua kolom tanpa `history`).
+- **`device` tetap satu tulisan lengkap** ("Samsung Galaxy A52"): daftar, nota, WA, dan pencarian membacanya apa adanya. Form menyimpan `composeDevice(merek, model)`;
+  merek ikut disimpan di `brand` sebagai bahan pengelompokan Laporan. Logika murni di `lib/business/deviceBrand.ts`.
+- **Cadangan sebelum 0122 tetap bisa dipulihkan.** `restore_org_data` membaca tiap tiket lewat `jsonb_populate_record(null::services, ...)`, yang mengisi kunci
+  yang hilang dengan NULL, bukan nilai awal kolom, sehingga cadangan lama gagal di `not null`. Pemicu `services_fill_intake_defaults` (BEFORE INSERT, berjalan
+  sebelum pemeriksaan `not null`) mengisi `''` dan `[]`. Tanpa pemicu, uji pulihkan cadangan lama gagal dengan `null value in column "brand" ... violates
+  not-null constraint` (dicoba di salinan migrasi tanpa pemicu).
+- **Merek wajib hanya di klien**: `settings.brandRequiredCategories` (daftar utuh; tanpa kunci, `DEFAULT_BRAND_REQUIRED` = Laptop/PC, HP/Tablet, HP). Tiket lama dan
+  hasil impor sah tanpa merek, jadi server tidak menolak merek kosong. Hanya tiket baru yang diwajibkan; mengubah tiket lama tak terblokir.
+- **Urutan rilis**: pasang migrasi lebih dulu, baru bundel baru. Bundel baru memilih `brand,damage_types` di daftar tiket dan mengirimnya saat simpan; tanpa kolom
+  itu, daftar Servis gagal dimuat. Bundel lama tetap jalan sesudah migrasi (kolom baru berisi nilai awal).
+
 ### Persetujuan estimasi, Express, dan urutan tahap (migration `0107`, Nuara L-72, 30 Nov 2026)
 Keputusan P18.5, P18.15, P18.41, P20. Dibuktikan di PostgreSQL 16 lokal (`scripts/simulasi/uji-0107.sql`).
 

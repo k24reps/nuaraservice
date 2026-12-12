@@ -16,7 +16,9 @@ const rina: IntakeDraft = {
   customerName: 'Rina',
   customerPhone: '0812 3456 7890',
   category: 'Laptop/PC',
-  device: 'Asus ROG G14',
+  device: 'ROG G14',
+  brand: 'Asus',
+  damageTypes: ['Mati total atau black screen', 'Baterai drop'],
   complaint: 'Overheat, mati sendiri',
   accessories: 'Charger',
   technicianId: '',
@@ -79,7 +81,34 @@ describe('draf form tiket baru (F-01.12, L-75)', () => {
     expect(back?.complaint).toBe('');
     expect(back?.lockKind).toBe('');
     expect(back?.express).toBe(false);
+    expect(back?.device).toBe('ROG G14');
+  });
+
+  it('merek dan jenis kerusakan ikut draf (L-99)', () => {
+    const back = parseDraft(serializeDraft(rina, KEY, NOW), NOW)?.draft;
+    expect(back?.brand).toBe('Asus');
+    expect(back?.damageTypes).toEqual(['Mati total atau black screen', 'Baterai drop']);
+  });
+
+  it('draf yang disimpan sebelum L-99 (tanpa merek dan jenis kerusakan) tetap terbaca', () => {
+    const { brand: _b, damageTypes: _d, ...lama } = rina;
+    const raw = JSON.stringify({ v: 1, savedAt: NOW, clientKey: KEY, draft: { ...lama, device: 'Asus ROG G14' } });
+    const back = parseDraft(raw, NOW)?.draft;
     expect(back?.device).toBe('Asus ROG G14');
+    expect(back?.brand).toBe('');
+    expect(back?.damageTypes).toEqual([]);
+  });
+
+  it('jenis kerusakan bertipe salah dibuang, kembar dan kosong disaring', () => {
+    const raw = JSON.stringify({
+      v: 1,
+      savedAt: NOW,
+      clientKey: KEY,
+      draft: { ...rina, damageTypes: ['Baterai drop', 7, null, '  ', 'Baterai drop', 'Keyboard rusak'] },
+    });
+    expect(parseDraft(raw, NOW)?.draft.damageTypes).toEqual(['Baterai drop', 'Keyboard rusak']);
+    const notArray = JSON.stringify({ v: 1, savedAt: NOW, clientKey: KEY, draft: { ...rina, damageTypes: 'Baterai drop' } });
+    expect(parseDraft(notArray, NOW)?.draft.damageTypes).toEqual([]);
   });
 
   it('draf terpisah per toko dan per pengguna; hapus hanya miliknya', () => {

@@ -13,6 +13,27 @@ Catatan keputusan desain penting + bug nyata yang ditemukan saat verifikasi.
 
 ## Keputusan desain
 
+### Merek dan jenis kerusakan saat unit diterima (L-99, 12 Des 2026)
+
+Keputusan di wawancara P46; skema dan pemulihan cadangan di [[Data Layer]] (migration `0122`).
+- **Form tiket: Merek + Model, bukan satu isian "Perangkat".** Model wajib; Merek wajib hanya untuk jenis yang disaklar Pemilik (Pengaturan > Operasional, kartu
+  "Merek wajib"). Label "Merek" sama di semua jenis (P46.7; usul "(opsional)" untuk jenis yang tak wajib ditolak Pemilik). Saran merek berupa chip di bawah kolom (bukan combobox): satu keluarga dengan chip
+  kelengkapan, tanpa ARIA combobox, ringan di ponsel. Saran dihitung dari tiket yang sudah dimuat (`brandSuggestions`: jenis terpilih didahulukan, lalu paling sering;
+  ejaan terbanyak menang), dan `canonicalBrand` menyamakan ejaan saat simpan ("samsung" menjadi "Samsung").
+- **Jenis kerusakan memakai chip keluhan yang sudah ada.** Chip tidak lagi sekadar menambah teks: ia menandai jenis (`aria-pressed`, tanda centang) dan tetap menulis
+  ke Keluhan; mengetuk lagi melepas tanda dan menghapus teks itu bila masih utuh (`toggleDamageType`, tahan teks yang memuat koma). Daftar pilihan = daftar keluhan per
+  jenis di Pengaturan, jadi tak ada daftar kedua untuk dipelihara. Konsekuensi: jenis perangkat tanpa daftar keluhan tidak punya chip jenis kerusakan (Laporan
+  kelak hanya bisa mengelompokkan tiket yang punya jenisnya). Kunci `serviceForm.complaintQuick` dibuang.
+- **Draf form (F-01.12) ikut**: `brand` dan `damageTypes` di `intakeDraft`; kolom draf `device` kini berisi Model, dan draf yang tersimpan sebelum L-99 tetap terbaca
+  (merek kosong, jenis kosong, Model = tulisan lama utuh).
+- **Tiket lama dibuka di form**: Model = tulisan perangkat lama utuh bila merek kosong (`modelOf`), sehingga menyimpan tanpa mengisi merek tak mengubah `device`;
+  mengisi merek pada tulisan lama yang sudah diawali merek tidak menggandakannya.
+- **Sengaja tidak diubah**: nota, pesan WA, dan pencarian tetap membaca `device` (satu tulisan); tiket lama tidak diisi mereknya (L-104).
+- **Tes**: `lib/business/deviceBrand.test.ts` (merek wajib, `composeDevice`/`modelOf`, ejaan, saran, jenis kerusakan), `features/services/brandFlow.test.ts` (teks AFD,
+  cermin klien-server, sambungan form, kartu Pengaturan, detail tiket), `intakeDraft.test.ts` +3, `orgConfig.test.ts` +3, `scripts/simulasi/uji-0122.sql`. Jumlah terkini di [[Testing & Security]].
+
+#servis #data #form #decision
+
 ### Pesan WhatsApp serah kurang bayar (L-93, K-32, 10 Des 2026)
 
 Serah dengan sisa tagihan (HandoverModal, L-74b) tidak membuka dialog WhatsApp, dan dialog manual salah dua kali untuk unit itu: tab "Selesai" berbunyi "siap diambil" padahal unit sudah dibawa, tab "Diambil" berbunyi "sudah diambil dan lunas". Pemilik memutuskan (P39) teks khusus dan dialog otomatis, hanya untuk kurang bayar.

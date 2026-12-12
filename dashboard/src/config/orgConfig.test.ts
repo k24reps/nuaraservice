@@ -32,6 +32,8 @@ import {
   getMobileNavigation,
   getPrivacyNotice,
   getReviewUrl,
+  isBrandRequiredFor,
+  setBrandRequired,
   setCategories,
   setComplaintTemplates,
   setComplaintTemplatesFor,
@@ -180,6 +182,29 @@ describe('orgConfig isian Pengaturan L-70 (tersimpan di baris toko)', () => {
   it('keluhan: daftar kosong yang disimpan dihormati, bukan diganti isi awal', async () => {
     await setComplaintTemplatesFor('HP', []);
     expect(getComplaintTemplatesFor('HP')).toEqual([]);
+  });
+
+  it('merek wajib: tanpa simpanan, nilai awal berlaku (Laptop/PC dan HP/Tablet wajib)', () => {
+    expect(isBrandRequiredFor('Laptop/PC')).toBe(true);
+    expect(isBrandRequiredFor('HP/Tablet')).toBe(true);
+    expect(isBrandRequiredFor('Printer')).toBe(false);
+    expect(isBrandRequiredFor('Elektronik')).toBe(false);
+  });
+
+  it('merek wajib: daftar yang disimpan menggantikan nilai awal, dan tak menghapus pengaturan lain', async () => {
+    state.org = makeOrg({ settings: { deviceCategories: ['Laptop/PC', 'Printer'], waTemplates: { selesai: 'x' } } });
+    await setBrandRequired(['Printer', ' Printer ', '']);
+    expect(state.org?.settings?.brandRequiredCategories).toEqual(['Printer']);
+    expect(isBrandRequiredFor('Printer')).toBe(true);
+    expect(isBrandRequiredFor('Laptop/PC')).toBe(false);
+    expect(state.org?.settings?.waTemplates).toEqual({ selesai: 'x' });
+    expect(setSingletonMock).toHaveBeenCalledWith('organization', expect.anything());
+  });
+
+  it('merek wajib: daftar kosong yang disimpan dihormati (semua jenis boleh tanpa merek)', async () => {
+    await setBrandRequired([]);
+    expect(isBrandRequiredFor('Laptop/PC')).toBe(false);
+    expect(isBrandRequiredFor('HP/Tablet')).toBe(false);
   });
 
   it('privasi: kosong sampai diisi, dibersihkan, dan bisa dikosongkan lagi', async () => {

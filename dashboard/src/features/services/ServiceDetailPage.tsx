@@ -997,6 +997,8 @@ export function ServiceDetailPage() {
             {[
               [t('serviceDetail.accessories'), service.accessories || emptyValue, ''],
               [t('serviceDetail.category'), service.category, ''],
+              ...(service.brand ? [[t('serviceDetail.brand'), service.brand, '']] : []),
+              ...(service.damageTypes?.length ? [[t('serviceDetail.damageTypes'), service.damageTypes.join(', '), '']] : []),
               ...(service.deviceSerial ? [[t('serviceDetail.serial'), service.deviceSerial, 'font-mono']] : []),
               ...(service.deviceCondition ? [[t('serviceDetail.condition'), service.deviceCondition, '']] : []),
             ].map(([label, value, cls], i) => (

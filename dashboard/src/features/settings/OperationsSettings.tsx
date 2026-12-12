@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { ClipboardList, Clock, Columns3, Laptop, LoaderCircle, Plus, ShieldCheck, X } from 'lucide-react';
+import { ClipboardList, Clock, Columns3, Laptop, LoaderCircle, Plus, ShieldCheck, Tag, X } from 'lucide-react';
 import { Button } from '@/components/dens/button';
 import { Checkbox } from '@/components/dens/checkbox';
 import { Field } from '@/components/dens/field';
 import { Input } from '@/components/dens/input';
 import { SelectBox } from '@/components/dens/select-box';
+import { Switch } from '@/components/dens/switch';
 import { TextInput } from '@/components/dens/text-input';
 import { Textarea } from '@/components/dens/textarea';
 import { WhatsAppIcon } from '@/components/dens/whatsapp-icon';
@@ -27,6 +28,7 @@ import {
   setLateToleranceMinutes,
   getCategories,
   setCategories,
+  setBrandRequired,
   seedCategoriesFromLocal,
   saveServiceColumns,
 } from '@/config/orgConfig';
@@ -37,6 +39,7 @@ import {
   interpolate,
   type WaTemplateKey,
 } from '@/lib/business/notify';
+import { isBrandRequired } from '@/lib/business/deviceBrand';
 import { SERVICE_COLUMNS, resolveServiceColumns, type ServiceColumnId } from '@/lib/business/serviceColumns';
 import { LATE_TOLERANCE_MAX, REVIEW_URL_MAX, parseLateTolerance, validateReviewUrl } from '@/lib/business/settingsFields';
 import { useT } from '@/i18n';
@@ -50,6 +53,7 @@ export function OperationsSettings() {
     <SettingsSection>
       <ServiceTemplatesCard />
       <DeviceCategoriesCard />
+      <BrandRequiredCard />
       <ServiceColumnsCard />
       <WarrantyCard />
       <AttendanceCard />
@@ -238,6 +242,53 @@ function DeviceCategoriesCard() {
         onRemove={removeCategory}
         disabled={busy}
       />
+    </SettingsCard>
+  );
+}
+
+/**
+ * Jenis perangkat yang mewajibkan merek saat tiket baru dibuat (L-99, F-01.13). Satu saklar per jenis
+ * di Kategori Perangkat; tanpa pilihan tersimpan, Laptop/PC dan HP/Tablet menyala. Server tidak ikut
+ * menegakkannya: tiket lama dan hasil impor sah tanpa merek.
+ */
+function BrandRequiredCard() {
+  const t = useT();
+  const org = useSessionStore((s) => s.org);
+  const categories = org?.settings?.deviceCategories ?? getCategories();
+  const saved = org?.settings?.brandRequiredCategories;
+  const [busy, setBusy] = useState(false);
+
+  const toggle = async (category: string, checked: boolean) => {
+    // Daftar utuh yang disimpan: jenis lain mempertahankan keadaannya sekarang, termasuk nilai awal.
+    const next = categories.filter((c) => (c === category ? checked : isBrandRequired(c, saved)));
+    setBusy(true);
+    try {
+      await setBrandRequired(next);
+    } catch {
+      toast.error(t('settingsPage.gagalMenyimpanMerekWajib'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (categories.length === 0) return null;
+  return (
+    <SettingsCard icon={<Tag aria-hidden />} title={t('settingsPage.merekWajib')}>
+      <SettingsHint>{t('settingsPage.pMerekWajib')}</SettingsHint>
+      <ul className="m-0 grid list-none gap-2 p-0">
+        {categories.map((c) => (
+          <li key={c}>
+            <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-xl px-3 py-2 ring-1 ring-border transition-colors hover:bg-accent/40">
+              <span className="min-w-0 text-sm font-medium [overflow-wrap:anywhere]">{c}</span>
+              <Switch
+                checked={isBrandRequired(c, saved)}
+                onCheckedChange={(v) => void toggle(c, v)}
+                disabled={busy}
+              />
+            </label>
+          </li>
+        ))}
+      </ul>
     </SettingsCard>
   );
 }

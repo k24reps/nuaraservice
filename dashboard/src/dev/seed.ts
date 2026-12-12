@@ -156,6 +156,12 @@ export async function seedDemoWorkspace(shopName: string = DEMO_SHOP_NAME): Prom
    * selesai (dengan catatan WAJIB, yang juga tampil di tabel Servis) → lunas,
    * plus tanda ambil bila barangnya sudah diserahkan.
    */
+  // Merek di kolom sendiri (L-99): contoh data demo mengikuti kata pertama tulisan perangkat.
+  const brandOfDevice = (device: string): string => {
+    if (/^(macbook|iphone|ipad)/i.test(device)) return 'Apple';
+    const first = device.split(' ')[0];
+    return ['Samsung', 'Asus', 'Epson', 'Oppo', 'Xiaomi'].find((b) => b.toLowerCase() === first.toLowerCase()) ?? '';
+  };
   const mkService = (
     outletId: string,
     n: number,
@@ -187,6 +193,7 @@ export async function seedDemoWorkspace(shopName: string = DEMO_SHOP_NAME): Prom
       customerPhone: cust.phone,
       category,
       device,
+      brand: brandOfDevice(device),
       complaint,
       completionNote: done ? (opts.handling ?? '') : '',
       accessories: 'Charger',
