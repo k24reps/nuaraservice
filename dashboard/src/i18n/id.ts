@@ -929,6 +929,11 @@ export const id = {
   'serviceStatus.zeroTitle': 'Biaya final Rp 0?',
   'serviceStatus.zeroMsg': 'Tiket tercatat gratis: tidak ada tagihan dan tidak ada pemasukan. Lanjutkan hanya bila memang tidak dikenakan biaya.',
   'serviceStatus.zeroOk': 'Ya, gratis',
+  'serviceStatus.zeroMsgReason': 'Tiket tercatat gratis: tidak ada tagihan dan tidak ada pemasukan. Tulis alasannya.',
+  'serviceStatus.zeroReason': 'Alasan (wajib)',
+  'serviceStatus.zeroReasonPh': 'mis. perbaikan ulang tanpa biaya',
+  'serviceStatus.zeroReasonRequired': 'Isi alasan biaya Rp 0.',
+  'serviceStatus.zeroHistoryNote': 'Biaya final Rp 0: {reason}',
   // ---------- Modal Servis lain (i18n tahap 5) ----------
   'warrantyClaim.pickItems': 'Pilih bagian yang diklaim',
   'warrantyClaim.complaintRequired': 'Jelaskan keluhan klaim garansi',

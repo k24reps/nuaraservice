@@ -61,7 +61,8 @@ select uji_coba('Cabang utama tidak bisa diarsipkan', $q$select set_outlet_archi
 select uji_coba('Cabang B dengan tiket Pengerjaan ditolak', $q$select set_outlet_archived('0a000000-0000-4000-8000-000000000002', true)$q$, false, 'masih punya 1 tiket yang belum selesai');
 
 reset role;
-update services set status = 'lunas' where id = 'd9000000-0000-4000-8000-000000000001';
+-- Biaya final diisi: sejak 0123 tiket yang menjadi Lunas dengan biaya Rp0 butuh entri alasan, dan fixture ini bukan soal itu.
+update services set status = 'lunas', final_cost = 100000 where id = 'd9000000-0000-4000-8000-000000000001';
 set local role authenticated;
 select uji_coba('Tiket Lunas, tapi akun kas bersaldo Rp50.000: ditolak', $q$select set_outlet_archived('0a000000-0000-4000-8000-000000000002', true)$q$, false, 'akun kas bersaldo');
 

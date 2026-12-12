@@ -915,6 +915,11 @@ export const en: Dictionary = {
   'serviceStatus.zeroTitle': 'Final cost Rp 0?',
   'serviceStatus.zeroMsg': 'The ticket is recorded as free: no bill and no income. Continue only if there is really no charge.',
   'serviceStatus.zeroOk': 'Yes, free',
+  'serviceStatus.zeroMsgReason': 'The ticket is recorded as free: nothing is billed and no income is booked. Write the reason.',
+  'serviceStatus.zeroReason': 'Reason (required)',
+  'serviceStatus.zeroReasonPh': 'e.g. repeat repair at no charge',
+  'serviceStatus.zeroReasonRequired': 'Enter a reason for the Rp 0 cost.',
+  'serviceStatus.zeroHistoryNote': 'Final cost Rp 0: {reason}',
   // ---------- Modal Servis lain (i18n tahap 5) ----------
   'warrantyClaim.pickItems': 'Pick what is being claimed',
   'warrantyClaim.complaintRequired': 'Describe the warranty complaint',
