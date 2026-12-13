@@ -13,6 +13,29 @@ Catatan keputusan desain penting + bug nyata yang ditemukan saat verifikasi.
 
 ## Keputusan desain
 
+### Laba per Merek di Laporan (L-105, 12 Des 2026)
+
+Keputusan di wawancara P53 (permintaan Pemilik lewat sesi lain: "Rincian per merek belum ada di halaman Laporan"). Kode: migrasi `0125_brand_profit.sql`
+(`brand_profit`), `profitByBrand` di `lib/business/reports.ts`, `fetchBrandProfit` di `data/supabase-client.ts`, `useBrandProfit` di `hooks/useReportData.ts`,
+`BrandProfitPanel` di `features/reports/ReportsPage.tsx`; uji SQL `scripts/simulasi/uji-0125.sql`.
+- **Satu himpunan tiket, dua pengelompokan.** `brand_profit` adalah `category_profit` (0118: kueri 0116 + penjaga Pemilik) yang dikelompokkan menurut merek: tanggal Diambil,
+  rumus omzet dan modal, dan perlakuan tiket Dibatalkan (DP ditahan dan modal tertahan ikut, tanpa menambah unit) tidak diubah. Di klien `profitByDeviceCategory` dan
+  `profitByBrand` membaca baris yang sama dari `realizedLines`, jadi jumlah kedua kartu sama menurut konstruksi; di database kesamaan itu dijaga uji (`uji-0125.sql` membandingkan
+  jumlah dengan `category_profit` untuk semua jenis dan untuk Laptop dan Printer).
+- **Penggabungan ejaan di fungsi, bukan di data.** `services.brand` teks bebas (0122), jadi "Samsung", "samsung", dan "  Samsung " tersimpan berbeda. Fungsi merapatkan spasi
+  (`btrim(regexp_replace(brand, '\s+', ' ', 'g'))`), mengelompokkan menurut `lower()`, dan menampilkan ejaan yang paling sering dipakai pada tiket di hasil itu; sama banyak:
+  urutan kode karakter (`collate "C"`), sehingga "ACER" mengalahkan "Acer". Klien memakai aturan yang sama (`normalizeBrand` di `deviceBrand.ts`, perbandingan kode UTF-16).
+  Akibatnya ejaan yang tampil bisa berbeda antar periode bila perbandingan jumlah ejaan berubah; tidak dianggap masalah karena kuncinya tetap satu.
+- **Merek kosong keluar sebagai teks kosong.** Fungsi tak membawa teks layar; kartu menamainya "Tanpa merek" lewat kamus dan menaruhnya di baris terakhir sebesar apa pun
+  labanya (fungsi dan cermin klien sama-sama mengurutkan kosong terakhir). Tiket lama yang belum diisi merek (L-104) dan jenis tanpa merek berkumpul di sana.
+- **Saringan jenis perangkat lewat `p_category`.** Nama jenis dibandingkan sesudah normalisasi yang sama dengan `category_profit` (`nullif(trim(category), '')`, kosong =
+  'Lainnya'), jadi chip yang dibuat dari kartu kategori selalu cocok dengan nama di fungsi. Chip dibuat dari jenis yang punya unit diambil di periode itu (dengan jumlah
+  unitnya), bukan dari daftar di Pengaturan, sehingga tak ada chip yang membuka kartu kosong; jenis pilihan yang hilang saat periode berganti kembali ke Semua tanpa efek.
+- **Kueri sendiri, bukan `reportLoad`.** Hampir semua kartu Laporan memakai satu daftar `reportLoad`; galat satu kueri di dalamnya menampilkan "Data gagal dimuat" di semua
+  kartu itu. Kartu merek memakai `LoadState queries={[query]}` sendiri, jadi migrasi 0125 yang belum terpasang hanya menutup kartu ini. Urutan rilis tetap: pasang 0125 dulu, baru merge.
+- **Sepuluh teratas.** Merek bernama dipotong di sepuluh dan "Lihat semua (N)" membuka sisanya (N = jumlah merek bernama); "Tanpa merek" tak ikut hitungan dan selalu tampil.
+- **Sengaja tidak dikerjakan:** kertas cetak Laporan tidak memuat kartu ini (tidak diminta); tak ada margin atau rata-rata biaya (opsi tabel tidak dipilih, P53.1).
+
 ### Penyesuaian data lama ke format baru (L-104, 12 Des 2026)
 
 Keputusan di wawancara P51 dan P52. Kode: `dashboard/scripts/data-lama/` (panduan Pemilik: `README.md` di folder itu); uji alur penuh: `scripts/simulasi/jalankan-data-lama.sh`.

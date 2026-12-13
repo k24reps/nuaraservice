@@ -22,6 +22,7 @@ import {
   Scale,
   ShoppingCart,
   Store,
+  Tag,
   Target,
   TrendingDown,
   TrendingUp,
@@ -34,6 +35,7 @@ import { LoadState, loadPending, Term } from '@/components/ui';
 import { Badge } from '@/components/dens/badge';
 import { Button } from '@/components/dens/button';
 import { EmptyState } from '@/components/dens/empty-state';
+import { FilterChips } from '@/components/dens/filter-chips';
 import { Input } from '@/components/dens/input';
 import { cn } from '@/lib/utils';
 import { useCollection } from '@/hooks/useCollection';
@@ -66,6 +68,7 @@ import {
 import {
   useReceivables,
   useCategoryProfit,
+  useBrandProfit,
   useCompletedServices,
   useAwaitingPickup,
   usePickedUpServices,
@@ -142,6 +145,8 @@ const IDLE_ROWS = 5;
 const TOP_PRODUCTS = 8;
 /** Baris maksimum Unit Menunggu Diambil; sisanya disebut, tertua tetap di atas. */
 const PICKUP_ROWS = 10;
+/** Merek bernama yang tampil sebelum "Lihat semua" (P53.3). */
+const BRAND_TOP = 10;
 /** Hari dengan satu desimal bila perlu ("2", "0,5"); format angka tak ikut bahasa. */
 const fmtDays = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: 1 });
 /** Total: tanpa "+", minus hanya bila memang negatif. */
@@ -1343,6 +1348,13 @@ export function ReportsPage() {
             )}
           </Panel>
 
+          <BrandProfitPanel
+            from={from}
+            to={to}
+            categories={catProfit.map((c): [string, number] => [c.category, c.count])}
+            totalUnits={unitsDone}
+          />
+
           {/* Tahapan servis. Kecepatan pindah ke Mutu & Kecepatan (median dari
               unit yang SELESAI); rata-rata dari tiket masuk di sini dulu
               menjawab pertanyaan lain dengan angka yang mirip. */}
@@ -1915,6 +1927,91 @@ function Channel({
         <div className={cn('absolute inset-y-0 left-0 rounded-full', FILL[fillTone])} style={{ width: `${fill}%` }} />
       </div>
     </li>
+  );
+}
+
+/**
+ * Laba per Merek (L-105, PRD F-12.7): gaya sama dengan Laba per Kategori Perangkat, dengan chip jenis
+ * perangkat. Kueri sendiri, tidak ikut `reportLoad`: galatnya hanya menutup kartu ini.
+ */
+export function BrandProfitPanel({
+  from,
+  to,
+  categories,
+  totalUnits,
+}: {
+  from: string;
+  to: string;
+  /** [jenis perangkat, unit diambil] dari kartu kategori; jenis yang tak punya unit tak jadi chip. */
+  categories: [string, number][];
+  totalUnits: number;
+}) {
+  const t = useT();
+  const [picked, setPicked] = useState('all');
+  const [expanded, setExpanded] = useState(false);
+  // Periode berganti dan jenis pilihan tak punya unit lagi: kembali ke Semua tanpa efek samping.
+  const category = categories.some(([c]) => c === picked) ? picked : 'all';
+  const query = useBrandProfit(from, to, category === 'all' ? null : category);
+  const rows = query.data;
+  const named = rows.filter((r) => r.brand !== '');
+  const unnamed = rows.find((r) => r.brand === '');
+  const visible = expanded ? named : named.slice(0, BRAND_TOP);
+  const maxProfit = Math.max(1, ...rows.map((r) => r.profit));
+  const row = (r: (typeof rows)[number], label: string) => (
+    <Channel
+      key={r.brand === '' ? ':kosong' : r.brand}
+      name={
+        <>
+          {label}{' '}
+          <span className={META}>· {interpolate(t('reports.catRow'), { n: String(r.count), revenue: fmtRp(r.revenue) })}</span>
+        </>
+      }
+      value={fmtRp(r.profit)}
+      tone="inc"
+      fill={(r.profit / maxProfit) * 100}
+      fillTone="brand"
+    />
+  );
+  return (
+    <Panel>
+      <PanelHead
+        icon={<Tag aria-hidden />}
+        title={t('reports.labaPerMerek')}
+        action={<span className={LIVE_TAG}>{t('reports.selesaiPeriodeIni')}</span>}
+      />
+      <div className={ROW_X}>
+        <FilterChips
+          categories={categories}
+          total={totalUnits}
+          value={category}
+          onChange={(id) => {
+            setPicked(id);
+            setExpanded(false);
+          }}
+          label={t('reports.merekJenisLabel')}
+        />
+      </div>
+      {query.loading || query.error ? (
+        <LoadState queries={[query]} />
+      ) : rows.length === 0 ? (
+        <EmptyState icon={<Inbox aria-hidden />} title={t('reports.belumAdaServisSelesai')} />
+      ) : (
+        <>
+          <ul>
+            {visible.map((r) => row(r, r.brand))}
+            {unnamed && row(unnamed, t('reports.tanpaMerek'))}
+          </ul>
+          {named.length > BRAND_TOP && (
+            <div className={`${DASHED_TOP} py-2 ${ROW_X}`}>
+              <Button variant="ghost" size="sm" className="-ml-3.5" aria-expanded={expanded} onClick={() => setExpanded((v) => !v)}>
+                {expanded ? t('reports.merekTop') : interpolate(t('reports.merekLihatSemua'), { n: String(named.length) })}
+              </Button>
+            </div>
+          )}
+          {category === 'all' && <p className={TABLE_NOTE}>{t('reports.merekTotalNote')}</p>}
+        </>
+      )}
+    </Panel>
   );
 }
 

@@ -21,6 +21,7 @@ import {
   localDateOf,
   localDateStr,
 } from '@/lib/time';
+import { normalizeBrand } from './deviceBrand';
 import {
   summarize,
   operatingIncomes,
@@ -294,25 +295,83 @@ export interface CategoryProfit {
  */
 export function profitByDeviceCategory(services: Service[]): CategoryProfit[] {
   const map = new Map<string, CategoryProfit>();
+  for (const l of realizedLines(services)) {
+    const cur = map.get(l.category) ?? { category: l.category, count: 0, revenue: 0, profit: 0 };
+    cur.count += l.units;
+    cur.revenue += l.revenue;
+    cur.profit += l.profit;
+    map.set(l.category, cur);
+  }
+  return [...map.values()].sort((a, b) => b.profit - a.profit);
+}
+
+/** Satu tiket yang masuk laba Laporan: dasar bersama Laba per Kategori dan Laba per Merek. */
+interface RealizedLine {
+  category: string;
+  /** Merek dengan spasi dirapatkan; '' = tanpa merek. */
+  brand: string;
+  /** 1 untuk unit yang diambil; 0 untuk tiket batal yang menahan DP atau modal. */
+  units: 0 | 1;
+  revenue: number;
+  profit: number;
+}
+
+function realizedLines(services: Service[]): RealizedLine[] {
+  const out: RealizedLine[] = [];
   for (const s of services) {
     const cancelled = s.status === 'batal';
     if (s.status !== 'selesai' && s.status !== 'lunas' && !cancelled) continue;
     if (!cancelled && !s.pickedUp) continue;
     const kept = cancelled ? retainedDownPayment(s) : null;
     if (cancelled && (kept === null || (kept === 0 && heldCost(s.spareparts) === 0))) continue;
-    const cat = s.category || 'Lainnya';
-    const cur = map.get(cat) ?? { category: cat, count: 0, revenue: 0, profit: 0 };
-    if (cancelled) {
-      cur.revenue += kept ?? 0;
-      cur.profit += cancelledProfit(s) ?? 0;
-    } else {
-      cur.count += 1;
-      cur.revenue += netCost(s);
-      cur.profit += serviceProfit(s);
-    }
-    map.set(cat, cur);
+    const category = s.category || 'Lainnya';
+    const brand = normalizeBrand(s.brand ?? '');
+    out.push(
+      cancelled
+        ? { category, brand, units: 0, revenue: kept ?? 0, profit: cancelledProfit(s) ?? 0 }
+        : { category, brand, units: 1, revenue: netCost(s), profit: serviceProfit(s) },
+    );
   }
-  return [...map.values()].sort((a, b) => b.profit - a.profit);
+  return out;
+}
+
+// ---------- 3b. Profit by brand ----------
+export interface BrandProfit {
+  /** '' = tanpa merek (tiket lama yang belum terisi); layar menamainya sendiri. */
+  brand: string;
+  count: number;
+  revenue: number;
+  profit: number;
+}
+
+/**
+ * Omzet dan laba per merek (L-105, PRD F-12.7), dari himpunan tiket yang sama dengan
+ * `profitByDeviceCategory`, jadi jumlah semua barisnya sama dengan jumlah kartu kategori.
+ * "Asus", "ASUS", dan " asus " satu baris; ejaan yang tampil = yang paling sering dipakai,
+ * sama banyak: urutan kode karakter. `category` menyaring satu jenis perangkat (null = semua).
+ * Urut laba terbesar, laba sama menurut nama, tanpa merek selalu terakhir. Cermin `brand_profit` (0125).
+ */
+export function profitByBrand(services: Service[], category: string | null = null): BrandProfit[] {
+  const groups = new Map<string, { spellings: Map<string, number>; count: number; revenue: number; profit: number }>();
+  for (const l of realizedLines(services)) {
+    if (category !== null && l.category !== category) continue;
+    const key = l.brand.toLowerCase();
+    const g = groups.get(key) ?? { spellings: new Map(), count: 0, revenue: 0, profit: 0 };
+    if (l.brand) g.spellings.set(l.brand, (g.spellings.get(l.brand) ?? 0) + 1);
+    g.count += l.units;
+    g.revenue += l.revenue;
+    g.profit += l.profit;
+    groups.set(key, g);
+  }
+  const byCode = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+  return [...groups.values()]
+    .map((g) => ({
+      brand: [...g.spellings.entries()].sort((a, b) => b[1] - a[1] || byCode(a[0], b[0]))[0]?.[0] ?? '',
+      count: g.count,
+      revenue: g.revenue,
+      profit: g.profit,
+    }))
+    .sort((a, b) => Number(a.brand === '') - Number(b.brand === '') || b.profit - a.profit || byCode(a.brand, b.brand));
 }
 
 // ---------- 4. Sparepart usage + restock ----------

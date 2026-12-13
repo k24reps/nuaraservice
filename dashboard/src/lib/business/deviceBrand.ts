@@ -20,6 +20,11 @@ export const DAMAGE_TYPES_MAX = 12;
 const squeeze = (s: string) => s.replace(/\s+/g, ' ').trim();
 const key = (s: string) => squeeze(s).toLowerCase();
 
+/** Merek tanpa spasi ganda dan spasi tepi, ejaan aslinya dipertahankan (kunci penggabungan = `toLowerCase()`). */
+export function normalizeBrand(s: string): string {
+  return squeeze(s);
+}
+
 /**
  * Apakah jenis perangkat ini mewajibkan merek. `saved` = daftar jenis yang disaklar Pemilik
  * (`settings.brandRequiredCategories`); tanpa daftar tersimpan, nilai awal berlaku. Daftar kosong
