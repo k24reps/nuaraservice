@@ -5,6 +5,7 @@ import {
   trendGeometry,
   transactionRows,
   profitByDeviceCategory,
+  profitByBrand,
   sparepartUsage,
   partUsageKey,
   partUsageLabel,
@@ -283,6 +284,123 @@ describe('profitByDeviceCategory', () => {
       batal(undefined), // tiket lama: DP ditahan tak diketahui → tidak ikut
     ]);
     expect(result).toEqual([{ category: 'HP', count: 0, revenue: 70000, profit: 50000 }]);
+  });
+});
+
+describe('profitByBrand (L-105, PRD F-12.7)', () => {
+  const taken = (id: string, brand: string | undefined, over: Partial<Service> = {}) =>
+    svc({ id, brand, status: 'selesai', pickedUp: true, finalCost: 100000, ...over });
+  const batal = (id: string, brand: string, over: Partial<Service> = {}) =>
+    svc({
+      id,
+      brand,
+      status: 'batal',
+      downPayment: 100000,
+      finalCost: 0,
+      history: [{ at: '2026-06-02T03:00:00.000Z', status: 'batal', by: 'e1', byName: 'A', note: '', internal: false, refund: 50000 }],
+      ...over,
+    });
+
+  it('menggabung ejaan tanpa peka huruf besar kecil dan spasi; ejaan terbanyak yang tampil', () => {
+    const rows = profitByBrand([
+      taken('a', 'Samsung', { finalCost: 450000, spareparts: [part({ qty: 1, costPrice: 100000 })] }),
+      taken('b', 'samsung', { finalCost: 300000 }),
+      taken('c', '  Samsung ', { finalCost: 200000 }),
+    ]);
+    expect(rows).toEqual([{ brand: 'Samsung', count: 3, revenue: 950000, profit: 850000 }]);
+  });
+
+  it('sama banyak: urutan kode karakter menang; spasi ganda di dalam merek disamakan', () => {
+    const rows = profitByBrand([
+      taken('a', 'Acer'),
+      taken('b', 'ACER'),
+      taken('c', 'Western  Digital', { category: 'Laptop' }),
+      taken('d', 'western digital', { category: 'Elektronik' }),
+    ]);
+    expect(rows.map((r) => [r.brand, r.count])).toEqual([
+      ['ACER', 2],
+      ['Western Digital', 2],
+    ]);
+  });
+
+  it('tanpa merek (kosong atau tak ada di tiket lama) selalu terakhir walau labanya terbesar', () => {
+    const rows = profitByBrand([
+      taken('a', 'Asus', { finalCost: 500000 }),
+      taken('b', '', { finalCost: 2000000 }),
+      taken('c', undefined, { finalCost: 100000 }),
+      taken('d', 'Lenovo', { finalCost: 700000 }),
+    ]);
+    expect(rows.map((r) => r.brand)).toEqual(['Lenovo', 'Asus', '']);
+    expect(rows[2]).toMatchObject({ count: 2, revenue: 2100000 });
+  });
+
+  it('urut laba terbesar, laba sama menurut nama', () => {
+    const rows = profitByBrand([
+      taken('a', 'Lenovo', { finalCost: 500000 }),
+      taken('b', 'Asus', { finalCost: 500000 }),
+      taken('c', 'Samsung', { finalCost: 900000 }),
+    ]);
+    expect(rows.map((r) => r.brand)).toEqual(['Samsung', 'Asus', 'Lenovo']);
+  });
+
+  it('tiket batal menahan DP masuk omzet merek tanpa menambah unit; yang belum diambil tak masuk', () => {
+    const rows = profitByBrand([
+      batal('b1', 'Canon', { category: 'Printer' }),
+      taken('a', 'Canon', { category: 'Printer', finalCost: 250000 }),
+      taken('n', 'Belum', { pickedUp: false, finalCost: 888000 }),
+      taken('p', 'Proses', { status: 'pengerjaan', finalCost: 999000 }),
+    ]);
+    expect(rows).toEqual([{ brand: 'Canon', count: 1, revenue: 300000, profit: 300000 }]);
+  });
+
+  it('kembaran uji-0125.sql: skenario Desember yang sama menghasilkan urutan dan jumlah yang sama dengan fungsi database', () => {
+    const modal = (n: number) => [part({ qty: 1, costPrice: n })];
+    const set = [
+      taken('01', 'Samsung', { category: 'HP', finalCost: 450000, discount: 25000, spareparts: modal(100000) }),
+      taken('02', 'samsung', { category: 'HP', finalCost: 300000, spareparts: modal(50000) }),
+      taken('03', '  Samsung ', { category: 'HP', status: 'lunas', finalCost: 200000 }),
+      taken('04', 'Asus', { category: 'Laptop', finalCost: 500000 }),
+      taken('05', 'Lenovo', { category: 'Laptop', finalCost: 700000, spareparts: modal(200000) }),
+      taken('06', '', { category: 'Printer', finalCost: 2000000, spareparts: modal(100000) }),
+      batal('07', 'Canon', { category: 'Printer' }),
+      taken('08', 'Acer', { category: 'Elektronik' }),
+      taken('09', 'ACER', { category: 'Elektronik' }),
+      taken('11', 'Belum', { category: 'HP', pickedUp: false, finalCost: 888000 }),
+      taken('13', 'Xiaomi', { category: '', finalCost: 120000, spareparts: modal(20000) }),
+      taken('14', 'Western  Digital', { category: 'Laptop', finalCost: 60000 }),
+      taken('15', 'western digital', { category: 'Elektronik', finalCost: 40000 }),
+    ];
+    const rows = profitByBrand(set);
+    expect(rows.map((r) => r.brand || '(kosong)').join(',')).toBe('Samsung,Asus,Lenovo,ACER,Western Digital,Xiaomi,Canon,(kosong)');
+    expect(rows.find((r) => r.brand === 'Samsung')).toEqual({ brand: 'Samsung', count: 3, revenue: 925000, profit: 775000 });
+    expect(rows.find((r) => r.brand === 'Canon')).toEqual({ brand: 'Canon', count: 0, revenue: 50000, profit: 50000 });
+    const total = rows.reduce((t, r) => ({ n: t.n + r.count, rev: t.rev + r.revenue, laba: t.laba + r.profit }), { n: 0, rev: 0, laba: 0 });
+    expect(total).toEqual({ n: 11, rev: 4595000, laba: 4125000 });
+    expect(profitByBrand(set, 'Laptop').map((r) => r.brand)).toEqual(['Asus', 'Lenovo', 'Western Digital']);
+    expect(profitByBrand(set, 'Printer').map((r) => r.brand || '(kosong)')).toEqual(['Canon', '(kosong)']);
+  });
+
+  it('jumlah semua merek sama dengan jumlah kartu kategori; satu jenis sama dengan baris jenis itu', () => {
+    const set = [
+      taken('a', 'Samsung', { category: 'HP', finalCost: 450000, spareparts: [part({ qty: 1, costPrice: 100000 })] }),
+      taken('b', 'samsung', { category: 'HP', finalCost: 300000 }),
+      taken('c', 'Asus', { category: 'Laptop', finalCost: 500000 }),
+      taken('d', '', { category: 'Printer', finalCost: 2000000 }),
+      batal('e', 'Canon', { category: 'Printer' }),
+      taken('f', 'Xiaomi', { category: '', finalCost: 120000 }),
+    ];
+    const sum = (rows: { count: number; revenue: number; profit: number }[]) =>
+      rows.reduce((t, r) => ({ count: t.count + r.count, revenue: t.revenue + r.revenue, profit: t.profit + r.profit }), {
+        count: 0,
+        revenue: 0,
+        profit: 0,
+      });
+    expect(sum(profitByBrand(set))).toEqual(sum(profitByDeviceCategory(set)));
+    for (const c of profitByDeviceCategory(set)) {
+      expect(sum(profitByBrand(set, c.category))).toEqual({ count: c.count, revenue: c.revenue, profit: c.profit });
+    }
+    expect(profitByBrand(set, 'Lainnya').map((r) => r.brand)).toEqual(['Xiaomi']);
+    expect(profitByBrand(set, 'TidakAda')).toEqual([]);
   });
 });
 

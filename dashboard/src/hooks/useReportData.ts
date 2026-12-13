@@ -1,9 +1,15 @@
 import { repository } from '@/data';
-import { fetchServiceReceivables, fetchCategoryProfit, fetchServiceStageCounts } from '@/data/supabase-client';
+import {
+  fetchServiceReceivables,
+  fetchCategoryProfit,
+  fetchBrandProfit,
+  fetchServiceStageCounts,
+} from '@/data/supabase-client';
 import {
   agingFromRows,
   receivablesAging,
   profitByDeviceCategory,
+  profitByBrand,
   cancelDate,
   completionDate,
   awaitingPickup,
@@ -13,6 +19,7 @@ import {
   type StageCounts,
   type Receivable,
   type CategoryProfit,
+  type BrandProfit,
   type PickupWait,
 } from '@/lib/business/reports';
 import { visibleServices } from '@/lib/business/services';
@@ -24,6 +31,7 @@ import { useDerivedQuery } from './useCollection';
 
 const NO_RECEIVABLES: Receivable[] = [];
 const NO_CATEGORIES: CategoryProfit[] = [];
+const NO_BRANDS: BrandProfit[] = [];
 const NO_SERVICES: Service[] = [];
 const NO_PICKUPS: PickupWait[] = [];
 /** Batas tiket belum tuntas yang diambil untuk "menunggu diambil" (Dashboard: 60). */
@@ -79,6 +87,35 @@ export function useCategoryProfit(from: string, to: string, enabled = true) {
     },
     NO_CATEGORIES,
     // Laba dan modal hanya untuk Pemilik (P31.1); server menolak peran lain (0118).
+    enabled,
+  );
+}
+
+/**
+ * Laba per merek (L-105), himpunan tiket dan periode yang sama dengan `useCategoryProfit`.
+ * `category` null = semua jenis perangkat. Kueri sendiri: galatnya tidak menutup kartu lain.
+ */
+export function useBrandProfit(from: string, to: string, category: string | null, enabled = true) {
+  const orgId = useSessionStore((s) => s.org?.id ?? null);
+  const outletId = useSessionStore((s) => s.activeOutletId);
+
+  return useDerivedQuery(
+    ['collection', 'services', outletId, 'brandProfit', from, to, category],
+    async () => {
+      const start = localDayStartISO(from);
+      const end = localDayStartISO(addDays(to, 1));
+      if (isCloudMode() && orgId) {
+        return fetchBrandProfit({ orgId, from: start, to: end, outletId, category });
+      }
+      const services = await repository.list('services');
+      const done = services.filter((s) => {
+        const at = s.status === 'batal' ? cancelDate(s) : pickupDate(s);
+        return at !== null && isInRange(at, from, to);
+      });
+      return profitByBrand(done, category);
+    },
+    NO_BRANDS,
+    // Laba hanya untuk Pemilik; server menolak peran lain (0125).
     enabled,
   );
 }

@@ -879,6 +879,7 @@ negatif) dan di keadaan akhir (`scripts/simulasi/jalankan-akhir.sh`, semua `uji-
   Selesai TERAKHIR; klien `completionDate` mengikuti.
 - **`service_summary`**: papan teknisi menurut tanggal Diambil (`picked_up_at` > penanda riwayat > `updated_at`), nilai = biaya final - diskon; `lunas_value` dan
   `revenue` papan = 0 bagi non-manager. Cermin lokal `technicianLeaderboard` (dashboard.ts).
+- **Laba per merek (0125, L-105)**: `brand_profit(p_org_id, p_from, p_to, p_outlet_id, p_category)` = `category_profit` yang dikelompokkan menurut merek (spasi dirapatkan, `lower()`, ejaan terbanyak yang tampil, merek kosong = '' dan terakhir), `p_category` opsional; `42501` "Laba per merek hanya untuk Pemilik." bagi selain Pemilik; cermin lokal `profitByBrand` (reports.ts), klien `fetchBrandProfit`, hook `useBrandProfit` (kueri sendiri, di luar `reportLoad`).
 - **Laba hanya Pemilik**: `category_profit` (plpgsql, `#variable_conflict use_column`, isi kueri sama dengan 0116) raise `42501` bagi selain Pemilik;
   `service_receivables` dan `customer_service_stats` bagi selain Admin/Pemilik. Beranda: hanya Pemilik memanggil `category_profit`; Admin dan Teknisi menghitung
   unit diambil dari `service_stage_counts` (`useCategoryProfit`/`useStageCounts` menerima `enabled`).

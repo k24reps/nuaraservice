@@ -951,6 +951,32 @@ export async function fetchCategoryProfit(args: {
   }));
 }
 
+/** Laba per merek (0125): dasar dan jumlahnya sama dengan `fetchCategoryProfit`; `category` null = semua jenis. */
+export async function fetchBrandProfit(args: {
+  orgId: string;
+  from: string;
+  to: string;
+  outletId: string | null;
+  category: string | null;
+}): Promise<{ brand: string; count: number; revenue: number; profit: number }[]> {
+  const c = getSupabase();
+  if (!c) throw new Error('Supabase tidak terkonfigurasi');
+  const { data, error } = await c.rpc('brand_profit', {
+    p_org_id: args.orgId,
+    p_from: args.from,
+    p_to: args.to,
+    p_outlet_id: args.outletId,
+    p_category: args.category,
+  });
+  if (error) throw new Error(neutralServerMessage(error.message));
+  return ((data ?? []) as Record<string, unknown>[]).map((r) => ({
+    brand: String(r.brand ?? ''),
+    count: Number(r.units ?? 0),
+    revenue: Number(r.revenue ?? 0),
+    profit: Number(r.profit ?? 0),
+  }));
+}
+
 /** Buat PO dengan nomor yang ditetapkan server (0071). */
 export async function createPurchaseOrder(args: {
   orgId: string;
