@@ -7,6 +7,8 @@ import {
   profitByDeviceCategory,
   profitByBrand,
   zeroCostItems,
+  damageRanking,
+  damageCategories,
   sparepartUsage,
   partUsageKey,
   partUsageLabel,
@@ -1181,5 +1183,86 @@ describe('zeroCostItems (L-106, PRD F-12.8)', () => {
     const renamed = [stock('k1', 'Kabel flexi A12 baru', 0)];
     const r = zeroCostItems([svc({ id: 'A', spareparts: [used('k1', 'Kabel lama', 0), outside('lcd luar'), outside('LCD luar')] })], [], renamed);
     expect(r.items.map((i) => i.name)).toEqual(['Kabel flexi A12 baru', 'LCD luar']);
+  });
+});
+
+describe('damageRanking (L-107, PRD F-12.9)', () => {
+  const at = (day: number) => `2026-12-${String(day).padStart(2, '0')}T05:00:00.000Z`;
+  const t = (id: string, damageTypes: string[] | undefined, over: Partial<Service> = {}) =>
+    svc({ id, damageTypes, createdAt: at(1), ...over });
+
+  // Hitungan tangan: LCD pecah di a, b, c, d, e (5 tiket; a, b, e selesai) dan Baterai di e saja.
+  // Rata-rata LCD = (500000 + 460000 + 100000) / 3 = 353333, median hari [2, 4, 1] = 2.
+  const services = [
+    t('a', ['LCD pecah'], { status: 'selesai', finalCost: 500000, createdAt: at(1), completedAt: at(3) }),
+    t('b', ['LCD pecah'], { status: 'lunas', finalCost: 460000, createdAt: at(2), completedAt: at(6) }),
+    t('c', ['LCD pecah'], { status: 'batal', finalCost: 0 }),
+    t('d', ['LCD pecah'], { status: 'pengerjaan', finalCost: 0 }),
+    t('e', ['LCD pecah', 'Baterai'], { status: 'selesai', finalCost: 100000, createdAt: at(5), completedAt: at(6) }),
+    t('f', [], { status: 'selesai', finalCost: 90000 }),
+    t('g', ['LCD pecah'], { warrantyClaimOf: 'a', status: 'selesai', finalCost: 777000 }),
+  ];
+
+  it('cocok dengan hitungan tangan: jumlah, rata-rata, median, tiket dua jenis di keduanya', () => {
+    const r = damageRanking(services);
+    expect(r.total).toBe(6);
+    expect(r.filled).toBe(5);
+    expect(r.rows).toEqual([
+      { type: 'LCD pecah', tickets: 5, finished: 3, avgCost: 353333, medianDays: 2 },
+      { type: 'Baterai', tickets: 1, finished: 1, avgCost: 100000, medianDays: 1 },
+    ]);
+  });
+
+  it('tiket Dibatalkan ikut jumlah tetapi tidak rata-rata dan median; klaim garansi tidak ikut sama sekali', () => {
+    const lcd = damageRanking(services).rows[0];
+    expect(lcd.tickets).toBe(5);
+    expect(lcd.finished).toBe(3);
+    expect(damageRanking(services).total).toBe(6);
+  });
+
+  it('rata-rata memakai biaya setelah diskon, seperti omzet', () => {
+    const r = damageRanking([t('a', ['LCD pecah'], { finalCost: 500000, discount: 50000, completedAt: at(2) })]);
+    expect(r.rows[0].avgCost).toBe(450000);
+  });
+
+  it('ejaan beda huruf dan spasi tepi satu baris, ejaan terbanyak menang; jenis kembar dalam satu tiket sekali', () => {
+    const r = damageRanking([
+      t('a', ['LCD pecah']),
+      t('b', [' lcd pecah ']),
+      t('c', ['LCD pecah', 'lcd Pecah']),
+    ]);
+    expect(r.rows).toHaveLength(1);
+    expect(r.rows[0]).toMatchObject({ type: 'LCD pecah', tickets: 3 });
+  });
+
+  it('tanpa tiket selesai: rata-rata dan median kosong, bukan nol', () => {
+    const r = damageRanking([t('a', ['Mati total'], { status: 'pengerjaan' })]);
+    expect(r.rows[0]).toEqual({ type: 'Mati total', tickets: 1, finished: 0, avgCost: null, medianDays: null });
+  });
+
+  it('jumlah sama diurutkan menurut nama; tanpa jenis sama sekali tidak ada baris', () => {
+    const r = damageRanking([t('a', ['Baterai']), t('b', ['Aplikasi error'])]);
+    expect(r.rows.map((x) => x.type)).toEqual(['Aplikasi error', 'Baterai']);
+    expect(damageRanking([t('a', undefined), t('b', [])])).toEqual({ total: 2, filled: 0, rows: [] });
+    expect(damageRanking([])).toEqual({ total: 0, filled: 0, rows: [] });
+  });
+
+  it('chip jenis perangkat: cakupan menyaring baris dan keterangan, jumlah chip memuat tiket tanpa jenis', () => {
+    const mixed = [
+      t('a', ['LCD pecah'], { category: 'HP' }),
+      t('b', ['LCD pecah'], { category: 'HP' }),
+      t('c', [], { category: 'HP' }),
+      t('d', ['Keyboard'], { category: 'Laptop' }),
+      t('e', ['LCD pecah'], { category: 'Laptop', warrantyClaimOf: 'd' }),
+    ];
+    expect(damageCategories(mixed)).toEqual([
+      ['HP', 3],
+      ['Laptop', 1],
+    ]);
+    const laptop = damageRanking(mixed, 'Laptop');
+    expect(laptop.total).toBe(1);
+    expect(laptop.filled).toBe(1);
+    expect(laptop.rows.map((x) => x.type)).toEqual(['Keyboard']);
+    expect(damageRanking(mixed, 'HP')).toMatchObject({ total: 3, filled: 2 });
   });
 });
