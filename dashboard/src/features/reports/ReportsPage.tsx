@@ -7,6 +7,7 @@ import {
   Boxes,
   CalendarDays,
   ChartLine,
+  ChevronRight,
   CircleCheck,
   CircleHelp,
   ClipboardList,
@@ -63,7 +64,9 @@ import {
   periodComparison,
   comparisonWindows,
   outletComparison,
+  zeroCostItems,
   type AgingBucket,
+  type ZeroCostSummary,
 } from '@/lib/business/reports';
 import {
   useReceivables,
@@ -147,6 +150,9 @@ const TOP_PRODUCTS = 8;
 const PICKUP_ROWS = 10;
 /** Merek bernama yang tampil sebelum "Lihat semua" (P53.3). */
 const BRAND_TOP = 10;
+/** Barang bermodal Rp 0 yang tampil sebelum "Lihat semua" (L-106). */
+const ZERO_COST_TOP = 5;
+const NO_ZERO_COST: ZeroCostSummary = { tickets: 0, sales: 0, items: [] };
 /** Hari dengan satu desimal bila perlu ("2", "0,5"); format angka tak ikut bahasa. */
 const fmtDays = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: 1 });
 /** Total: tanpa "+", minus hanya bila memang negatif. */
@@ -251,6 +257,11 @@ export function ReportsPage() {
   const trend = useMemo(() => trendSeries(incomes, expenses, from, to, today), [incomes, expenses, from, to, today]);
   const txnRows = useMemo(() => transactionRows(fIncomes, fExpenses), [fIncomes, fExpenses]);
   const catProfit = catProfitQuery.data;
+  // Kartu peringatan laba (L-106) menunggu semua kueri: hitungan separuh jalan menyesatkan.
+  const zeroCost = useMemo(
+    () => (reportPending ? NO_ZERO_COST : zeroCostItems(pickedUpQuery.data, fSales, inventory)),
+    [reportPending, pickedUpQuery.data, fSales, inventory],
+  );
   const partUsage = useMemo(() => sparepartUsage(fServices), [fServices]);
   const restock = useMemo(() => restockSuggestions(inventory), [inventory]);
   const stage = stageQuery.data;
@@ -974,6 +985,8 @@ export function ReportsPage() {
               </div>
             </Panel>
           )}
+
+          <ZeroCostPanel summary={zeroCost} />
 
           {/* Target bulanan dari Pengaturan, hanya untuk periode tepat satu bulan.
               Penanda = laju merata: di tanggal 15 dari 30, separuh target. */}
@@ -2011,6 +2024,73 @@ export function BrandProfitPanel({
           {category === 'all' && <p className={TABLE_NOTE}>{t('reports.merekTotalNote')}</p>}
         </>
       )}
+    </Panel>
+  );
+}
+
+/**
+ * Peringatan laba mungkin terlalu tinggi (L-106, PRD F-12.8): barang bermodal Rp 0 pada tiket Diambil dan
+ * penjualan periode ini. Nadanya "perlu dicek", bukan "salah", karena barang gratis juga bermodal Rp 0.
+ * Tanpa baris bermodal Rp 0 kartu tidak ada sama sekali.
+ */
+export function ZeroCostPanel({ summary }: { summary: ZeroCostSummary }) {
+  const t = useT();
+  const [expanded, setExpanded] = useState(false);
+  if (summary.items.length === 0) return null;
+  const visible = expanded ? summary.items : summary.items.slice(0, ZERO_COST_TOP);
+  const sentence =
+    summary.tickets > 0 && summary.sales > 0
+      ? interpolate(t('reports.nolModalKeduanya'), { tiket: String(summary.tickets), jual: String(summary.sales) })
+      : summary.tickets > 0
+        ? interpolate(t('reports.nolModalTiketSaja'), { n: String(summary.tickets) })
+        : interpolate(t('reports.nolModalJualSaja'), { n: String(summary.sales) });
+  return (
+    <Panel>
+      <PanelHead icon={<TriangleAlert aria-hidden />} title={t('reports.nolModalJudul')} />
+      <p className={`pb-3 text-sm ${ROW_X}`}>{sentence}</p>
+      <ul aria-label={t('reports.nolModalDaftar')} className={DASHED_TOP}>
+        {visible.map((i) => {
+          const counts = [
+            i.tickets > 0 && interpolate(t('reports.nolModalTiketN'), { n: String(i.tickets) }),
+            i.sales > 0 && interpolate(t('reports.nolModalJualN'), { n: String(i.sales) }),
+          ]
+            .filter(Boolean)
+            .join(' · ');
+          const label = i.name || t('reports.nolModalTanpaNama');
+          const tag =
+            i.kind === 'external' ? t('reports.nolModalLuar') : i.kind === 'filled' ? t('reports.nolModalTerisi') : null;
+          return (
+            <li
+              key={i.key}
+              className={`relative flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-dashed border-border py-[11px] pointer-coarse:min-h-11 last:border-b-0 ${ROW_X}`}
+            >
+              {/* Hitungan turun ke baris kedua saat tak muat di sebelah nama (320px), tanpa breakpoint. */}
+              <span className="min-w-0 flex-1 basis-40 text-sm [overflow-wrap:anywhere]">
+                {i.kind === 'open' ? (
+                  <Link className={CAT_LINK_ROW} to="/pos?stock=nocost">
+                    {label}
+                  </Link>
+                ) : (
+                  label
+                )}
+                {tag && <span className={META}> · {tag}</span>}
+              </span>
+              <span className="ml-auto flex shrink-0 items-center gap-1 text-right font-mono text-xs tabular-nums text-muted-foreground">
+                {counts}
+                {i.kind === 'open' && <ChevronRight aria-hidden className="size-4" />}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      {summary.items.length > ZERO_COST_TOP && (
+        <div className={`${DASHED_TOP} py-2 ${ROW_X}`}>
+          <Button variant="ghost" size="sm" className="-ml-3.5" aria-expanded={expanded} onClick={() => setExpanded((v) => !v)}>
+            {expanded ? t('reports.nolModalTop') : interpolate(t('reports.nolModalSemua'), { n: String(summary.items.length) })}
+          </Button>
+        </div>
+      )}
+      <p className={`${DASHED_TOP} ${TABLE_NOTE}`}>{t('reports.nolModalCatatan')}</p>
     </Panel>
   );
 }

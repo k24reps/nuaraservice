@@ -151,7 +151,8 @@ describe('needsCost dan saringan "Modal belum diisi" (L-103, P50)', () => {
     expect(filterCatalog(rows, { stock: 'nocost', query: 'lcd' }).map((r) => r.name)).toEqual(['LCD iPhone 12']);
   });
 
-  it('nocost bukan nilai ?stock= (alamat Dashboard dan nav_counts tak mengenalnya)', () => {
-    expect(parseStockFilter('nocost')).toBe('all');
+  it('nocost diterima sebagai ?stock= (tautan kartu Laporan, L-106); nilai lain tetap Semua', () => {
+    expect(parseStockFilter('nocost')).toBe('nocost');
+    expect(parseStockFilter('NOCOST')).toBe('all');
   });
 });

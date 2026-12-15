@@ -6,6 +6,7 @@ import {
   transactionRows,
   profitByDeviceCategory,
   profitByBrand,
+  zeroCostItems,
   sparepartUsage,
   partUsageKey,
   partUsageLabel,
@@ -35,6 +36,7 @@ import {
 import type {
   Service,
   InventoryItem,
+  Sale,
   ServiceSparepart,
   IncomeCategory,
   ExpenseCategory,
@@ -1104,5 +1106,80 @@ describe('laporan dengan diskon servis (L-74)', () => {
     const done = [svc({ status: 'lunas', finalCost: 450000, discount: 25000, technicianName: 'Andi', pickedUp: true })];
     expect(technicianProfit(done)[0]).toMatchObject({ revenue: 425000, profit: 425000 });
     expect(customerStats([], done, [], new Set(), '2026-06-01', '2026-06-30').top[0]?.spend).toBe(425000);
+  });
+});
+
+describe('zeroCostItems (L-106, PRD F-12.8)', () => {
+  const stock = (id: string, name: string, costPrice: number) => ({ id, name, costPrice });
+  const line = (itemId: string, name: string, costPrice: number, qty = 1) => ({
+    itemId,
+    name,
+    qty,
+    sellPrice: 100000,
+    costPrice,
+  });
+  const sale = (id: string, lines: ReturnType<typeof line>[], voided = false) =>
+    ({ id, lines, voided }) as Sale;
+  const outside = (name: string) => part({ itemId: null, name, kind: 'manual', costPrice: 0 });
+  const used = (id: string, name: string, costPrice: number, qty = 1) =>
+    part({ itemId: id, name, kind: 'inventory', costPrice, qty });
+
+  // Hitungan tangan: Kabel flexi A12 di 2 tiket (T1, T2, satu tiket dengan dua barisnya) + 2 penjualan,
+  // LCD A12 di 2 tiket, "LCD luar" di 2 tiket (huruf besar dan spasi berbeda), Charger 65W dan
+  // Casing hanya di penjualan; SSD bermodal dan baris qty 0 tidak terhitung, penjualan batal dilewati.
+  const inventory = [
+    stock('k1', 'Kabel flexi A12', 0),
+    stock('l1', 'LCD A12', 0),
+    stock('c1', 'Charger 65W', 40000),
+    stock('s1', 'SSD 512GB', 850000),
+  ];
+  const services = [
+    svc({ id: 'T1', spareparts: [used('k1', 'Kabel flexi A12', 0), used('l1', 'LCD A12', 0)] }),
+    svc({ id: 'T2', spareparts: [used('k1', 'Kabel flexi A12', 0), used('k1', 'Kabel flexi A12', 0, 2)] }),
+    svc({ id: 'T3', spareparts: [used('l1', 'LCD A12', 0)] }),
+    svc({ id: 'T4', spareparts: [outside('LCD luar')] }),
+    svc({ id: 'T5', spareparts: [outside('lcd  luar')] }),
+    svc({ id: 'T6', spareparts: [used('s1', 'SSD 512GB', 850000)] }),
+    svc({ id: 'T7', spareparts: [used('k1', 'Kabel flexi A12', 0, 0)] }),
+  ];
+  const sales = [
+    sale('S1', [line('k1', 'Kabel flexi A12', 0), line('c1', 'Charger 65W', 0)]),
+    sale('S2', [line('k1', 'Kabel flexi A12', 0)]),
+    sale('S3', [line('l1', 'LCD A12', 0)], true),
+    sale('S4', [line('x9', 'Casing', 0)]),
+  ];
+
+  it('cocok dengan hitungan tangan: jumlah tiket, jumlah penjualan, dan barangnya', () => {
+    expect(zeroCostItems(services, sales, inventory)).toEqual({
+      tickets: 5,
+      sales: 3,
+      items: [
+        { key: 'k1', name: 'Kabel flexi A12', tickets: 2, sales: 2, kind: 'open' },
+        { key: 'l1', name: 'LCD A12', tickets: 2, sales: 0, kind: 'open' },
+        { key: 'luar:lcd luar', name: 'LCD luar', tickets: 2, sales: 0, kind: 'external' },
+        { key: 'x9', name: 'Casing', tickets: 0, sales: 1, kind: 'removed' },
+        { key: 'c1', name: 'Charger 65W', tickets: 0, sales: 1, kind: 'filled' },
+      ],
+    });
+  });
+
+  it('tanpa baris bermodal Rp 0: kosong, jadi kartu tidak tampil', () => {
+    const r = zeroCostItems([services[5]!], [sale('S9', [line('s1', 'SSD 512GB', 850000)])], inventory);
+    expect(r).toEqual({ tickets: 0, sales: 0, items: [] });
+  });
+
+  it('membaca modal yang tersimpan di baris, bukan modal barang sekarang', () => {
+    // Barang sudah diisi modalnya (50.000), tetapi baris lama tersimpan Rp 0: tetap terhitung.
+    const filled = zeroCostItems([svc({ id: 'A', spareparts: [used('c1', 'Charger 65W', 0)] })], [], inventory);
+    expect(filled.items).toEqual([{ key: 'c1', name: 'Charger 65W', tickets: 1, sales: 0, kind: 'filled' }]);
+    // Modal barang sekarang Rp 0, tetapi baris tersimpan 40.000: laba lama benar, tidak terhitung.
+    const saved = zeroCostItems([svc({ id: 'B', spareparts: [used('k1', 'Kabel flexi A12', 40000)] })], [], inventory);
+    expect(saved).toEqual({ tickets: 0, sales: 0, items: [] });
+  });
+
+  it('nama barang stok mengikuti nama sekarang; pembelian luar memakai ejaan terkecil menurut kode', () => {
+    const renamed = [stock('k1', 'Kabel flexi A12 baru', 0)];
+    const r = zeroCostItems([svc({ id: 'A', spareparts: [used('k1', 'Kabel lama', 0), outside('lcd luar'), outside('LCD luar')] })], [], renamed);
+    expect(r.items.map((i) => i.name)).toEqual(['Kabel flexi A12 baru', 'LCD luar']);
   });
 });

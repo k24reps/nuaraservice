@@ -761,7 +761,7 @@ terpotong. Di ponsel nilai menyusut `clamp(--text-sm, 6.4cqi - 4.2px, --text-xl)
 tanggal menumpuk tanpa overflow.
 
 **Tab bagian (14 Nov 2026; dulu indeks lompat "Isi laporan", 7 Nov).** Di bawah metrik ada
-`role="tablist"` berlabel "Isi laporan": **Ringkasan** (Laba Rugi & Break-even, Target Bulan Ini, Tren) · **Uang**
+`role="tablist"` berlabel "Isi laporan": **Ringkasan** (Laba Rugi & Break-even, Laba mungkin lebih tinggi dari kenyataan bila ada, Target Bulan Ini, Tren) · **Uang**
 (Pemasukan/Pengeluaran per Kategori, Perbandingan Antar-Outlet, Rincian Transaksi) · **Servis**
 (Mutu & Kecepatan Servis, Unit Menunggu Diambil, Laba per Kategori Perangkat, Tahapan Servis,
 Performa Teknisi) · **Kasir & Stok** (Penjualan Kasir, Part
@@ -803,6 +803,8 @@ muncul. Sejak L-100 (12 Des 2026) baris akhir periode tutup diikuti pasangan sel
 `netProfitPair` di [`lib/business/netProfit.ts`](src/lib/business/netProfit.ts), dipakai layar dan PDF. Judul memakai `Term` baru `laba-usaha`. Kanal indeks pertama kini "Laba rugi ·
 margin 58%" (LED ok/warn hanya bila overhead tercatat). PDF memuat struk yang sama di bagian
 yang sama, sebelum grafik tren.
+
+**Laba mungkin lebih tinggi dari kenyataan (L-106, 15 Des 2026).** Tepat di bawah kartu Laba Rugi & Break-even di tab Ringkasan, komponen lokal `ZeroCostPanel`, hanya hadir bila ada barang bermodal Rp 0 pada tiket Diambil atau penjualan periode itu; kalimat hitungan, lima barang teratas (tautan ke `/pos?stock=nocost` untuk barang yang modalnya masih Rp 0, keterangan "modal sudah diisi" atau "pembelian luar" tanpa tautan), "Lihat semua (N)", catatan "Perlu dicek: barang gratis juga bermodal Rp 0." Data demo bawaan tak punya baris bermodal Rp 0, jadi kartu baru terlihat bila seed diubah sementara.
 
 **Pembanding yang adil (14 Nov 2026).** `comparisonWindows` di `lib/business/reports.ts`:
 periode berjalan dipotong ke hari ini; satu bulan kalender dibanding tanggal yang sama di
