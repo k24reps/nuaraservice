@@ -160,7 +160,7 @@ describe('kartu Laba per Merek', () => {
   });
 
   it('kartu memakai kueri sendiri: tidak ikut reportLoad bersama dan tak ada media query', () => {
-    const body = pageTsx.slice(pageTsx.indexOf('export function BrandProfitPanel'), pageTsx.indexOf('function Metric({'));
+    const body = pageTsx.slice(pageTsx.indexOf('export function BrandProfitPanel'), pageTsx.indexOf('export function ZeroCostPanel'));
     expect(body).toContain('useBrandProfit(');
     expect(body).toContain('<LoadState queries={[query]} />');
     expect(body).not.toContain('reportLoad');

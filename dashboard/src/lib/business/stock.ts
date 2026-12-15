@@ -39,9 +39,9 @@ export function stockState(item: Stocked): StockState {
   return 'ok';
 }
 
-/** Nilai `?stock=` dari tautan Dashboard / alamat lama /inventory. */
+/** Nilai `?stock=` dari tautan Dashboard, alamat lama /inventory, dan kartu Laporan (`nocost`, L-106). */
 export function parseStockFilter(value: string | null): StockFilter {
-  return value === 'low' || value === 'out' ? value : 'all';
+  return value === 'low' || value === 'out' || value === 'nocost' ? value : 'all';
 }
 
 export interface StockSummary {

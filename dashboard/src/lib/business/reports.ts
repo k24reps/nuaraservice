@@ -22,6 +22,7 @@ import {
   localDateStr,
 } from '@/lib/time';
 import { normalizeBrand } from './deviceBrand';
+import { needsCost } from './stock';
 import {
   summarize,
   operatingIncomes,
@@ -335,6 +336,9 @@ function realizedLines(services: Service[]): RealizedLine[] {
   return out;
 }
 
+/** Urutan kode karakter: hasil yang sama di semua mesin, tak bergantung locale. */
+const byCode = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
 // ---------- 3b. Profit by brand ----------
 export interface BrandProfit {
   /** '' = tanpa merek (tiket lama yang belum terisi); layar menamainya sendiri. */
@@ -363,7 +367,6 @@ export function profitByBrand(services: Service[], category: string | null = nul
     g.profit += l.profit;
     groups.set(key, g);
   }
-  const byCode = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
   return [...groups.values()]
     .map((g) => ({
       brand: [...g.spellings.entries()].sort((a, b) => b[1] - a[1] || byCode(a[0], b[0]))[0]?.[0] ?? '',
@@ -372,6 +375,82 @@ export function profitByBrand(services: Service[], category: string | null = nul
       profit: g.profit,
     }))
     .sort((a, b) => Number(a.brand === '') - Number(b.brand === '') || b.profit - a.profit || byCode(a.brand, b.brand));
+}
+
+// ---------- 3c. Barang bermodal Rp 0 ----------
+/**
+ * `open` = barang stok yang modalnya sekarang masih Rp 0; `filled` = modalnya sudah diisi sesudah
+ * baris lama tersimpan Rp 0; `external` = pembelian luar; `removed` = barang tak ada lagi di stok.
+ */
+export type ZeroCostKind = 'open' | 'filled' | 'external' | 'removed';
+
+export interface ZeroCostItem {
+  /** Id barang stok, atau `luar:<nama>` untuk pembelian luar. */
+  key: string;
+  name: string;
+  tickets: number;
+  sales: number;
+  kind: ZeroCostKind;
+}
+
+export interface ZeroCostSummary {
+  /** Tiket dan penjualan berbeda yang memuat paling sedikit satu baris bermodal Rp 0. */
+  tickets: number;
+  sales: number;
+  items: ZeroCostItem[];
+}
+
+/**
+ * Baris bermodal Rp 0 pada tiket Diambil dan penjualan periode itu (L-106, PRD F-12.8). Yang dibaca
+ * modal yang tersimpan di baris, bukan modal barang sekarang: laba lama tidak berubah saat modal
+ * barang diisi kemudian. Pemanggil mengoper tiket Diambil periode itu (himpunan Performa Teknisi);
+ * penjualan batal dilewati di sini. Nama barang stok = nama sekarang di Kasir & Stok; sisanya ejaan
+ * terkecil menurut urutan kode. Urut jumlah tiket + penjualan terbanyak, lalu nama.
+ */
+export function zeroCostItems(
+  services: Service[],
+  sales: Sale[],
+  inventory: Pick<InventoryItem, 'id' | 'name' | 'costPrice'>[],
+): ZeroCostSummary {
+  const stock = new Map(inventory.map((i) => [i.id, i]));
+  const groups = new Map<string, { name: string; itemId: string | null; tickets: Set<string>; sales: Set<string> }>();
+  const ticketIds = new Set<string>();
+  const saleIds = new Set<string>();
+  const touch = (itemId: string | null, rawName: string, owner: Set<string>, ownerId: string, side: 'tickets' | 'sales') => {
+    const name = rawName.trim().replace(/\s+/g, ' ');
+    const key = itemId ? itemId : `luar:${name.toLowerCase()}`;
+    const g = groups.get(key) ?? { name, itemId, tickets: new Set<string>(), sales: new Set<string>() };
+    if (byCode(name, g.name) < 0) g.name = name;
+    g[side].add(ownerId);
+    owner.add(ownerId);
+    groups.set(key, g);
+  };
+  for (const s of services) {
+    for (const p of s.spareparts) {
+      if (p.qty > 0 && p.costPrice <= 0) {
+        touch(p.kind === 'manual' ? null : p.itemId, p.name, ticketIds, s.id, 'tickets');
+      }
+    }
+  }
+  for (const sale of sales) {
+    if (sale.voided) continue;
+    for (const l of sale.lines) {
+      if (l.qty > 0 && l.costPrice <= 0) touch(l.itemId || null, l.name, saleIds, sale.id, 'sales');
+    }
+  }
+  const items = [...groups.entries()].map(([key, g]): ZeroCostItem => {
+    const item = g.itemId ? stock.get(g.itemId) : undefined;
+    const kind: ZeroCostKind = !g.itemId
+      ? 'external'
+      : !item || item.costPrice === undefined
+        ? 'removed'
+        : needsCost(item)
+          ? 'open'
+          : 'filled';
+    return { key, name: item?.name || g.name, tickets: g.tickets.size, sales: g.sales.size, kind };
+  });
+  items.sort((a, b) => b.tickets + b.sales - (a.tickets + a.sales) || byCode(a.name.toLowerCase(), b.name.toLowerCase()));
+  return { tickets: ticketIds.size, sales: saleIds.size, items };
 }
 
 // ---------- 4. Sparepart usage + restock ----------

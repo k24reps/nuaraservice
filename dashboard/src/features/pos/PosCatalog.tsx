@@ -64,7 +64,7 @@ export function PosCatalog({
   // Nilai stok = modal toko; hanya owner/admin (audit #14).
   const isMgr = me ? isManager(me.role) : false;
 
-  // ?stock=low|out dari peringatan Dashboard dan alamat lama /inventory.
+  // ?stock=low|out dari peringatan Dashboard dan alamat lama /inventory; ?stock=nocost dari kartu Laporan.
   // Diikuti juga saat halaman sudah terbuka dan alamatnya berganti.
   const [searchParams] = useSearchParams();
   const requested = parseStockFilter(searchParams.get('stock'));

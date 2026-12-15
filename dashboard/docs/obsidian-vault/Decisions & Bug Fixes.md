@@ -13,6 +13,29 @@ Catatan keputusan desain penting + bug nyata yang ditemukan saat verifikasi.
 
 ## Keputusan desain
 
+### Peringatan laba mungkin terlalu tinggi di Laporan (L-106, 15 Des 2026)
+
+Keputusan di wawancara P54 (Pemilik meneruskan "Lanjut L-106"; keempat jawaban opsi rekomendasi). Kode: `zeroCostItems` di `lib/business/reports.ts`, `ZeroCostPanel` di
+`features/reports/ReportsPage.tsx` (tab Ringkasan, tepat di bawah Laba Rugi & Break-even), `parseStockFilter` di `lib/business/stock.ts`. Tanpa migrasi: `pickedUpQuery` dan
+`sales` sudah dimuat Laporan.
+- **Modal dibaca dari baris, bukan dari barang.** Yang dihitung `ServiceSparepart.costPrice` dan `SaleLine.costPrice` yang tersimpan saat barang dipakai atau dijual (qty > 0 dan
+  modal <= 0). Barang yang modalnya diisi kemudian tetap terhitung selama baris lamanya tersimpan Rp 0 (labanya memang sudah tercatat tinggi) dan tampil bertanda "modal sudah
+  diisi" tanpa tautan; sebaliknya baris yang tersimpan bermodal tak ikut walau barangnya sekarang Rp 0. Himpunannya sama dengan Performa Teknisi (`usePickedUpServices`, tanpa
+  Dibatalkan) dan penjualan tidak batal; tiket Dibatalkan sengaja tak termuat (P54.3), jadi modal tertahan di tiket batal tak ikut kartu.
+- **Hitungan berbeda, bukan jumlah baris.** Satu tiket dengan dua baris bermodal Rp 0 dihitung satu tiket; barang yang sama di tiga baris satu tiket dihitung satu tiket untuk
+  barang itu. Pembelian luar (`kind: 'manual'`, tanpa `itemId`) dikelompokkan menurut nama tanpa membedakan huruf besar kecil dan spasi ganda, ejaan tampil = terkecil menurut
+  urutan kode; barang stok tampil dengan nama sekarang di Kasir & Stok.
+- **Empat keadaan barang** (`ZeroCostKind`): `open` (modal sekarang masih Rp 0: tautan), `filled` ("modal sudah diisi"), `external` ("pembelian luar"), `removed` (barang tak ada lagi
+  di stok atau modalnya tak termuat: teks biasa tanpa keterangan).
+- **Tautan ke `/pos?stock=nocost`.** Mengubah keputusan L-103: `parseStockFilter` dulu hanya `low`/`out` karena `nocost` bukan keadaan stok dan tak ada di `nav_counts` (0081). Kini
+  menerima `nocost` karena kartu Laporan menautkannya; `PosCatalog` tetap mengembalikan saringan ke Semua bila bukan manajer atau tak ada barang bermodal Rp 0, jadi alamat itu tak
+  pernah menyaring daftar menjadi kosong. Tautan membuka saringan Modal belum diisi, bukan satu barang (tak ada pencarian lewat alamat); nilai lain ("NOCOST") tetap Semua.
+- **Menunggu semua kueri.** `zeroCost` kosong selama `reportPending`: tiket Diambil yang sudah termuat sementara penjualan belum akan memberi hitungan separuh. Kartu hanya hadir bila
+  ada barang; tak ada pesan kosong. Rute Laporan sudah `OwnerRoute`, jadi tak perlu penjaga peran lagi; penting karena server menyembunyikan modal dari peran lain (modal Rp 0 palsu).
+- **Lima teratas.** Batas lima dan "Lihat semua (N)" ditambahkan agent (tidak ada di contoh Pemilik) supaya daftar panjang tak melebihi kartu Laba Rugi di atasnya. Baris di layar sempit
+  membungkus hitungan ke baris kedua (`flex-wrap`, tanpa breakpoint); di layar sentuh tinggi baris minimal 44px.
+- **Sengaja tidak dikerjakan:** penanda "barang gratis" (butuh kolom dan form; dicatat sebagai ide di IPD, P54.4); kartu di kertas cetak Laporan; tiket Dibatalkan.
+
 ### Laba per Merek di Laporan (L-105, 12 Des 2026)
 
 Keputusan di wawancara P53 (permintaan Pemilik lewat sesi lain: "Rincian per merek belum ada di halaman Laporan"). Kode: migrasi `0125_brand_profit.sql`
@@ -81,7 +104,7 @@ Keputusan di wawancara P50; tanpa migrasi, tanpa kolom, tanpa mengubah laba lama
   membawa modal tak ikut tertandai. Barang yang habis tetap dihitung.
 - **Saringan = nilai baru `StockFilter` `'nocost'`**, bukan boolean terpisah: strip ringkasan adalah kelompok pilihan tunggal (Semua, Menipis, Habis), jadi sel baru ikut
   pola "ketuk lagi = kembali ke Semua". `matchesStockFilter` jadi satu aturan untuk daftar kartu dan hitungan chip kategori. `parseStockFilter` tetap hanya `low`/`out`:
-  `'nocost'` bukan keadaan stok dan tak ada di `nav_counts` (0081) maupun tautan Dashboard.
+  `'nocost'` bukan keadaan stok dan tak ada di `nav_counts` (0081) maupun tautan Dashboard (diubah di L-106: kini menerima `nocost`, lihat bagian L-106).
 - **Hanya manajer** (`isMgr`: Pemilik dan Admin; F-09.8): chip kartu, sel strip, dan petunjuk form. Karyawan tak melihat modal sama sekali.
 - **Kembali ke Semua sendiri.** Saat `noCost` jadi 0 sementara saringan `'nocost'` aktif, `PosCatalog` mengembalikan saringan ke Semua di tengah render (pola
   `seenRequest` yang sudah ada). Tanpa ini sel hilang tetapi daftar tetap kosong, dan barang baru bermodal Rp 0 nanti diam-diam menyaring daftar.
