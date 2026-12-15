@@ -453,6 +453,79 @@ export function zeroCostItems(
   return { tickets: ticketIds.size, sales: saleIds.size, items };
 }
 
+// ---------- 3d. Kerusakan terbanyak ----------
+export interface DamageRow {
+  type: string;
+  /** Tiket masuk berjenis ini, Dibatalkan ikut. */
+  tickets: number;
+  /** Selesai atau Lunas: dasar `avgCost` dan `medianDays`. */
+  finished: number;
+  avgCost: number | null;
+  medianDays: number | null;
+}
+
+export interface DamageSummary {
+  /** Tiket masuk dalam cakupan (klaim garansi tidak), berjenis atau tidak. */
+  total: number;
+  /** Di antaranya yang jenis kerusakannya terisi. */
+  filled: number;
+  rows: DamageRow[];
+}
+
+/** Tiket masuk periode tanpa klaim garansi (unit yang sama kembali bukan kerusakan baru), menurut cakupan jenis perangkat. */
+function damageScope(services: Service[], category: string | null): Service[] {
+  return services.filter((s) => !s.warrantyClaimOf && (category === null || s.category === category));
+}
+
+/** Jenis perangkat tiket masuk periode dan jumlahnya, untuk chip kartu Kerusakan terbanyak. */
+export function damageCategories(services: Service[]): [string, number][] {
+  const count = new Map<string, number>();
+  for (const s of damageScope(services, null)) count.set(s.category, (count.get(s.category) ?? 0) + 1);
+  return [...count.entries()].sort((a, b) => b[1] - a[1] || byCode(a[0], b[0]));
+}
+
+/**
+ * Peringkat jenis kerusakan tiket yang MASUK periode (L-107, PRD F-12.9). Tiket berjenis dua dihitung
+ * di keduanya, tiket tanpa jenis disebut lewat `filled`. Rata-rata biaya (setelah diskon, seperti omzet)
+ * dan median hari hanya dari tiket Selesai/Lunas: tiket Dibatalkan atau yang masih dikerjakan belum punya
+ * biaya final. Penulisan jenis digabung tanpa membedakan huruf besar kecil dan spasi tepi, ejaan terbanyak menang.
+ */
+export function damageRanking(services: Service[], category: string | null = null): DamageSummary {
+  const scope = damageScope(services, category);
+  type Group = { spellings: Map<string, number>; tickets: number; costs: number[]; days: number[] };
+  const groups = new Map<string, Group>();
+  let filled = 0;
+  for (const s of scope) {
+    const seen = new Set<string>();
+    for (const raw of s.damageTypes ?? []) {
+      const type = raw.trim();
+      const key = type.toLowerCase();
+      if (!type || seen.has(key)) continue;
+      seen.add(key);
+      const g: Group = groups.get(key) ?? { spellings: new Map(), tickets: 0, costs: [], days: [] };
+      g.spellings.set(type, (g.spellings.get(type) ?? 0) + 1);
+      g.tickets += 1;
+      if (s.status === 'selesai' || s.status === 'lunas') {
+        g.costs.push(netCost(s));
+        const span = turnaroundDays(s);
+        if (span !== null) g.days.push(span);
+      }
+      groups.set(key, g);
+    }
+    if (seen.size > 0) filled += 1;
+  }
+  const rows = [...groups.values()]
+    .map((g): DamageRow => ({
+      type: [...g.spellings.entries()].sort((a, b) => b[1] - a[1] || byCode(a[0], b[0]))[0][0],
+      tickets: g.tickets,
+      finished: g.costs.length,
+      avgCost: g.costs.length ? Math.round(g.costs.reduce((a, b) => a + b, 0) / g.costs.length) : null,
+      medianDays: median(g.days),
+    }))
+    .sort((a, b) => b.tickets - a.tickets || byCode(a.type.toLowerCase(), b.type.toLowerCase()));
+  return { total: scope.length, filled, rows };
+}
+
 // ---------- 4. Sparepart usage + restock ----------
 export interface PartUsage {
   /** Part stok: nama barang. Pembelian luar (`outside`): jenis part, '' = belum digolongkan. */

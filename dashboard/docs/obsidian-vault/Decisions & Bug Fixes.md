@@ -13,6 +13,26 @@ Catatan keputusan desain penting + bug nyata yang ditemukan saat verifikasi.
 
 ## Keputusan desain
 
+### Kerusakan terbanyak di Laporan (L-107, 15 Des 2026)
+
+Keputusan di wawancara P55 (Pemilik menjawab "lanjutkan" sesudah L-106; keempat jawaban opsi rekomendasi). Kode: `damageRanking` dan `damageCategories` di `lib/business/reports.ts`,
+`DamagePanel` dan `damageStat` di `features/reports/ReportsPage.tsx` (tab Servis, tepat di bawah Laba per Merek). Tanpa migrasi: `fServices` (tiket masuk periode) sudah memuat
+`damage_types`, `completed_at`, `final_cost`, `discount`, `status`, `warranty_claim_of`, dan `category` lewat `SERVICE_LIST_COLUMNS`.
+- **Tiket MASUK periode, bukan Diambil.** Kerusakan yang datang ke konter, jadi himpunannya `fServices` (tanggal dibuat), beda dari Laba per Merek (Diambil). Konsekuensinya sengaja:
+  tiket yang masuk bulan lalu dan selesai bulan ini tidak ikut bulan ini.
+- **Dua himpunan dalam satu baris.** Jumlah tiket memuat semua tiket berjenis itu, Dibatalkan ikut (kerusakannya nyata). Rata-rata biaya (`netCost`, setelah diskon, seperti omzet)
+  dan median hari hanya dari Selesai atau Lunas, karena yang lain belum punya biaya final; dasarnya tertulis di baris ("dari 17 selesai"). Tiket Selesai berbiaya Rp 0 ikut rata-rata
+  (servis gratis memang menurunkannya), dan jenis tanpa satu pun tiket selesai menulis "belum ada yang selesai", bukan Rp 0. Klaim garansi tidak dihitung sama sekali, sama dengan Mutu Servis.
+- **Satu tiket, banyak jenis.** Tiket berjenis dua dihitung di keduanya, jenis kembar dalam satu tiket sekali; jumlah baris bisa lebih besar dari jumlah tiket, dan catatan kaki
+  menyebutnya. `filled` menghitung tiket (bukan jenis) yang punya paling sedikit satu jenis; penyebutnya tiket masuk tanpa klaim, termasuk Dibatalkan, sama dengan angka chip "Semua".
+- **Ejaan digabung.** Jenis dikelompokkan menurut tulisan tanpa membedakan huruf besar kecil dan spasi tepi (seperti merek di L-105), ejaan terbanyak menang, seri menurut urutan kode;
+  daftar keluhan bisa disunting, jadi tulisan beda untuk jenis yang sama mungkin ada. Median memakai `turnaroundDays` kartu Mutu & Kecepatan (hari penuh dari tanggal dibuat sampai
+  tanggal selesai terakhir): selesai di hari yang sama = "median 0 hari".
+- **Keterangan patah per bagian.** Baris memakai `Channel` (nama yang boleh membungkus). Tiap bagian keterangan ("rata-rata Rp 650.000", "median 2 hari", "dari 3 selesai") dibungkus
+  `whitespace-nowrap`, titik pemisah menempel di bagian sebelumnya, supaya di 320px "Rp" tak terpisah dari nominalnya (foto pertama memperlihatkan itu).
+- **Menunggu semua kueri.** Kepala kartu dengan `LoadState` selama `reportPending`; `DamagePanel` menerima `fServices` dan tak punya kueri sendiri. Chip berasal dari
+  `damageCategories(fServices)`, bukan dari kartu kategori (yang menghitung unit Diambil).
+
 ### Peringatan laba mungkin terlalu tinggi di Laporan (L-106, 15 Des 2026)
 
 Keputusan di wawancara P54 (Pemilik meneruskan "Lanjut L-106"; keempat jawaban opsi rekomendasi). Kode: `zeroCostItems` di `lib/business/reports.ts`, `ZeroCostPanel` di

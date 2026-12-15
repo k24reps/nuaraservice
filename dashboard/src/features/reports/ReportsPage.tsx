@@ -1,5 +1,5 @@
 import { EmptyValue } from '@/components/ui/EmptyValue';
-import { useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { Fragment, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   ArrowDown,
@@ -65,9 +65,13 @@ import {
   comparisonWindows,
   outletComparison,
   zeroCostItems,
+  damageRanking,
+  damageCategories,
   type AgingBucket,
+  type DamageRow,
   type ZeroCostSummary,
 } from '@/lib/business/reports';
+import type { Service } from '@/data/types';
 import {
   useReceivables,
   useCategoryProfit,
@@ -153,6 +157,8 @@ const BRAND_TOP = 10;
 /** Barang bermodal Rp 0 yang tampil sebelum "Lihat semua" (L-106). */
 const ZERO_COST_TOP = 5;
 const NO_ZERO_COST: ZeroCostSummary = { tickets: 0, sales: 0, items: [] };
+/** Jenis kerusakan yang tampil sebelum "Lihat semua" (P55.3). */
+const DAMAGE_TOP = 10;
 /** Hari dengan satu desimal bila perlu ("2", "0,5"); format angka tak ikut bahasa. */
 const fmtDays = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: 1 });
 /** Total: tanpa "+", minus hanya bila memang negatif. */
@@ -1368,6 +1374,15 @@ export function ReportsPage() {
             totalUnits={unitsDone}
           />
 
+          {reportPending ? (
+            <Panel>
+              <PanelHead icon={<Wrench aria-hidden />} title={t('reports.kerusakanJudul')} />
+              <LoadState queries={reportLoad} />
+            </Panel>
+          ) : (
+            <DamagePanel services={fServices} />
+          )}
+
           {/* Tahapan servis. Kecepatan pindah ke Mutu & Kecepatan (median dari
               unit yang SELESAI); rata-rata dari tiket masuk di sini dulu
               menjawab pertanyaan lain dengan angka yang mirip. */}
@@ -2023,6 +2038,103 @@ export function BrandProfitPanel({
           )}
           {category === 'all' && <p className={TABLE_NOTE}>{t('reports.merekTotalNote')}</p>}
         </>
+      )}
+    </Panel>
+  );
+}
+
+/** Bagian keterangan satu baris Kerusakan terbanyak: rata-rata, median, dan dasarnya. */
+function damageStat(r: DamageRow, t: ReturnType<typeof useT>): string[] {
+  if (r.finished === 0) return [t('reports.kerusakanBelumSelesai')];
+  return [
+    interpolate(t('reports.kerusakanAvg'), { v: fmtRp(r.avgCost ?? 0) }),
+    interpolate(t('reports.kerusakanMedian'), { v: r.medianDays === null ? '–' : fmtDays(r.medianDays) }),
+    interpolate(t('reports.kerusakanDari'), { n: String(r.finished) }),
+  ];
+}
+
+/**
+ * Kerusakan terbanyak (L-107, PRD F-12.9): dari tiket masuk periode yang sudah dimuat Laporan, jadi tanpa
+ * kueri sendiri. Gaya dan chip jenis perangkat sama dengan Laba per Merek.
+ */
+export function DamagePanel({ services }: { services: Service[] }) {
+  const t = useT();
+  const [picked, setPicked] = useState('all');
+  const [expanded, setExpanded] = useState(false);
+  const categories = useMemo(() => damageCategories(services), [services]);
+  // Periode berganti dan jenis pilihan tak punya tiket lagi: kembali ke Semua tanpa efek samping.
+  const category = categories.some(([c]) => c === picked) ? picked : 'all';
+  const summary = useMemo(() => damageRanking(services, category === 'all' ? null : category), [services, category]);
+  const totalTickets = categories.reduce((sum, [, n]) => sum + n, 0);
+  const visible = expanded ? summary.rows : summary.rows.slice(0, DAMAGE_TOP);
+  const maxTickets = Math.max(1, ...summary.rows.map((r) => r.tickets));
+  return (
+    <Panel>
+      <PanelHead
+        icon={<Wrench aria-hidden />}
+        title={t('reports.kerusakanJudul')}
+        action={<span className={LIVE_TAG}>{t('reports.kerusakanTag')}</span>}
+      />
+      <div className={ROW_X}>
+        <FilterChips
+          categories={categories}
+          total={totalTickets}
+          value={category}
+          onChange={(id) => {
+            setPicked(id);
+            setExpanded(false);
+          }}
+          label={t('reports.kerusakanJenisLabel')}
+        />
+      </div>
+      {summary.rows.length === 0 ? (
+        <EmptyState icon={<Inbox aria-hidden />} title={t('reports.kerusakanKosong')} />
+      ) : (
+        <>
+          <ul>
+            {visible.map((r) => (
+              <Channel
+                key={r.type.toLowerCase()}
+                name={
+                  <>
+                    {r.type}{' '}
+                    <span className={META}>
+                      ·{' '}
+                      {damageStat(r, t).map((part, i, all) => (
+                        <Fragment key={i}>
+                          {i > 0 && ' '}
+                          {/* Baris hanya boleh patah di batas bagian: "Rp" dan nominalnya tak terpisah di layar sempit. */}
+                          <span className="whitespace-nowrap">
+                            {part}
+                            {i < all.length - 1 && ' ·'}
+                          </span>
+                        </Fragment>
+                      ))}
+                    </span>
+                  </>
+                }
+                value={interpolate(t('reports.kerusakanTiketN'), { n: String(r.tickets) })}
+                fill={(r.tickets / maxTickets) * 100}
+                fillTone="count"
+              />
+            ))}
+          </ul>
+          {summary.rows.length > DAMAGE_TOP && (
+            <div className={`${DASHED_TOP} py-2 ${ROW_X}`}>
+              <Button variant="ghost" size="sm" className="-ml-3.5" aria-expanded={expanded} onClick={() => setExpanded((v) => !v)}>
+                {expanded
+                  ? t('reports.kerusakanTop')
+                  : interpolate(t('reports.kerusakanSemua'), { n: String(summary.rows.length) })}
+              </Button>
+            </div>
+          )}
+        </>
+      )}
+      {summary.total > 0 && (
+        <p className={TABLE_NOTE}>
+          {interpolate(t('reports.kerusakanTerisi'), { x: String(summary.filled), y: String(summary.total) })}
+          {summary.rows.length > 0 && ` ${t('reports.kerusakanCatatan')}`}
+        </p>
       )}
     </Panel>
   );
