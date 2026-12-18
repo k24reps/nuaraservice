@@ -466,7 +466,7 @@ describe('form Servis Baru (L-48)', () => {
 
 describe('detail tiket (L-49)', () => {
   it('akar detail tiket data-nu, tanpa CSS Module', () => {
-    expect(detailTsx).toContain('<div data-nu className="@container/detail');
+    expect(detailTsx).toContain('<div data-nu data-ticket-page className="@container/detail');
     expect(detailTsx).not.toContain('styles.');
   });
 
@@ -488,7 +488,8 @@ describe('detail tiket (L-49)', () => {
     expect(detailTsx).toContain('@max-[470px]/bom:flex');
     // Aksi sekunder pindah ke "Lainnya" bila bilahnya sempit, bukan bila layarnya sempit.
     // Ambangnya ikut jumlah aksi sekunder, supaya bilah tetap satu baris.
-    expect(detailTsx).toContain("place === 'bar' && !a.primary && barFold.hide");
+    // Tombol satu ketukan ke-2 dst (L-108, `extra`) bertahan sampai 48rem; sisanya ikut ambang di atas.
+    expect(detailTsx).toContain("place === 'bar' && !a.primary && (a.extra ? '@max-[48rem]/bar:hidden' : barFold.hide)");
     expect(detailTsx).toContain("className={cn('hidden', barFold.more)}");
     for (const rem of ['64rem', '56rem', '52rem']) {
       expect(detailTsx).toContain(`{ hide: '@max-[${rem}]/bar:hidden', more: '@max-[${rem}]/bar:inline-flex' }`);

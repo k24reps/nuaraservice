@@ -131,6 +131,66 @@ export function approvalOnMove(ticket: FlowTicket, to: ServiceStatus): boolean {
   return ticket.status === 'konfirmasi' && approvalBlocker(ticket, to) !== null;
 }
 
+export type QuickKey =
+  | 'startDiagnosis'
+  | 'submitEstimate'
+  | 'approveWork'
+  | 'approveWait'
+  | 'reject'
+  | 'resume'
+  | 'waitParts';
+
+export interface QuickAction {
+  key: QuickKey;
+  /** Tahap tujuan. null = hanya mencatat keputusan Ditolak (Teknisi tak boleh membatalkan). */
+  target: ServiceStatus | null;
+  /** Menulis keputusan Disetujui (nama dan waktu) sebelum tahap berpindah. */
+  approve: boolean;
+}
+
+/**
+ * Tombol satu ketukan di detail tiket (L-108, PRD F-03.8): satu langkah maju yang tak butuh isian
+ * selain angka estimasi. Selesai, Lunas, dan Batal tetap dialog. "Pelanggan menolak" bagi Admin/Pemilik
+ * hanya membuka dialog Batal. Daftar disaring oleh tabel transisi dan izin peran yang sama dengan dialog.
+ * Tiket Express tak mendapat tombol (tak melewati Konfirmasi biaya); klaim garansi tak mengajukan estimasi.
+ */
+export function quickActions(
+  ticket: FlowTicket & Partial<Pick<Service, 'warrantyClaimOf'>>,
+  role: Role,
+): QuickAction[] {
+  if (ticket.isExpress) return [];
+  const approved = ticket.estimateDecision === 'disetujui';
+  const all: QuickAction[] = [];
+  switch (ticket.status) {
+    case 'diterima':
+      all.push({ key: 'startDiagnosis', target: 'diagnosa', approve: false });
+      break;
+    case 'diagnosa':
+      if (!ticket.warrantyClaimOf) all.push({ key: 'submitEstimate', target: 'konfirmasi', approve: false });
+      break;
+    case 'konfirmasi':
+      all.push(
+        { key: approved ? 'resume' : 'approveWork', target: 'pengerjaan', approve: !approved },
+        { key: approved ? 'waitParts' : 'approveWait', target: 'tunggu', approve: !approved },
+      );
+      if (!approved) all.push({ key: 'reject', target: canSetStatus(role, 'batal') ? 'batal' : null, approve: false });
+      break;
+    case 'tunggu':
+      all.push({ key: 'resume', target: 'pengerjaan', approve: false });
+      break;
+    case 'pengerjaan':
+      all.push({ key: 'waitParts', target: 'tunggu', approve: false });
+      break;
+    default:
+      break;
+  }
+  return all.filter((a) => {
+    // Penolakan oleh Teknisi hanya dicatat, sekali.
+    if (a.target === null) return ticket.estimateDecision !== 'ditolak';
+    return canTransition(ticket.status, a.target) && canSetStatus(role, a.target);
+  });
+}
+
 /**
  * Alasan batal dari riwayat: catatan entri Batal TERAKHIR, apa adanya (termasuk keterangan "Part
  * terpakai"). null bila tiket tak punya entri Batal, catatannya kosong, atau hanya label tahap.
