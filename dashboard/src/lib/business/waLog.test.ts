@@ -125,15 +125,14 @@ describe('tawaran WhatsApp sesudah status berubah (L-85, P32)', () => {
   const offer = (target: Parameters<typeof waOfferAfterStatus>[0]['target'], over: { isExpress?: boolean; handedOver?: boolean } = {}) =>
     waOfferAfterStatus({ target, isExpress: false, handedOver: false, ...over });
 
-  it('lima tahap yang punya template ditawari, dengan template yang sama dengan nama tahapnya', () => {
+  it('tiga tahap yang butuh tindakan pelanggan atau menutup urusan ditawari, dengan template bernama sama', () => {
     expect(offer('konfirmasi')).toBe('konfirmasi');
-    expect(offer('tunggu')).toBe('tunggu');
     expect(offer('selesai')).toBe('selesai');
     expect(offer('batal')).toBe('batal');
   });
 
-  it('Diagnosa, Pengerjaan, Lunas tanpa serah, dan Diterima tidak ditawari', () => {
-    for (const s of ['diterima', 'diagnosa', 'pengerjaan', 'lunas'] as const) expect(offer(s)).toBeNull();
+  it('Diagnosa, Tunggu part (L-108), Pengerjaan, Lunas tanpa serah, dan Diterima tidak ditawari', () => {
+    for (const s of ['diterima', 'diagnosa', 'tunggu', 'pengerjaan', 'lunas'] as const) expect(offer(s)).toBeNull();
   });
 
   it('tiket Express melompati Konfirmasi biaya, jadi pesan konfirmasi tak ditawari', () => {
@@ -147,7 +146,7 @@ describe('tawaran WhatsApp sesudah status berubah (L-85, P32)', () => {
   });
 
   it('setiap kunci yang ditawarkan adalah template yang ada', () => {
-    for (const s of ['konfirmasi', 'tunggu', 'selesai', 'batal'] as const) expect(offer(s)! in DEFAULT_WA_TEMPLATES).toBe(true);
+    for (const s of ['konfirmasi', 'selesai', 'batal'] as const) expect(offer(s)! in DEFAULT_WA_TEMPLATES).toBe(true);
     expect('diambil' in DEFAULT_WA_TEMPLATES).toBe(true);
   });
 });

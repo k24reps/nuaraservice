@@ -13,6 +13,24 @@ Catatan keputusan desain penting + bug nyata yang ditemukan saat verifikasi.
 
 ## Keputusan desain
 
+### Status satu ketukan dan popup yang dikurangi (L-108, 18 Des 2026)
+
+Keputusan di wawancara P56 (Pemilik bertanya apakah tiap perubahan status memunculkan popup, lalu minta audit "jangan semua"). Kode: `quickActions` di `lib/business/services.ts`,
+`features/services/quickStatus.ts` (`moveStage`, `recordRejection`), `EstimatePopover.tsx`, bilah aksi `ServiceDetailPage.tsx`, peringatan garansi di `StatusModal.tsx`. Tanpa migrasi.
+- **Hanya di detail tiket, tiket Biasa.** Lencana status di daftar Servis tetap membuka dialog. Selesai, Lunas, dan Batal tetap lewat dialog (uang, garansi, tak bisa dibalik). Express tak mendapat tombol.
+- **Persetujuan estimasi punya tombol, tetap tercatat.** "Pelanggan setuju, mulai dikerjakan" dan "... tunggu part" menulis keputusan Disetujui dengan nama staf dan waktu (membalik sebagian P32.2).
+  Server 0107 menolak keputusan dan tahap berubah dalam satu penulisan, jadi `moveStage` menulis keputusan lebih dulu, tahap kemudian; bila penulisan kedua gagal, tiket tinggal Disetujui di Konfirmasi biaya (keadaan sah).
+- **"Pelanggan menolak"**: Admin/Pemilik membuka dialog Batal dengan alasan terisi "Estimasi ditolak pelanggan" (`StatusModal.initialTarget`); Teknisi mencatat ditolak, tahap tetap. Bagi Teknisi tombol hilang bila sudah ditolak.
+- **Harga lewat WA, bukan popup harga.** "Ajukan estimasi <jumlah>" memakai estimasi tiket; estimasi kosong membuka kotak kecil. `notify.ts` membaca `service.estimateCost` untuk `{estimasi}`, jadi kotak kecil
+  juga mengisi `estimateCost` bila kosong, kalau tidak pesan WA berisi harga kosong. Tawaran WA setelah Tunggu part dihapus (`waOfferAfterStatus`); templatenya masih bisa dikirim manual.
+- **"Selesai tanpa garansi?" bukan popup lagi**: peringatan di dalam dialog Selesai dan tombol "Simpan tanpa garansi". Popup Tiket dibuat tidak diubah (P56.6).
+- **Bug ketemu saat foto render, bukan dari tes:** (1) toast kanan-bawah menutupi tombol utama bilah ±4 detik setelah tiap ketukan, jadi ketukan berikutnya tertangkap toast. Sonner memasang `--offset-bottom`
+  inline, maka aturan di `app.css` (`html:has([data-ticket-page]) [data-sonner-toaster]`) memakai `!important`; jangan menghapus node toast lewat DOM (merusak React). (2) `Button` dasar `shrink-0 whitespace-nowrap`: label panjang
+  di bilah ponsel meluap ke KIRI, di balik angka tagihan, tanpa `docOver` atau `barOver` (luapan ke kiri tak bisa digulir). Ukur `left/right` tombol terhadap angka tagihan, bukan `scrollWidth`. Perbaikan: di ponsel tombol satu ketukan
+  pindah ke baris sendiri di bawah angka tagihan. (3) Tiga keputusan + "Lainnya" tak muat sebaris dengan angka tagihan yang lebar ("Menunggu biaya final"): "Lainnya" turun sendirian ke baris dua. Kini kelompok tombol turun utuh (`ml-auto`).
+  Tombol ke-2 dan ke-3 (`extra`) bertahan di bilah >= 48rem, tidak ikut lipatan 64rem tombol biasa.
+- **Tes bentuk-sumber yang menyebut markup ini** (`servicesTableWidth`, `calculatorLayout` daftar kait `html:has`) diselaraskan; kait baru `data-ticket-page` ditulis di daftar itu.
+
 ### Kerusakan terbanyak di Laporan (L-107, 15 Des 2026)
 
 Keputusan di wawancara P55 (Pemilik menjawab "lanjutkan" sesudah L-106; keempat jawaban opsi rekomendasi). Kode: `damageRanking` dan `damageCategories` di `lib/business/reports.ts`,

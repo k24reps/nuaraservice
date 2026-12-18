@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Banknote, ChevronRight, LoaderCircle, Plus, X } from 'lucide-react';
+import { Banknote, ChevronRight, LoaderCircle, Plus, TriangleAlert, X } from 'lucide-react';
+import { Alert, AlertDescription } from '@/components/dens/alert';
 import { Badge } from '@/components/dens/badge';
 import { Button } from '@/components/dens/button';
 import { ConfirmDialog } from '@/components/dens/confirm-dialog';
@@ -81,6 +82,8 @@ interface StatusModalProps {
    * Hanya berlaku saat tiket Selesai dan pemakai boleh melunasi.
    */
   handover?: boolean;
+  /** Buka langsung di tujuan ini bila boleh bagi peran itu ("Pelanggan menolak" membuka Batal, L-108). */
+  initialTarget?: ServiceStatus;
   /**
    * Dipanggil setelah status tersimpan bila tahap yang dicapai punya pesan WhatsApp untuk pelanggan
    * (L-85, `waOfferAfterStatus`). Hanya bagi yang boleh melihat nomor pelanggan; Teknisi tak pernah memicunya.
@@ -101,6 +104,7 @@ export function StatusModal({
   onSaved,
   initialMode = 'status',
   handover = false,
+  initialTarget,
   onOfferWa,
 }: StatusModalProps) {
   const me = useSessionStore((s) => s.currentEmployee);
@@ -121,7 +125,6 @@ export function StatusModal({
   const [warrantyService, setWarrantyService] = useState('');
   // Garansi per sparepart (hari), sejajar indeks service.spareparts; 0 = tanpa garansi.
   const [partDays, setPartDays] = useState<string[]>([]);
-  const [confirmNoWarranty, setConfirmNoWarranty] = useState(false);
   const [confirmZeroCost, setConfirmZeroCost] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const t = useT();
@@ -142,6 +145,7 @@ export function StatusModal({
   const [express, setExpress] = useState(false);
   // Diterapkan setelah helper di bawah terdefinisi (render berikutnya).
   const [pendingHandover, setPendingHandover] = useState(false);
+  const [pendingTarget, setPendingTarget] = useState<ServiceStatus | ''>('');
   // Persetujuan pelanggan atas estimasi, dicentang saat pindah dari Konfirmasi biaya (L-85).
   const [approved, setApproved] = useState(false);
   // Batal: indeks part stok yang terpakai (tidak dikembalikan ke rak).
@@ -185,7 +189,6 @@ export function StatusModal({
       setHandling('');
       setWarrantyService('');
       setPartDays(service.spareparts.map((p) => (p.warrantyDays != null ? String(p.warrantyDays) : '')));
-      setConfirmNoWarranty(false);
       setConfirmZeroCost(false);
       setConfirmCancel(false);
       setSplits([]);
@@ -198,6 +201,7 @@ export function StatusModal({
       setConsumedParts(new Set());
       setExpress(false);
       setPendingHandover(handover && service.status === 'selesai' && canSetStatus(role, 'lunas'));
+      setPendingTarget(initialTarget && allowed.includes(initialTarget) ? initialTarget : '');
       setCorrectAmount(service.finalCost ? fmtRpInput(String(service.finalCost)) : '');
       setCorrectReason('');
       setCorrectWalletId(defaultWallet());
@@ -218,6 +222,11 @@ export function StatusModal({
   // required "Penanganan" field, so its note is optional like everywhere else.
   const noteRequired = target === 'batal';
   const needsHandling = target === 'selesai';
+  // Tanpa garansi boleh (mis. unit kena air), tetapi tampak sebelum disimpan, bukan lewat popup kedua (L-108).
+  const noWarrantyNow =
+    needsWarranty &&
+    Math.round(Number(warrantyService) || 0) <= 0 &&
+    service.spareparts.every((_, i) => Math.round(Number(partDays[i]) || 0) <= 0);
   // Pelunasan terjadi di modal ini: Lunas biasa, atau Selesai + "langsung lunas".
   // "Langsung lunas & diambil": dari Selesai (servis ditunggu), atau saat
   // melunasi unit yang belum diambil — keduanya berakhir di panel serah unit.
@@ -288,6 +297,10 @@ export function StatusModal({
     onTargetChange('lunas');
     setExpress(true);
   }
+  if (pendingTarget) {
+    setPendingTarget('');
+    onTargetChange(pendingTarget);
+  }
 
   // --- Split payment editing helpers (UI-local) ---
   const setSplitWallet = (i: number, walletId: string) =>
@@ -338,7 +351,7 @@ export function StatusModal({
   };
 
   // ---- Sub-action: change status ----
-  const applyStatus = async (opts?: { noWarrantyOk?: boolean; zeroCostOk?: boolean; zeroReason?: string }) => {
+  const applyStatus = async (opts?: { zeroCostOk?: boolean; zeroReason?: string }) => {
     if (!target) return toast.warning(t('serviceStatus.targetRequired'));
     if (noteRequired && !note.trim()) {
       return toast.warning(interpolate(t('serviceStatus.noteRequired'), { status: t(`statusLabel.${target}`) }));
@@ -349,11 +362,6 @@ export function StatusModal({
     if (needsApproval && !approved) return toast.warning(t('serviceStatus.approvalRequired'));
     const svcDays = Math.max(0, Math.round(Number(warrantyService) || 0));
     const partsDays = service.spareparts.map((_, i) => Math.max(0, Math.round(Number(partDays[i]) || 0)));
-    // Tanpa garansi sama sekali boleh (mis. unit kena air), tapi harus disengaja.
-    if (needsWarranty && !opts?.noWarrantyOk && svcDays === 0 && partsDays.every((d) => d === 0)) {
-      setConfirmNoWarranty(true);
-      return;
-    }
     const cost = needsCost ? parseRpInput(finalCost) : service.finalCost;
     // Rp 0 boleh (mis. digratiskan), tapi harus disengaja — kecuali tiket klaim garansi. Saat
     // pelunasan, dialognya juga meminta alasan tertulis (L-101) dan tak bisa lanjut tanpa itu;
@@ -921,7 +929,9 @@ export function StatusModal({
               : settleDue > 0
                 ? t('serviceStatus.receive').replace('{amount}', fmtRp(settleDue))
                 : t('serviceStatus.markPaid')
-            : t('serviceStatus.apply');
+            : noWarrantyNow
+              ? t('serviceStatus.applyNoWarranty')
+              : t('serviceStatus.apply');
   const noActions = modes.length === 0;
   const estimate = service.estimateCost ?? 0;
   const workTargets = allowed.filter((s) => s !== 'batal');
@@ -1264,6 +1274,12 @@ export function StatusModal({
                     </div>
                   </details>
                 )}
+                {noWarrantyNow && (
+                  <Alert variant="warning">
+                    <TriangleAlert aria-hidden />
+                    <AlertDescription>{t('serviceStatus.noWarrantyMsg')}</AlertDescription>
+                  </Alert>
+                )}
               </div>
             )}
             {paying && lunasExcess > 0 && (
@@ -1548,23 +1564,12 @@ export function StatusModal({
         void applyStatus();
       }}
     />
-    <ConfirmDialog
-      open={confirmNoWarranty}
-      title={t('serviceStatus.noWarrantyTitle')}
-      message={t('serviceStatus.noWarrantyMsg')}
-      confirmLabel={t('serviceStatus.noWarrantyOk')}
-      onCancel={() => setConfirmNoWarranty(false)}
-      onConfirm={() => {
-        setConfirmNoWarranty(false);
-        void applyStatus({ noWarrantyOk: true });
-      }}
-    />
     <ZeroCostReasonDialog
       open={confirmZeroCost && paying}
       onCancel={() => setConfirmZeroCost(false)}
       onConfirm={(zeroReason) => {
         setConfirmZeroCost(false);
-        void applyStatus({ noWarrantyOk: true, zeroCostOk: true, zeroReason });
+        void applyStatus({ zeroCostOk: true, zeroReason });
       }}
     />
     <ConfirmDialog
@@ -1575,7 +1580,7 @@ export function StatusModal({
       onCancel={() => setConfirmZeroCost(false)}
       onConfirm={() => {
         setConfirmZeroCost(false);
-        void applyStatus({ noWarrantyOk: true, zeroCostOk: true });
+        void applyStatus({ zeroCostOk: true });
       }}
     />
     </>

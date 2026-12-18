@@ -62,8 +62,8 @@ export function defaultWaTemplate(service: Parameters<typeof isHandedUnpaid>[0])
 
 /**
  * Tawaran WhatsApp sesudah status tersimpan (L-85, P32): kunci template tahap yang baru dicapai, atau null
- * bila tahap itu tak ditawari. Hanya tahap yang punya template dan menyangkut pelanggan: Diagnosa,
- * Pengerjaan, dan Lunas tanpa serah tak ditawari. Tiket Express melompati Konfirmasi biaya, jadi pesan
+ * bila tahap itu tak ditawari. Hanya tahap yang butuh tindakan pelanggan atau menutup urusan: Diagnosa,
+ * Tunggu part (halaman lacak sudah menampilkannya, L-108), Pengerjaan, dan Lunas tanpa serah tak ditawari. Tiket Express melompati Konfirmasi biaya, jadi pesan
  * konfirmasi tak relevan. `handedOver` = unit dilunasi sekaligus diserahkan (Express, "Serahkan unit"):
  * yang dikabarkan serahnya, bukan tahap Selesai.
  */
@@ -76,8 +76,6 @@ export function waOfferAfterStatus(args: {
   switch (args.target) {
     case 'konfirmasi':
       return args.isExpress ? null : 'konfirmasi';
-    case 'tunggu':
-      return 'tunggu';
     case 'selesai':
       return 'selesai';
     case 'batal':

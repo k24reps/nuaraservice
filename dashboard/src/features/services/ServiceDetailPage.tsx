@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { cloneElement, useMemo, useState, type ReactElement } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -7,15 +7,20 @@ import {
   CircleCheck,
   Cpu,
   Ellipsis,
+  Hourglass,
   Info,
   Link2,
   LoaderCircle,
   Package,
   PackageOpen,
   Pencil,
+  Play,
   Plus,
   Printer,
+  SendHorizontal,
   ShieldCheck,
+  Stethoscope,
+  ThumbsDown,
   Trash2,
   Undo2,
   type LucideIcon,
@@ -67,6 +72,9 @@ import {
   finalCostLocked,
   modalDadakanIssue,
   modalExpenseDescription,
+  quickActions,
+  type QuickAction,
+  type QuickKey,
 } from '@/lib/business/services';
 import { applyBalance } from '@/lib/business/finance';
 import { localDateOf, localDateStr } from '@/lib/time';
@@ -88,8 +96,10 @@ import { ServiceModal } from './ServiceModal';
 import { StepBackModal } from './StepBackModal';
 import { DiscountModal } from './DiscountModal';
 import { HandoverModal } from './HandoverModal';
-import { isLinkUnsent, waOfferAfterPickup } from '@/lib/business/waLog';
+import { isLinkUnsent, waOfferAfterPickup, waOfferAfterStatus } from '@/lib/business/waLog';
 import { StatusModal } from './StatusModal';
+import { EstimatePopover } from './EstimatePopover';
+import { StaleTicketError, moveStage, recordRejection } from './quickStatus';
 import { NotifyModal } from './NotifyModal';
 import { ScreenLockReadout } from './ScreenLockReadout';
 import { useServicePrint } from './useServicePrint';
@@ -110,13 +120,27 @@ interface TicketAction {
   icon: LucideIcon;
   label: string;
   primary?: boolean;
+  /** Tombol satu ketukan ke-2 dst: tetap di bilah sampai bilahnya sempit (48rem), bukan ikut lipatan biasa. */
+  extra?: boolean;
   active?: boolean;
   iconRight?: boolean;
   onClick?: () => void;
   to?: string;
   /** Teks keterangan, bukan tombol (mis. garansi sudah berakhir). */
   note?: boolean;
+  /** Membungkus tombolnya, mis. sebagai pemicu kotak kecil estimasi. */
+  wrap?: (button: ReactElement) => ReactElement;
 }
+
+const QUICK_ICON: Record<QuickKey, LucideIcon> = {
+  startDiagnosis: Stethoscope,
+  submitEstimate: SendHorizontal,
+  approveWork: CircleCheck,
+  approveWait: Hourglass,
+  reject: ThumbsDown,
+  resume: Play,
+  waitParts: Hourglass,
+};
 
 const TRAVELER: ServiceStatus[] = [
   'diterima',
@@ -156,6 +180,9 @@ export function ServiceDetailPage() {
   // Baris BOM yang akan dihapus — menghapus memindahkan kas/stok, jadi dikonfirmasi dulu.
   const [toRemove, setToRemove] = useState<number | null>(null);
   const [statusOpen, setStatusOpen] = useState(false);
+  // "Pelanggan menolak" membuka dialog langsung di tujuan Batal (L-108).
+  const [statusTarget, setStatusTarget] = useState<ServiceStatus | undefined>(undefined);
+  const [quickBusy, setQuickBusy] = useState(false);
   const [stepBackOpen, setStepBackOpen] = useState(false);
   const [discountOpen, setDiscountOpen] = useState(false);
   const [notifyOpen, setNotifyOpen] = useState(false);
@@ -297,6 +324,8 @@ export function ServiceDetailPage() {
   const readout = estimateReadout(service);
   const allowedNext = nextStatuses(service.status, !!service.isExpress).filter((s) => canSetStatus(role, s));
   const onlyDp = allowedNext.length === 0 && !isTerminal(service.status);
+  // Tombol satu ketukan menurut tahap (L-108); hanya bagi yang boleh mengerjakan tiket ini.
+  const quick = canWork ? quickActions(service, role) : [];
   const originTicket = service.warrantyClaimOf
     ? services.find((s) => s.id === service.warrantyClaimOf) ?? null
     : null;
@@ -602,9 +631,50 @@ export function ServiceDetailPage() {
           ? t('serviceDetail.historyEdited')
           : t(`statusLabel.${k}`);
   };
-  const openStatus = (handover = false) => {
+  const openStatus = (handover = false, target?: ServiceStatus) => {
     setStatusHandover(handover);
+    setStatusTarget(target);
     setStatusOpen(true);
+  };
+  const actor = me ? { id: me.id, name: me.name } : null;
+  const runQuick = async (a: QuickAction, cost?: number) => {
+    if (quickBusy) return;
+    if (a.target === 'batal') return openStatus(false, 'batal');
+    setQuickBusy(true);
+    try {
+      if (a.target === null) {
+        await recordRejection(service, actor, t('estimateDecision.historyRejected'));
+        toast.success(t('estimateDecision.saved'));
+      } else {
+        await moveStage(service, a.target, {
+          actor,
+          approvedNote: a.approve ? t('estimateDecision.historyApproved') : undefined,
+          cost,
+        });
+        const status = t(`statusLabel.${a.target}`);
+        toast.success(
+          a.approve
+            ? interpolate(t('serviceQuick.approvedDone'), { name: me?.name || EMPTY_VALUE, status })
+            : interpolate(t('serviceStatus.statusDone'), { status }),
+        );
+        if (cost !== undefined) setCostStale(false);
+        // Tawaran WA sama dengan dialog Ubah Status: kini hanya harga sesudah "Ajukan estimasi".
+        const offer = canSeeCustomerPhone(role)
+          ? waOfferAfterStatus({ target: a.target, isExpress: !!service.isExpress, handedOver: false })
+          : null;
+        if (offer) offerWa(offer);
+      }
+    } catch (e) {
+      toast.error(
+        e instanceof StaleTicketError
+          ? t('serviceStatus.staleTicket')
+          : e instanceof Error
+            ? e.message
+            : t('serviceStatus.updateFailed'),
+      );
+    } finally {
+      setQuickBusy(false);
+    }
   };
   const canHandover = isManager && service.status === 'selesai' && !service.pickedUp;
 
@@ -681,11 +751,31 @@ export function ServiceDetailPage() {
     ...(openClaim
       ? [{ key: 'open-claim', icon: ShieldCheck, label: interpolate(t('serviceDetail.claimRunning'), { no: openClaim.serviceNo }), to: `/services/${openClaim.id}` }]
       : []),
+    ...quick.map((a, i): TicketAction => {
+      const label =
+        a.key === 'submitEstimate'
+          ? service.estimateCost > 0
+            ? interpolate(t('serviceQuick.submitEstimate'), { amount: fmtMoney(service.estimateCost) })
+            : t('serviceQuick.submitEstimateNoAmount')
+          : t(`serviceQuick.${a.key}`);
+      // Tombol pertama selalu tampil; yang lain tampil di bilah lebar dan pindah ke "Lainnya" di bilah sempit.
+      const base = { key: `quick-${a.key}`, icon: QUICK_ICON[a.key], label, primary: i === 0, extra: i > 0 };
+      return a.key === 'submitEstimate' && service.estimateCost <= 0
+        ? {
+            ...base,
+            wrap: (button) => (
+              <EstimatePopover busy={quickBusy} onSubmit={(cost) => void runQuick(a, cost)}>
+                {button}
+              </EstimatePopover>
+            ),
+          }
+        : { ...base, onClick: () => void runQuick(a, a.key === 'submitEstimate' ? service.estimateCost : undefined) };
+    }),
     ...(canWork && !isTerminal(service.status)
       ? [
           onlyDp
             ? { key: 'status', icon: Banknote, label: t('serviceDetail.receiveDp'), primary: true, onClick: () => openStatus() }
-            : { key: 'status', icon: ArrowRight, iconRight: true, label: t('serviceDetail.updateStatus'), primary: !canHandover, onClick: () => openStatus() },
+            : { key: 'status', icon: ArrowRight, iconRight: true, label: t('serviceDetail.updateStatus'), primary: !canHandover && quick.length === 0, onClick: () => openStatus() },
         ]
       : []),
     // Selesai → pelanggan datang: lunasi + tandai diambil dalam satu alur, lalu
@@ -708,13 +798,14 @@ export function ServiceDetailPage() {
       : []),
   ];
   const secondaryActions = actions.filter((a) => !a.primary);
+  const foldCount = secondaryActions.filter((a) => !a.extra).length;
   // Lebar bilah yang dibutuhkan bergantung pada jumlah aksi (label 90-150px).
   // Di bawah ambangnya aksi sekunder pindah ke "Lainnya", supaya bilah tetap
   // satu baris. Kelas ditulis utuh karena Tailwind hanya membuat kelas yang tertulis.
   const barFold =
-    secondaryActions.length >= 5
+    foldCount >= 5
       ? { hide: '@max-[64rem]/bar:hidden', more: '@max-[64rem]/bar:inline-flex' }
-      : secondaryActions.length === 4
+      : foldCount === 4
         ? { hide: '@max-[56rem]/bar:hidden', more: '@max-[56rem]/bar:inline-flex' }
         : { hide: '@max-[52rem]/bar:hidden', more: '@max-[52rem]/bar:inline-flex' };
   // Satu bentuk tombol untuk bilah bawah dan panel "Lainnya". Di bilah bawah aksi
@@ -749,10 +840,11 @@ export function ServiceDetailPage() {
     );
     const className = cn(
       place === 'sheet' && 'h-auto min-h-11 w-full justify-start whitespace-normal py-2.5 text-left',
-      place === 'bar' && !a.primary && barFold.hide,
+      place === 'bar' && !a.primary && (a.extra ? '@max-[48rem]/bar:hidden' : barFold.hide),
       // Bilah sempit (ponsel): tombol tetap sebaris, labelnya boleh dua baris.
       place === 'bar' &&
         '@max-[30rem]/bar:h-auto @max-[30rem]/bar:min-h-11 @max-[30rem]/bar:whitespace-normal @max-[30rem]/bar:py-2 @max-[30rem]/bar:text-center @max-[30rem]/bar:leading-tight',
+      place === 'bar' && a.key.startsWith('quick-') && '@max-[30rem]/bar:min-w-0 @max-[30rem]/bar:flex-1 @max-[30rem]/bar:rounded-2xl',
       a.active && 'border-success-foreground/40 bg-success text-success-foreground hover:bg-success',
     );
     const variant = place === 'bar' && a.primary ? 'default' : 'outline';
@@ -762,11 +854,21 @@ export function ServiceDetailPage() {
           {content}
         </Link>
       </Button>
+    ) : a.wrap ? (
+      cloneElement(
+        a.wrap(
+          <Button variant={variant} className={className}>
+            {content}
+          </Button>,
+        ),
+        { key: a.key },
+      )
     ) : (
       <Button
         key={a.key}
         variant={variant}
         className={className}
+        disabled={a.key.startsWith('quick-') && quickBusy}
         onClick={() => {
           after?.();
           a.onClick?.();
@@ -791,7 +893,7 @@ export function ServiceDetailPage() {
   const money = 'font-mono tabular-nums';
 
   return (
-    <div data-nu className="@container/detail flex flex-col gap-4">
+    <div data-nu data-ticket-page className="@container/detail flex flex-col gap-4">
       <Link
         to="/services"
         className="inline-flex w-fit items-center gap-2 text-sm text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:rounded focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11 [&_svg]:size-4"
@@ -1346,6 +1448,10 @@ export function ServiceDetailPage() {
             'flex items-center justify-between gap-4 rounded-2xl bg-card/90 px-5 py-3 shadow-raised ring-1 ring-border/70 backdrop-blur-md compact:px-4',
             // Teknisi pada tiket orang lain: catatan penugasan mengisi baris sendiri di atas bilah.
             !canWork && 'flex-wrap gap-y-2',
+            // Label tombol satu ketukan panjang: di bilah ponsel tombol pindah ke baris sendiri di bawah angka tagihan.
+            quick.length > 0 && '@max-[30rem]/bar:flex-wrap @max-[30rem]/bar:gap-y-2',
+            // Tiga keputusan estimasi + Lainnya tak selalu muat sebaris dengan angka tagihan: kelompoknya turun utuh, bukan Lainnya sendirian.
+            quick.length > 1 && 'flex-wrap gap-y-2',
           )}
         >
           {!canWork && (
@@ -1357,7 +1463,13 @@ export function ServiceDetailPage() {
             <span className="text-xs font-medium text-muted-foreground">{billingReadout.label}</span>
             <span className={cn(money, 'text-lg font-semibold leading-tight')}>{billingReadout.value}</span>
           </div>
-          <div className="flex min-w-0 flex-wrap justify-end gap-2 @max-[30rem]/bar:flex-nowrap">
+          <div
+            className={cn(
+              'flex min-w-0 flex-wrap justify-end gap-2 @max-[30rem]/bar:flex-nowrap',
+              quick.length > 0 && '@max-[30rem]/bar:basis-full',
+              quick.length > 1 && 'ml-auto',
+            )}
+          >
             {actions.map((a) => renderAction(a, 'bar'))}
             {secondaryActions.length > 0 && (
               <Button
@@ -1398,6 +1510,7 @@ export function ServiceDetailPage() {
         service={service}
         onSaved={() => setCostStale(false)}
         handover={statusHandover}
+        initialTarget={statusTarget}
         onOfferWa={offerWa}
       />
       <StepBackModal open={stepBackOpen} onClose={() => setStepBackOpen(false)} service={service} history={history} />

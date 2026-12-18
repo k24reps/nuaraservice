@@ -162,6 +162,21 @@
   }
 }
 
+/* Detail tiket (L-108): toast kanan-bawah menutupi tombol utama bilah aksi ±4 detik
+   setelah ketukan, sehingga ketukan berikutnya tertangkap toast. Toast diangkat di atas
+   bilah (satu baris ±72px, dua baris ±128px, plus celah). !important karena sonner memasang --offset-bottom inline. */
+@layer utilities {
+  html:has([data-ticket-page]) [data-sonner-toaster][data-y-position='bottom'] {
+    --offset-bottom: 9rem !important;
+  }
+  @media (max-width: 720px) {
+    html:has([data-ticket-page]) [data-sonner-toaster][data-y-position='bottom'] {
+      --offset-bottom: calc(var(--mobile-nav-height) + 9rem + env(safe-area-inset-bottom)) !important;
+      --mobile-offset-bottom: calc(var(--mobile-nav-height) + 9rem + env(safe-area-inset-bottom)) !important;
+    }
+  }
+}
+
 /* Halaman lacak (L-56): meja navy sampai ke tepi dokumen (karet gulir, area di
    luar halaman), bilah gulir amber di atas navy, dan kotak centang bawaan
    berwarna karbon. Yang menggulir adalah dokumen, jadi aturannya di <html>

@@ -26,6 +26,7 @@ import {
   settlementIncomeDescription,
   isTerminal,
   isActive,
+  quickActions,
   isAwaitingPickup,
   isAwaitingReturn,
   discountOf,
@@ -654,6 +655,84 @@ describe('persetujuan saat pindah tahap (L-85)', () => {
   it('sejalan dengan kunci server: yang meminta persetujuan pasti terkunci bila tak dicentang', () => {
     const t = { status: 'konfirmasi' as const };
     expect(approvalOnMove(t, 'pengerjaan')).toBe(approvalBlocker(t, 'pengerjaan') !== null);
+  });
+});
+
+describe('tombol satu ketukan (L-108, PRD F-03.8)', () => {
+  const keys = (t: Parameters<typeof quickActions>[0], role: Parameters<typeof quickActions>[1] = 'admin') =>
+    quickActions(t, role).map((a) => a.key);
+
+  it('satu langkah maju per tahap tiket Biasa: Diterima, Diagnosa, Tunggu part, Pengerjaan', () => {
+    expect(quickActions({ status: 'diterima' }, 'admin')).toEqual([
+      { key: 'startDiagnosis', target: 'diagnosa', approve: false },
+    ]);
+    expect(quickActions({ status: 'diagnosa' }, 'admin')).toEqual([
+      { key: 'submitEstimate', target: 'konfirmasi', approve: false },
+    ]);
+    expect(quickActions({ status: 'tunggu' }, 'admin')).toEqual([{ key: 'resume', target: 'pengerjaan', approve: false }]);
+    expect(quickActions({ status: 'pengerjaan' }, 'admin')).toEqual([{ key: 'waitParts', target: 'tunggu', approve: false }]);
+  });
+
+  it('Konfirmasi biaya belum Disetujui: dua tombol setuju mencatat persetujuan, ditambah menolak', () => {
+    for (const decision of [undefined, null] as const) {
+      expect(quickActions({ status: 'konfirmasi', estimateDecision: decision }, 'admin')).toEqual([
+        { key: 'approveWork', target: 'pengerjaan', approve: true },
+        { key: 'approveWait', target: 'tunggu', approve: true },
+        { key: 'reject', target: 'batal', approve: false },
+      ]);
+    }
+  });
+
+  it('Konfirmasi biaya sudah Disetujui: lanjut tanpa menulis keputusan lagi dan tanpa tombol menolak', () => {
+    expect(quickActions({ status: 'konfirmasi', estimateDecision: 'disetujui' }, 'admin')).toEqual([
+      { key: 'resume', target: 'pengerjaan', approve: false },
+      { key: 'waitParts', target: 'tunggu', approve: false },
+    ]);
+  });
+
+  it('menolak: Admin/Pemilik membuka Batal; Teknisi (peran karyawan) hanya mencatat ditolak, sekali', () => {
+    expect(quickActions({ status: 'konfirmasi' }, 'owner').at(-1)).toEqual({ key: 'reject', target: 'batal', approve: false });
+    expect(quickActions({ status: 'konfirmasi' }, 'karyawan').at(-1)).toEqual({ key: 'reject', target: null, approve: false });
+    expect(keys({ status: 'konfirmasi', estimateDecision: 'ditolak' }, 'karyawan')).toEqual(['approveWork', 'approveWait']);
+    // Admin tetap bisa membatalkan tiket yang sudah dicatat ditolak (kartu "ditolak, belum dibatalkan").
+    expect(keys({ status: 'konfirmasi', estimateDecision: 'ditolak' }, 'admin')).toContain('reject');
+  });
+
+  it('tiket Express tak mendapat tombol; klaim garansi tak mengajukan estimasi', () => {
+    for (const status of ['diterima', 'diagnosa', 'konfirmasi', 'tunggu', 'pengerjaan'] as const) {
+      expect(quickActions({ status, isExpress: true }, 'admin')).toEqual([]);
+    }
+    expect(keys({ status: 'diagnosa', warrantyClaimOf: 'asal' })).toEqual([]);
+    expect(keys({ status: 'diterima', warrantyClaimOf: 'asal' })).toEqual(['startDiagnosis']);
+  });
+
+  it('Selesai, Lunas, dan Batal tak punya tombol satu ketukan', () => {
+    for (const status of ['selesai', 'lunas', 'batal'] as const) {
+      expect(quickActions({ status }, 'owner')).toEqual([]);
+    }
+  });
+
+  it('setiap tujuan adalah transisi yang sah dan boleh bagi perannya', () => {
+    const statuses = ['diterima', 'diagnosa', 'konfirmasi', 'tunggu', 'pengerjaan'] as const;
+    for (const role of ['owner', 'admin', 'karyawan'] as const) {
+      for (const status of statuses) {
+        for (const decision of [null, 'disetujui', 'ditolak'] as const) {
+          for (const a of quickActions({ status, estimateDecision: decision }, role)) {
+            if (a.target === null) continue;
+            expect(canTransition(status, a.target)).toBe(true);
+            expect(canSetStatus(role, a.target)).toBe(true);
+          }
+        }
+      }
+    }
+  });
+
+  it('yang meminta persetujuan pasti yang memang terkunci tanpa persetujuan (sejalan dengan server)', () => {
+    for (const a of quickActions({ status: 'konfirmasi' }, 'admin')) {
+      if (a.target && a.target !== 'batal') {
+        expect(a.approve).toBe(approvalOnMove({ status: 'konfirmasi' }, a.target));
+      }
+    }
   });
 });
 
